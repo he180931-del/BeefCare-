@@ -17,6 +17,7 @@ import {
 import { businessDate } from '../../../shared/lib/date/farmTime'
 import { entryToday } from '../validation/entryValidation'
 import type { EntryCow } from '../types'
+import type { LifeStageAges } from '../domain/entryLifeStage'
 import { demo } from '../../../demo/demoModules'
 import { requireVersion, type VoucherPaymentSnapshot, type VoucherSnapshot } from '../../../shared/api/snapshotVersion'
 import type { VoidVoucherPaymentInput } from '../../../shared/domain/voucherPayment'
@@ -28,6 +29,11 @@ const backendApi = createHerdEntryBackendApi({ transport: backendTransport, farm
 // `backend` talks to the real API and never falls back to the demo data.
 const usingBackend = backendMode === 'backend'
 export const listEntryPurposes = () => usingBackend ? backendApi.purposes() : Promise.resolve(undefined)
+// GET /api/farms/{farmId}/entry-vouchers/life-stage-proposal — mốc tuổi giai đoạn sống theo tham số trại tại ngày nhập.
+// Bản mô phỏng không có tham số trại: dùng giá trị khởi tạo của Danh mục & Tham số (6 / 12 / 24 tháng).
+export const getEntryLifeStageAges = (entryDate: string): Promise<LifeStageAges> => usingBackend
+  ? backendApi.lifeStageAges(entryDate)
+  : Promise.resolve({ weaningAgeMonths: 6, youngStockAgeMonths: 12, adultAgeMonths: 24 })
 
 export const entryPaymentVoidEnabled = usingBackend
 export const voidEntryPayment = (paymentId: number, input: VoidVoucherPaymentInput) => usingBackend

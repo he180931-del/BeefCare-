@@ -61,6 +61,7 @@ describe('purchase entry page in backend mode', () => {
         return response(serverVoucher)
       }
       if (url.pathname === '/api/farms/9/pens') return response({ pens: [{ id: 11, code: 'B1', name: 'B1 – Vỗ béo', headcount: 4, capacity: 20, status: 'ACTIVE' }] })
+      if (url.pathname === '/api/farms/9/entry-vouchers/life-stage-proposal') return response({ lifeStage: null, weaningAgeMonths: 5, youngStockAgeMonths: 11, adultAgeMonths: 20 })
       if (url.pathname.endsWith('/catalogues/breeds')) return response([{ id: 2, code: 'BRAHMAN_LAI', name: 'Brahman lai' }])
       if (url.pathname.endsWith('/catalogues/production-purposes')) return response([{ id: 31, code: 'FATTENING', name: 'Vỗ béo', purposeType: 'FATTENING', available: true }])
       if (url.pathname.endsWith('/trading-partners')) return response([{ id: 7, name: 'Trại giống Backend', phone: '0909000000' }])
@@ -106,14 +107,16 @@ describe('purchase entry page in backend mode', () => {
     await user.type(amount, '85000')
     await user.selectOptions(dialog.querySelector('#entry-cow-barn') as HTMLSelectElement, 'B1')
     const selectWith = (option: string) => within(dialog).getAllByRole('combobox').find((select) => within(select).queryByRole('option', { name: option }))!
-    await user.selectOptions(selectWith('Bò tơ / hậu bị'), 'Bò tơ')
+    // Stage ranges come from the farm parameters served by life-stage-proposal, not fixed 6/12/24 months.
+    await within(dialog).findByRole('option', { name: 'Bò tơ (11–19 tháng)' })
+    await user.selectOptions(selectWith('Bò tơ (11–19 tháng)'), 'YOUNG_STOCK')
     await user.selectOptions(selectWith('Vỗ béo · Vỗ béo'), '31')
     await user.click(within(dialog).getByRole('button', { name: 'Thêm con' }))
     const file = new File(['pdf'], 'purchase.pdf', { type: 'application/pdf' })
     await user.upload(screen.getByLabelText('Chọn chứng từ đính kèm'), file)
     await user.click(screen.getByRole('button', { name: 'Lưu nháp phiếu' }))
     await waitFor(() => expect(requests.some((request) => request.method === 'POST' && request.path === '/api/farms/9/entry-vouchers')).toBe(true))
-    expect(requests.find((request) => request.method === 'POST' && request.path === '/api/farms/9/entry-vouchers')?.body).toMatchObject({ entryType: 'PURCHASE', sellerId: 7, pricingBasis: 'PER_HEAD', lines: [{ entryWeightKg: 236, weightBasis: 'MEASURED', unitPrice: 85000 }] })
+    expect(requests.find((request) => request.method === 'POST' && request.path === '/api/farms/9/entry-vouchers')?.body).toMatchObject({ entryType: 'PURCHASE', sellerId: 7, pricingBasis: 'PER_HEAD', lines: [{ entryWeightKg: 236, weightBasis: 'MEASURED', unitPrice: 85000, lifeStage: 'YOUNG_STOCK' }] })
     await waitFor(() => expect(requests.some((request) => request.method === 'POST' && request.path.endsWith('/attachments'))).toBe(true))
 
     first.unmount()
