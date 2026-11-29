@@ -20696,19 +20696,11 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "method" : {
-            "type" : "string"
-          },
           "weightKg" : {
             "type" : "number",
+            "description" : "D94: cân điện tử; không còn chọn phương pháp hay số đo thước dây",
             "maximum" : 1500,
             "minimum" : 1
-          },
-          "heartGirthCm" : {
-            "type" : "number"
-          },
-          "bodyLengthCm" : {
-            "type" : "number"
           },
           "bcs" : {
             "type" : "number"

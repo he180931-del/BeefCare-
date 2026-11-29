@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +60,7 @@ class GrowthGapTest extends DomainTestSupport {
         reload();
 
         GrowthDtos.Record corrected = growth.correct(farm.getId(), steer.getId(), first.getId(), new GrowthDtos.Correction("CORRECT",
-            new GrowthDtos.Measurement(TODAY.minusDays(20).atTime(8, 0).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant(), null, "SCALE", new BigDecimal("342"), null, null, null, null, true),
+            new GrowthDtos.Measurement(TODAY.minusDays(20).atTime(8, 0).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant(), null, new BigDecimal("342"), null, null, true),
             "Đọc nhầm số trên cân", first.getVersion()));
         assertThat(corrected.weightKg()).isEqualByComparingTo("342");
         assertThat(corrected.revisions()).singleElement().satisfies(r -> {
@@ -144,6 +145,35 @@ class GrowthGapTest extends DomainTestSupport {
         GrowthDtos.Summary removed = growth.history(farm.getId(), steer.getId(), 90);
         assertThat(removed.targetKg()).isNull();
         assertThat(removed.finishingStatus()).isEqualTo("NOT_APPLICABLE");
+    }
+
+    // ------------------------------------------------------------ D94
+
+    @Test
+    void d94_aLegacyTapeRecordKeepsItsMethodUntilItsWeightChanges() {
+        Growth tape = weight(steer, TODAY.minusDays(5), "300");
+        tape.setMethod("TAPE");
+        tape.setWeightType("ESTIMATED");
+        tape.setHeartGirthCm(new BigDecimal("160"));
+        tape.setBodyLengthCm(new BigDecimal("130"));
+        reload();
+        Instant at = TODAY.minusDays(5).atTime(8, 0).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
+        Integer version = em.find(Growth.class, tape.getId()).getVersion();
+
+        // Chỉ sửa BCS: giữ phương pháp, cơ sở và số đo thước dây của bản ghi cũ.
+        GrowthDtos.Record kept = growth.correct(farm.getId(), steer.getId(), tape.getId(), new GrowthDtos.Correction("CORRECT",
+            new GrowthDtos.Measurement(at, null, new BigDecimal("300"), new BigDecimal("3.0"), null, true), null, version));
+        assertThat(kept.method()).isEqualTo("TAPE");
+        assertThat(kept.basis()).isEqualTo("ESTIMATED");
+        assertThat(kept.heartGirthCm()).isEqualByComparingTo("160");
+
+        // Đổi số cân: thành cân điện tử, bỏ số đo thước dây.
+        GrowthDtos.Record weighed = growth.correct(farm.getId(), steer.getId(), tape.getId(), new GrowthDtos.Correction("CORRECT",
+            new GrowthDtos.Measurement(at, null, new BigDecimal("310"), new BigDecimal("3.0"), null, true), null, kept.version()));
+        assertThat(weighed.method()).isEqualTo("SCALE");
+        assertThat(weighed.basis()).isEqualTo("MEASURED");
+        assertThat(weighed.heartGirthCm()).isNull();
+        assertThat(weighed.bodyLengthCm()).isNull();
     }
 
     // ------------------------------------------------------------ D93 (thay GAP-FE08-03)

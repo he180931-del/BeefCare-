@@ -253,15 +253,27 @@ describe('tab Tăng trưởng & BCS của hồ sơ bò', () => {
     expect((await screen.findAllByText('322 kg')).length).toBeGreaterThan(0)
   })
 
-  it('tính cân nặng từ thước dây theo công thức', async () => {
+  it('D94: popup ghi cân không còn phương pháp / thước dây; BCS là ô chọn cạnh cân nặng', async () => {
     const user = userEvent.setup()
+    const record = vi.spyOn(growthApi, 'record')
     renderAs('MANAGER', <GrowthProfileTab cattleCode="BC-000203" />, '/?tab=growth&m=record')
     await screen.findByLabelText('Cân nặng')
     const dialog = screen.getByRole('dialog')
-    await user.click(within(dialog).getByLabelText('Thước dây'))
-    await user.type(within(dialog).getByLabelText('Vòng ngực (cm)'), '158')
-    await user.type(within(dialog).getByLabelText('Dài thân chéo (cm)'), '132')
-    expect(within(dialog).getByLabelText('Cân nặng')).toHaveValue('291.3')
+    expect(within(dialog).queryByText(/Phương pháp/)).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Thước dây')).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText(/Vòng ngực/)).not.toBeInTheDocument()
+    const bcs = within(dialog).getByRole('combobox', { name: 'Điểm thể trạng BCS' })
+    expect(bcs).toHaveDisplayValue('Không chấm')
+    // Chỉ chọn ngày, mặc định hôm nay; giờ tự lấy giờ hiện tại.
+    const { now } = await growthApi.formOptions('BC-000203')
+    const day = within(dialog).getByLabelText('Ngày đo *')
+    expect(day).toHaveAttribute('type', 'date')
+    expect(day).toHaveValue(now.slice(0, 10))
+    await user.type(within(dialog).getByLabelText('Cân nặng'), '322')
+    await user.selectOptions(bcs, '3')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu đánh giá' }))
+    expect(record).toHaveBeenCalledWith('BC-000203', expect.objectContaining({ measuredAt: now, weightKg: 322, bcs: 3 }))
+    expect(record.mock.calls[0][1]).not.toHaveProperty('method')
   })
 
   it('D51: gõ chữ vào ô cân nặng thì báo dưới ô, không âm thầm chỉ lưu BCS', async () => {
@@ -271,7 +283,7 @@ describe('tab Tăng trưởng & BCS của hồ sơ bò', () => {
     await screen.findByLabelText('Cân nặng')
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Cân nặng'), 'ba trăm')
-    await user.click(within(dialog).getByRole('button', { name: '3,0' }))
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Điểm thể trạng BCS' }), '3')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu đánh giá' }))
     expect(await within(dialog).findByText('Cân nặng phải là số, ví dụ 325 hoặc 325,5.')).toBeInTheDocument()
     await expect(record.mock.results[0].value).rejects.toBeInstanceOf(Error)

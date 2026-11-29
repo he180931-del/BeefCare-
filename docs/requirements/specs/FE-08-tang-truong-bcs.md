@@ -44,11 +44,9 @@ Cần trại ACTIVE, bò ACTIVE, không phải bê nháp (GBR-08, GBR-26).
 | Thời điểm ghi | Ngày giờ hệ thống | Có | Lưu riêng với thời điểm đo | BR-D14 |
 | Người đo | Thành viên ACTIVE | Có | Mặc định người ghi; có thể là Technician | UC-01 AF3 |
 | Người ghi | Owner hoặc Manager | Có | Người dùng hiện tại | GBR-08, D41 |
-| Phương pháp | `ELECTRONIC_SCALE` / `TAPE` / `OTHER_ESTIMATE` | Có khi có cân | — | GBR-38 |
-| Vòng ngực (cm) | Số | Chỉ khi TAPE | 50–300 | Popup |
-| Dài thân (cm) | Số | Chỉ khi TAPE | 30–250 | Popup |
+| Phương pháp | D94: không còn nhập – lần cân ghi mới luôn là cân điện tử (`SCALE`); chỉ chấm BCS lưu `OTHER`. Bản ghi cũ thước dây / ước lượng khác vẫn đọc được | — | — | GBR-38, D94 |
 | Cân (kg) | Số, 1 chữ số thập phân | Có khi không có BCS | 1–1.500 | Popup |
-| Cơ sở | `MEASURED` / `ESTIMATED` **suy ra** từ phương pháp | — | Cân điện tử → MEASURED; thước dây, ước lượng khác → ESTIMATED | GBR-38 |
+| Cơ sở | `MEASURED` / `ESTIMATED` **suy ra** từ phương pháp | — | Cân điện tử → MEASURED; bản ghi cũ thước dây / ước lượng khác và "Cân lúc nhập" ước tính → ESTIMATED | GBR-38 |
 | BCS + phiên bản thang | Số | Có khi không có cân | Theo thang của trại (mặc định 1,0–5,0, bước 0,5) | GBR-38 |
 | Ghi chú | Chuỗi dài | Không | ≤ 500 | Popup |
 | Trạng thái | Enum | — | `VALID` → `EXCLUDED` (người dùng bấm Xóa – loại trừ mềm, D43) hoặc `VOIDED`; sửa giữ VALID kèm dấu "Đã sửa" | §3.2, GBR-40 |
@@ -60,7 +58,6 @@ Cần trại ACTIVE, bò ACTIVE, không phải bê nháp (GBR-08, GBR-26).
 | Chỉ số | Công thức | Nguồn |
 |---|---|---|
 | Cân hiện tại | Cân VALID **MEASURED** mới nhất; nếu không có thì cân VALID ESTIMATED mới nhất; luôn hiện cơ sở | GBR-39 |
-| Cân theo thước dây | 88,4 × vòng ngực (m)² × dài thân (m), người dùng ghi đè được | GBR-39 |
 | ADG của một khoảng | (cân VALID cuối − cân VALID đầu trong khoảng) ÷ số ngày giữa hai lần; chỉ hiện khi hai lần cách nhau ≥ 14 ngày | GBR-39 |
 | Thay đổi từng dòng lịch sử (D91) | kg chênh lệch so với lần cân VALID trước (kể cả cùng ngày); không tính ADG từng dòng | SCR-30, D91 |
 | Dự kiến đạt cân xuất chuồng (bò FATTENING có cân mục tiêu) | Ngày cân VALID mới nhất + (cân mục tiêu − cân mới nhất) ÷ ADG 60 ngày; không hiện khi không có mục tiêu, không có 2 lần cân cách ≥ 14 ngày, hoặc ADG ≤ 0; ≥ mục tiêu → "Đạt cân mục tiêu" (REM-13) | GBR-107 |
@@ -74,7 +71,7 @@ Cần trại ACTIVE, bò ACTIVE, không phải bê nháp (GBR-08, GBR-26).
 | R-08-01 | Mỗi lần đánh giá có cân, BCS hoặc cả hai; không có cả hai → MSG-FE08-02. | GBR-38 |
 | R-08-02 | Cân 1–1.500 kg → ngoài khoảng MSG-FE08-03. BCS phải thuộc thang của trại. | GBR-38, Popup |
 | R-08-03 | Thời điểm đo không ở tương lai (MSG-COM-07), không trước ngày nhập đàn (MSG-COM-15). | GBR-38 |
-| R-08-04 | Cơ sở luôn suy ra từ phương pháp, người dùng không chọn. | GBR-38 |
+| R-08-04 | Cơ sở luôn suy ra từ phương pháp, người dùng không chọn. D94: không chọn phương pháp; ghi / sửa số cân là cân điện tử. Sửa bản ghi cũ thước dây / ước lượng mà không đổi số cân thì giữ phương pháp, cơ sở và số đo cũ. | GBR-38, D94 |
 | R-08-05 | Cân mới chênh hơn 20 % so với cân VALID gần nhất trong vòng 30 ngày → hỏi xác nhận MSG-FE08-04 trước khi lưu. | UC-01 AF1 |
 | R-08-06 | Chỉ số chỉ dùng bản ghi VALID; EXCLUDED / VOIDED không vào tính toán, không vẽ trên biểu đồ, không hiện trong lịch sử đo và không đếm vào "Số lần đo" (D43). | GBR-39, GBR-40, D43 |
 | R-08-07 | Sửa / xóa có ghi chú **không bắt buộc** (≤ 500 ký tự; D43, làm khác SRS vốn bắt buộc lý do); vẫn giữ giá trị gốc, người, thời điểm (Record Revision) trong cùng transaction; kiểm version (MSG-COM-05). Xóa là loại trừ mềm, không xóa vật lý. | GBR-40, BR-D15, GBR-89, D43 |
@@ -89,7 +86,7 @@ Cần trại ACTIVE, bò ACTIVE, không phải bê nháp (GBR-08, GBR-26).
 
 ### UC-FE08-01 Ghi cân & BCS
 1. Popup: bò (chỉ đọc), thời điểm đo (mặc định bây giờ), người đo (mặc định mình).
-2. Chọn phương pháp, nhập cân (thước dây: nhập vòng ngực, dài thân → hệ thống tính cân); hiện nhãn cơ sở.
+2. Nhập cân (cân điện tử; D94 bỏ chọn phương pháp và thước dây).
 3. Chọn BCS và / hoặc ghi chú → **Lưu**.
 4. Kiểm R-08-01 → R-08-03, trạng thái bò; R-08-05 nếu cần.
 5. Lưu + dòng thời gian → R-08-08 → MSG-FE08-01.
@@ -100,7 +97,7 @@ AF2 chỉ BCS → không cần trường cân · AF3 người đo là Technician
 SCR-29 (danh sách đàn, ô tổng hợp, lọc) → mở SCR-30 của một con (chỉ số, biểu đồ, lịch sử đo).
 
 ### UC-FE08-03 Sửa / xóa (D43)
-- **Sửa:** nút **Sửa** → popup Sửa bản ghi cân (cân, vòng ngực + dài thân, BCS, phương pháp, thời điểm đo; ghi chú tùy chọn, điền sẵn ghi chú lần sửa gần nhất) → **Lưu chỉnh sửa** → kiểm như UC-01 + version → R-08-07 → R-08-08 → MSG-FE08-05.
+- **Sửa:** nút **Sửa** → popup Sửa bản ghi cân (cân, BCS, thời điểm đo – D94 bỏ phương pháp, vòng ngực, dài thân; ghi chú tùy chọn, điền sẵn ghi chú lần sửa gần nhất) → **Lưu chỉnh sửa** → kiểm như UC-01 + version → R-08-07 → R-08-08 → MSG-FE08-05.
 - **Xóa:** nút **Xóa** → popup xác nhận "Xóa lần đo?" → **Xóa** → `EXCLUDE` (loại trừ mềm) + version → R-08-07 → R-08-08 → MSG-FE08-06.
 
 ---
@@ -141,8 +138,8 @@ SCR-29 (danh sách đàn, ô tổng hợp, lọc) → mở SCR-30 của một co
 | 5 | Latest BCS / BCS gần nhất | | Giá trị / thang (ví dụ "3,0 / 5"; D52 bỏ "thang trại v1") |
 | 6 | Number of measurements / Số lần đo | | Số lần đo VALID (không đếm lần đã xóa), kèm "n đã sửa" |
 | 7 | Weight chart / Biểu đồ cân | | Cân VALID theo thời gian; đo và ước tính dùng ký hiệu khác nhau; không vẽ bản ghi loại trừ; D91: vẽ mọi lần cân VALID (không cắt 120 ngày), mỗi ngày một điểm là lần cân cuối cùng trong ngày (cùng mốc ADG dùng) |
-| 8 | Measured at / Thời điểm đo | | dd/mm/yyyy HH:mm, sắp xếp được |
-| 9 | Weight, Method / Cân, Phương pháp | | kg; cân điện tử / thước dây (vòng ngực × dài) / ước lượng khác (chỉ bản ghi cũ), kèm cơ sở |
+| 8 | Measured at / Thời điểm đo | | dd/mm/yyyy HH:mm, sắp xếp được; D94: lần đo chỉ có ngày (00:00) chỉ hiện dd/mm/yyyy |
+| 9 | Weight, Method / Cân, Phương pháp | | kg; cân điện tử / thước dây (vòng ngực × dài) / ước lượng khác (thước dây, ước lượng chỉ còn ở bản ghi cũ – D94), kèm cơ sở |
 | 10 | BCS | | — |
 | 11 | Change / Thay đổi (D91) | | "+n kg" / "−n kg" so với lần cân VALID trước, dòng phụ "so với HH:mm" (cùng ngày) hoặc "so với dd/mm"; lần cân đầu "Lần cân đầu"; lần chỉ chấm BCS "—" |
 | 12 | Measured by / Người đo | | Tên |
@@ -157,13 +154,10 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 | # | Trường | Loại | Bắt buộc | Ràng buộc | Mặc định | Lỗi |
 |---|---|---|---|---|---|---|
 | 1 | Cattle / Bò | Chỉ đọc | — | Mã, tên, giống, giới tính, chuồng | — | — |
-| 2 | Measured at / Thời điểm đo | Ngày giờ | * | Không tương lai, không trước ngày nhập đàn | Bây giờ | MSG-COM-06, MSG-COM-07, MSG-COM-15 |
+| 2 | Measured on / Ngày đo (D94) | Ngày | * | Không tương lai, không trước ngày nhập đàn; không chọn giờ phút – đo hôm nay thì tự lấy giờ hiện tại, ngày trước đó lấy đầu ngày | Hôm nay | MSG-COM-06, MSG-COM-07, MSG-COM-15 |
 | 3 | Measured by / Người đo | Dropdown | — | Thành viên ACTIVE | Người dùng | — |
-| 4 | Method / Phương pháp | Radio | * khi có cân | Cân điện tử / Thước dây (bỏ "Ước lượng khác" khi ghi mới; không có ô cơ sở số liệu – cơ sở tự đặt theo phương pháp) | Cân điện tử | MSG-COM-06 |
-| 5 | Heart girth (cm) / Vòng ngực | Số | — | Chỉ hiện với Thước dây; 50–300 | — | MSG-COM-10 |
-| 6 | Body length (cm) / Dài thân | Số | — | Chỉ hiện với Thước dây; 30–250 | — | MSG-COM-10 |
-| 7 | Weight (kg) / Cân | Số (1 chữ số thập phân) | * khi không có BCS | 1–1.500; thước dây tự tính, ghi đè được | — | MSG-FE08-02, MSG-FE08-03 |
-| 8 | BCS | Bộ chọn | * khi không có cân | Thang trại (mặc định 1,0–5,0 bước 0,5) | — | MSG-FE08-02 |
+| 7 | Weight (kg) / Cân | Số (1 chữ số thập phân) | * khi không có BCS | 1–1.500; cân điện tử (D94: bỏ ô Phương pháp, Vòng ngực, Dài thân) | — | MSG-FE08-02, MSG-FE08-03 |
+| 8 | BCS | Ô chọn, cùng hàng với Cân (D94) | * khi không có cân | "Không chấm" hoặc thang trại (mặc định 1,0–5,0 bước 0,5) | Không chấm | MSG-FE08-02 |
 | 9 | Note / Ghi chú | Ô chữ dài | — | ≤ 500 | — | MSG-COM-10 |
 | 10 | Cancel / Save assessment – Hủy / Lưu | Nút | — | — | — | MSG-FE08-04 (xác nhận), MSG-COM-13, MSG-COM-17, MSG-COM-02; thành công MSG-FE08-01 |
 
@@ -172,7 +166,7 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 | # | Trường | Loại | Bắt buộc | Ràng buộc | Lỗi |
 |---|---|---|---|---|---|
 | 1 | Tiêu đề | Chỉ đọc | — | "Sửa bản ghi cân" · mã bò · thời điểm đo của bản ghi | — |
-| 2 | Field / Current / New | Bảng | — | Dòng: Cân, Vòng ngực + dài thân (khi Thước dây), BCS, Phương pháp, Thời điểm đo; ràng buộc như popup ghi | MSG-FE08-02, MSG-FE08-03, MSG-COM-07, MSG-COM-15 |
+| 2 | Field / Current / New | Bảng | — | Dòng: Cân, BCS, Ngày đo (D94 bỏ Phương pháp, Vòng ngực, Dài thân; không đổi ngày thì giữ thời điểm cũ, đổi ngày thì lấy đầu ngày); ràng buộc như popup ghi | MSG-FE08-02, MSG-FE08-03, MSG-COM-07, MSG-COM-15 |
 | 3 | Note / Ghi chú | Ô chữ dài | — | ≤ 500; điền sẵn ghi chú của lần sửa gần nhất | MSG-COM-10 |
 | 4 | Hủy / Lưu chỉnh sửa | Nút | — | — | MSG-COM-05, MSG-COM-02; thành công MSG-FE08-05 |
 
@@ -192,7 +186,7 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 |---|---|---|---|---|---|
 | A1 | Danh sách tăng trưởng đàn | `q?, penId?, herdGroup?, lifeStage?, flag? (WEIGHING_OVERDUE\|LOW_ADG\|LOW_BCS, D74), windowDays (30\|90\|180), page, size, sort?` | `{summary {WEIGHING_OVERDUE, LOW_ADG, LOW_BCS, WEIGHED_RECENTLY (D93)}, scopeCount, weighingIntervalDays, averageAdg?, averageBcs? (D93), items[{cattleId, code, breed, sex, pen, weightKg, basis, weighedOn, adg?, bcs?, flags, ageMonths?, changeKg?, windowWeighings (D93)}], total}` | COM-03 | `GET /api/farms/{farmId}/growth` |
 | A2 | Tăng trưởng một con | `windowDays?` | `{latestWeight {kg, date, basis}, adg90, finishing {target?, projectedDate?, days?, reached, insufficient}, latestBcs {value, scale}, count, correctedCount, chart[{at, kg, basis}], history[{id, measuredAt, weightKg, method, girthCm?, lengthCm?, basis, bcs, adg?, measuredBy, status, corrected, version, source (MANUAL\|HERD_ENTRY, D92)}], nextWeighingDue}` | COM-08 | `GET /api/farms/{farmId}/cattle/{cattleId}/growth` |
-| A3 | Ghi | `measuredAt, measuredById?, method?, girthCm?, lengthCm?, weightKg?, bcs?, note?, confirmLargeChange?` + `Idempotency-Key` | Bản ghi | FE08-02, FE08-03, FE08-04 (cần `confirmLargeChange`), COM-07, COM-15, COM-13, COM-17, COM-02 | `POST /api/farms/{farmId}/cattle/{cattleId}/growth` |
+| A3 | Ghi | `measuredAt, measuredById?, weightKg?, bcs?, note?, confirmLargeChange?` (D94 bỏ `method`, `girthCm`, `lengthCm`) + `Idempotency-Key` | Bản ghi | FE08-02, FE08-03, FE08-04 (cần `confirmLargeChange`), COM-07, COM-15, COM-13, COM-17, COM-02 | `POST /api/farms/{farmId}/cattle/{cattleId}/growth` |
 | A4 | Sửa / xóa | `action: CORRECT\|EXCLUDE, values?, reason? (ghi chú tùy chọn ≤ 500, D43), expectedVersion` + `Idempotency-Key` | Bản ghi | FE08-02, FE08-03, COM-07, COM-10, COM-05, COM-02 | `POST /api/farms/{farmId}/cattle/{cattleId}/growth/{id}/correction` |
 
 ---
@@ -219,8 +213,8 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 | TC-08-02 | Popup | Cân 0 / 1 / 1.500 / 1.500,1 | Lỗi / OK / OK / Lỗi | U, H | R-08-02 |
 | TC-08-03 | Thang 1–5 bước 0,5 | BCS 3,3 / 5,5 | Lỗi | U, H | R-08-02 |
 | TC-08-04 | Bò nhập 10/10 | Đo lúc 09/10 / ngày mai | MSG-COM-15 / MSG-COM-07 | I | R-08-03 |
-| TC-08-05 | Thước dây 180 cm × 150 cm | Tính | 88,4 × 1,8² × 1,5 = 429,6 kg, cơ sở ESTIMATED | U | GBR-39 |
-| TC-08-06 | Phương pháp Cân điện tử | Lưu | Cơ sở MEASURED; client không gửi được cơ sở | U, H | R-08-04 |
+| TC-08-05 | Bản ghi cũ thước dây 300 kg (D94) | Sửa chỉ BCS; rồi sửa cân 310 kg | Lần 1 giữ Thước dây · ước tính và số đo; lần 2 thành Cân điện tử · thực tế, bỏ số đo thước dây | U, I | R-08-04 |
+| TC-08-06 | Ghi cân 322 kg (D94) | Lưu | Cân điện tử, cơ sở MEASURED; popup không có Phương pháp / thước dây; client không gửi phương pháp, cơ sở hay số đo thước dây | U, H | R-08-04 |
 | TC-08-07 | Cân VALID 300 kg ngày 01/11 | Ghi 370 kg ngày 10/11 | Hỏi MSG-FE08-04; không xác nhận → không lưu | I, E | R-08-05 |
 | TC-08-08 | Cân VALID 300 kg cách 31 ngày | Ghi 370 kg | Không hỏi | I | R-08-05 |
 | TC-08-09 | MEASURED 320 (01/11), ESTIMATED 330 (05/11) | Cân hiện tại | 320 kg (MEASURED ưu tiên) | U | GBR-39 |
@@ -264,3 +258,4 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 | 29/11/2026 | Report 3 v1.2 | D91: ADG tính theo ngày cân như backend; ô ADG ghi kỳ và hai lần cân dùng để tính; "Tính theo ADG" một dòng; lịch sử đo đổi cột ADG thành Thay đổi (kg); không ước tính cân khi ADG ≤ 0; dự kiến xuất bán nói rõ "cân không tăng"; tiến độ vỗ béo = cân hiện tại ÷ mục tiêu; biểu đồ một điểm mỗi ngày | Tuấn |
 | 29/11/2026 | Report 3 v1.2 | D92: "Cân lúc nhập" là lần cân đầu tiên (R-08-11, MSG-FE08-07, TC-08-23); A2 `history[].source` | Tuấn |
 | 29/11/2026 | Report 3 v1.2 | D93: danh sách tăng trưởng – ô "Đã cân x/y con", ô "ADG TB đàn" thay "Đang nuôi", chữ ô gọn; cột Bò có tháng tuổi, Cân gần nhất có thay đổi, Ngày cân có "n ngày trước", ADG trống có lý do, tình trạng "Chưa cân"; A1 bỏ `activeCount`, `WEIGHINGS_30_DAYS` | Tuấn |
+| 29/11/2026 | Report 3 v1.2 | D94: popup ghi / sửa cân bỏ Phương pháp và thước dây (lần cân mới luôn là cân điện tử); BCS là ô chọn cùng hàng với Cân; chỉ chọn Ngày đo (mặc định hôm nay, tự lấy giờ hiện tại); A3 bỏ `method`, `girthCm`, `lengthCm` | Tuấn |

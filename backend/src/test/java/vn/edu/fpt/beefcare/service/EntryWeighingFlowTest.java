@@ -48,7 +48,7 @@ class EntryWeighingFlowTest extends HerdEntryTestBase {
     }
 
     private GrowthDtos.Measurement scale(String kg) {
-        return new GrowthDtos.Measurement(clock.instant(), null, "SCALE", new BigDecimal(kg), null, null, null, null, false);
+        return new GrowthDtos.Measurement(clock.instant(), null, new BigDecimal(kg), null, null, false);
     }
 
     @Test

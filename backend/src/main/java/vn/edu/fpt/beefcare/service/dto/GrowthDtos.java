@@ -25,10 +25,8 @@ public final class GrowthDtos {
      *
      * @param measuredAt              thời điểm đo, bắt buộc, không ở tương lai
      * @param measuredBy              id người đo; bỏ trống là người đang thao tác
-     * @param method                  {@code SCALE} / {@code TAPE} / {@code OTHER}; bắt buộc khi có cân nặng
-     * @param weightKg                cân nặng (kg), 1 – 1.500, tối đa 1 chữ số thập phân; thước dây có thể để trống để tự tính
-     * @param heartGirthCm            vòng ngực (cm), chỉ khi đo thước dây
-     * @param bodyLengthCm            dài thân chéo (cm), chỉ khi đo thước dây
+     * @param weightKg                cân nặng (kg) đo bằng cân điện tử, 1 – 1.500, tối đa 1 chữ số thập phân (D94: không
+     *                                còn chọn phương pháp, không còn thước dây)
      * @param bcs                     điểm thể trạng theo thang của trại
      * @param note                    ghi chú của lần đo
      * @param acknowledgedLargeChange {@code true} khi người dùng đã xác nhận cảnh báo chênh lệch lớn (MSG-FE08-04)
@@ -36,10 +34,7 @@ public final class GrowthDtos {
     public record Measurement(
         @NotNull Instant measuredAt,
         Long measuredBy,
-        String method,
         @DecimalMin("1") @DecimalMax("1500") @Digits(integer = 4, fraction = 1) BigDecimal weightKg,
-        BigDecimal heartGirthCm,
-        BigDecimal bodyLengthCm,
         BigDecimal bcs,
         @Size(max = 500) String note,
         boolean acknowledgedLargeChange

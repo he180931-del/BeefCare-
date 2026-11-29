@@ -1,5 +1,5 @@
 import type { CorrectGrowthCommand, GrowthCattle, GrowthFilters, GrowthFormOptions, GrowthRecord, RecordGrowthCommand } from '../types'
-import { GrowthLargeChangeError, GrowthValidationError, basisOf, largeChangeAgainst, tapeWeightKg, validWeights } from '../domain/growthRules'
+import { GrowthLargeChangeError, GrowthValidationError, largeChangeAgainst, validWeights } from '../domain/growthRules'
 import { validateCorrectionNote, validateMeasurement } from '../validation/growthValidation'
 import { buildHerdPage, buildProfile } from '../domain/growthSummary'
 import { GROWTH_DEMO, GROWTH_FILTER_OPTIONS, GROWTH_MEMBERS, GROWTH_NOW } from './growthMock'
@@ -27,12 +27,6 @@ export function createGrowthDemoStore(seed = GROWTH_DEMO, now: () => string = ()
     if (c.status !== 'ACTIVE') throw new Error(`${c.code} đã rời đàn. Bản ghi chỉ để xem.`)
   }
 
-  /** Tính cân nặng từ thước dây khi người dùng không nhập cân. */
-  const withTapeWeight = <T extends { method?: string; weightKg?: number; heartGirthCm?: number; bodyLengthCm?: number }>(v: T): T =>
-    v.method === 'TAPE' && v.weightKg === undefined && v.heartGirthCm !== undefined && v.bodyLengthCm !== undefined
-      ? { ...v, weightKg: tapeWeightKg(v.heartGirthCm, v.bodyLengthCm) }
-      : v
-
   return {
     async listHerd(filters: GrowthFilters) {
       return structuredClone(buildHerdPage(cattle, records, filters, now()))
@@ -49,7 +43,7 @@ export function createGrowthDemoStore(seed = GROWTH_DEMO, now: () => string = ()
     async record(code: string, command: RecordGrowthCommand) {
       const c = cattleOf(code)
       assertActive(c)
-      const values = withTapeWeight(command)
+      const values = command
       const errors = validateMeasurement(values, { now: now(), herdEntryDate: c.herdEntryDate })
       if (Object.keys(errors).length) throw new GrowthValidationError(errors)
       if (values.weightKg !== undefined && !command.acknowledgedLargeChange) {
@@ -64,11 +58,10 @@ export function createGrowthDemoStore(seed = GROWTH_DEMO, now: () => string = ()
         recordedAt: now(),
         measuredBy: command.measuredBy ?? 0,
         measuredByName: command.measuredByName ?? by?.name ?? 'Quản lý trại',
-        method: values.weightKg !== undefined ? values.method : undefined,
+        // D94: lần cân ghi mới luôn là cân điện tử (số thực tế).
+        method: values.weightKg !== undefined ? 'SCALE' : undefined,
         weightKg: values.weightKg,
-        basis: values.weightKg !== undefined ? basisOf(values.method) : undefined,
-        heartGirthCm: values.method === 'TAPE' ? values.heartGirthCm : undefined,
-        bodyLengthCm: values.method === 'TAPE' ? values.bodyLengthCm : undefined,
+        basis: values.weightKg !== undefined ? 'MEASURED' : undefined,
         bcs: values.bcs,
         note: values.note?.trim() || undefined,
         status: 'VALID',
@@ -91,18 +84,20 @@ export function createGrowthDemoStore(seed = GROWTH_DEMO, now: () => string = ()
       const before = { measuredAt: row.measuredAt, method: row.method, weightKg: row.weightKg, bcs: row.bcs }
       let next = { ...row }
       if (command.action === 'CORRECT') {
-        const merged = withTapeWeight({
+        const merged = {
           measuredAt: command.values?.measuredAt ?? row.measuredAt,
-          method: command.values?.method ?? row.method,
           weightKg: command.values && 'weightKg' in command.values ? command.values.weightKg : row.weightKg,
-          heartGirthCm: command.values && 'heartGirthCm' in command.values ? command.values.heartGirthCm : row.heartGirthCm,
-          bodyLengthCm: command.values && 'bodyLengthCm' in command.values ? command.values.bodyLengthCm : row.bodyLengthCm,
           bcs: command.values && 'bcs' in command.values ? command.values.bcs : row.bcs,
           note: row.note,
-        })
+        }
         const errors = validateMeasurement(merged, { now: now(), herdEntryDate: c.herdEntryDate })
         if (Object.keys(errors).length) throw new GrowthValidationError(errors)
-        next = { ...next, ...merged, basis: merged.weightKg !== undefined ? basisOf(merged.method) : undefined, corrected: true }
+        // Như backend (D94): giữ phương pháp của bản ghi cũ khi không đổi số cân; đổi số cân thì thành cân điện tử.
+        const keepsLegacy = merged.weightKg !== undefined && merged.weightKg === row.weightKg && row.method !== 'SCALE'
+        const weighing = keepsLegacy
+          ? {}
+          : { method: merged.weightKg !== undefined ? 'SCALE' as const : undefined, basis: merged.weightKg !== undefined ? 'MEASURED' as const : undefined, heartGirthCm: undefined, bodyLengthCm: undefined }
+        next = { ...next, ...merged, ...weighing, corrected: true }
       } else {
         next.status = 'EXCLUDED'
       }

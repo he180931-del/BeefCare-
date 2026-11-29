@@ -1,5 +1,5 @@
 import type { GrowthCattle, GrowthFilters, GrowthHerdFlag, GrowthHerdPage, GrowthHerdRow, GrowthProfile, GrowthRecord, GrowthWindow } from '../types'
-import { addDays, dayFloat } from './growthFormat'
+import { addDays, byMeasuredAt, dayFloat } from './growthFormat'
 import { adgForWindow, finishingProjection, lastWeighingPerDay, rowChangeMap, validWeights, WEIGHING_INTERVAL_DAYS } from './growthRules'
 
 const PAGE_SIZE = 7
@@ -113,7 +113,7 @@ export function buildHerdPage(cattle: GrowthCattle[], records: GrowthRecord[], f
 }
 
 export function buildProfile(cattle: GrowthCattle, records: GrowthRecord[], now: string): GrowthProfile {
-  const sorted = [...records].filter((r) => r.status !== 'VOIDED').sort((a, b) => (a.measuredAt < b.measuredAt ? 1 : -1))
+  const sorted = [...records].filter((r) => r.status !== 'VOIDED').sort((a, b) => byMeasuredAt(b, a))
   const weights = validWeights(sorted)
   const latest = weights[weights.length - 1]
   return {

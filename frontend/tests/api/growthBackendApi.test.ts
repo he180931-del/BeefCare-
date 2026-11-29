@@ -62,7 +62,7 @@ test('Tăng trưởng dùng UTC+7 cả khi trại có múi giờ cũ', async () 
   const { transport, calls } = fakeTransport(routes)
   const api = createGrowthBackend({ farmId: 1, transport, clock })
   assert.equal((await api.formOptions('BC-000203')).now, '2026-11-09T10:00')
-  const saved = await api.record('BC-000203', { measuredAt: '2026-11-09T09:30', method: 'SCALE', weightKg: 300 })
+  const saved = await api.record('BC-000203', { measuredAt: '2026-11-09T09:30', weightKg: 300 })
   assert.equal((calls.find((c) => c.method === 'POST')!.body as Record<string, unknown>).measuredAt, '2026-11-09T09:30:00+07:00')
   assert.equal(saved.measuredAt, '2026-11-09T09:30')
   assert.equal(calls.filter((c) => c.path === '/api/farms/1/context').length, 0)
@@ -247,33 +247,33 @@ test('TC-08-06: ghi nhận gửi Measurement đúng DTO, không gửi basis, có
     if (url.endsWith('/api/farms/1/cattle/203/growth') && init?.method === 'POST') {
       sent = JSON.parse(String(init.body))
       key = new Headers(init.headers).get('Idempotency-Key')
-      return Response.json(record(9, '2026-11-09T00:30:00Z', 431.5, { method: 'TAPE', basis: 'ESTIMATED', heartGirthCm: 190, bodyLengthCm: 140 }), { status: 201 })
+      return Response.json(record(9, '2026-11-09T00:30:00Z', 431.5, { method: 'SCALE', basis: 'MEASURED' }), { status: 201 })
     }
     throw new Error(`Unexpected request: ${url}`)
   }
   const api = createGrowthBackend({ farmId: 1, transport: createBackendClient({ fetchImpl }), clock })
-  const saved = await api.record('BC-000203', { measuredAt: '2026-11-09T07:30', measuredBy: 5, method: 'TAPE', heartGirthCm: 190, bodyLengthCm: 140, bcs: 3, note: 'Cân tháng 11' })
+  const saved = await api.record('BC-000203', { measuredAt: '2026-11-09T07:30', measuredBy: 5, weightKg: 431.5, bcs: 3, note: 'Cân tháng 11' })
 
   assert.ok(key, 'thiếu Idempotency-Key')
   assert.equal(sent.measuredAt, '2026-11-09T07:30:00+07:00')
-  assert.equal(sent.method, 'TAPE')
   assert.equal(sent.measuredBy, 5)
-  assert.equal(sent.weightKg, null)
+  assert.equal(sent.weightKg, 431.5)
   assert.equal(sent.acknowledgedLargeChange, false)
-  assert.equal(Object.hasOwn(sent, 'basis'), false)
-  assert.equal(saved.basis, 'ESTIMATED')
+  // D94: không gửi phương pháp, cơ sở hay số đo thước dây.
+  for (const key of ['method', 'basis', 'heartGirthCm', 'bodyLengthCm']) assert.equal(Object.hasOwn(sent, key), false, key)
+  assert.equal(saved.basis, 'MEASURED')
   assert.equal(saved.weightKg, 431.5)
   assert.equal(saved.measuredAt, '2026-11-09T07:30')
 })
 
-test('TC-08-API05: phương pháp "ước lượng" gửi lên backend là OTHER', async () => {
-  const { transport, calls } = fakeTransport({
+test('TC-08-API05: bản ghi cũ "ước lượng" (OTHER) vẫn đọc được là ước lượng khác', async () => {
+  const { transport } = fakeTransport({
     '/api/farms/1/cattle/resolve': resolve,
-    '/api/farms/1/cattle/203/growth': record(10, '2026-11-09T00:30:00Z', 400, { method: 'OTHER', basis: 'ESTIMATED' }),
+    '/api/farms/1/cattle/203/growth': { ...summary, records: [record(10, '2026-11-09T00:30:00Z', 400, { method: 'OTHER', basis: 'ESTIMATED' })] },
   })
-  const saved = await createGrowthBackend({ farmId: 1, transport, clock }).record('BC-000203', { measuredAt: '2026-11-09T07:30', method: 'ESTIMATE', weightKg: 400 })
-  assert.equal((calls.find((c) => c.method === 'POST')!.body as Record<string, unknown>).method, 'OTHER')
-  assert.equal(saved.method, 'ESTIMATE')
+  const profile = await createGrowthBackend({ farmId: 1, transport, clock }).getProfile('BC-000203')
+  assert.equal(profile.records[0].method, 'ESTIMATE')
+  assert.equal(profile.records[0].basis, 'ESTIMATED')
 })
 
 test('TC-08-07: MSG-FE08-04 đổi thành GrowthLargeChangeError; gửi lại kèm acknowledgedLargeChange', async () => {
@@ -326,12 +326,10 @@ test('TC-08-01/02/05/10: kiểm tra trường ngay ở frontend, không gửi l�
     try { await api.record('BC-000203', cmd); return {} } catch (error) { assert.ok(error instanceof GrowthValidationError, String(error)); return error.fields }
   }
   assert.ok((await fields({ measuredAt: '2026-11-09T07:30' })).form, 'thiếu cả cân và BCS (MSG-FE08-02)')
-  assert.ok((await fields({ measuredAt: '2026-11-09T07:30', method: 'SCALE', weightKg: 0 })).weightKg, 'cân 0 kg')
-  assert.ok((await fields({ measuredAt: '2026-11-09T07:30', method: 'SCALE', weightKg: 1500.5 })).weightKg, 'cân > 1.500 kg')
-  assert.ok((await fields({ measuredAt: '2026-11-09T07:30', method: 'SCALE', weightKg: 300.25 })).weightKg, 'quá 1 chữ số thập phân')
-  assert.ok((await fields({ measuredAt: '2026-11-09T07:30', weightKg: 300 })).method, 'có cân thì bắt buộc phương pháp')
+  assert.ok((await fields({ measuredAt: '2026-11-09T07:30', weightKg: 0 })).weightKg, 'cân 0 kg')
+  assert.ok((await fields({ measuredAt: '2026-11-09T07:30', weightKg: 1500.5 })).weightKg, 'cân > 1.500 kg')
+  assert.ok((await fields({ measuredAt: '2026-11-09T07:30', weightKg: 300.25 })).weightKg, 'quá 1 chữ số thập phân')
   assert.ok((await fields({ measuredAt: '2026-11-09T07:30', bcs: 3.2 })).bcs, 'BCS ngoài thang 0,5')
-  assert.ok((await fields({ measuredAt: '2026-11-09T07:30', method: 'TAPE', heartGirthCm: 40, bodyLengthCm: 140 })).heartGirthCm, 'vòng ngực < 50 cm')
   assert.ok((await fields({ measuredAt: '2026-11-10T12:00', bcs: 3 })).measuredAt, 'thời điểm ở tương lai')
   assert.ok((await fields({ measuredAt: '2026-05-01T08:00', bcs: 3 })).measuredAt, 'trước ngày nhập đàn (MSG-COM-15)')
   assert.ok((await fields({ measuredAt: '2026-11-09T07:30', bcs: 3, note: 'x'.repeat(501) })).note, 'ghi chú > 500 ký tự')
@@ -348,7 +346,7 @@ test('TC-08-13: sửa bản ghi gửi Measurement đầy đủ, lý do và expec
   })
   const api = createGrowthBackend({ farmId: 1, transport, clock })
   await api.getProfile('BC-000203')
-  const saved = await api.correct('BC-000203', 2, { action: 'CORRECT', reason: 'Nhập nhầm', expectedVersion: 0, values: { measuredAt: '2026-10-01T08:00', method: 'SCALE', weightKg: 425 } })
+  const saved = await api.correct('BC-000203', 2, { action: 'CORRECT', reason: 'Nhập nhầm', expectedVersion: 0, values: { measuredAt: '2026-10-01T08:00', weightKg: 425 } })
 
   const sent = calls.at(-1)!
   assert.equal(sent.method, 'POST')

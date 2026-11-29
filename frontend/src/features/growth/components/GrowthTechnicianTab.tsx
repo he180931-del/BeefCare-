@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { Badge, ErrorBlock, LoadingBlock, Note } from '../../../shared/ui'
 import { userFacingError } from '../../../shared/api/userFacingError'
-import { fmtDate, fmtDateTime, fmtDec, fmtKg, fmtSignedDec } from '../domain/growthFormat'
+import { fmtDate, fmtDec, fmtKg, fmtMeasuredAt, fmtSignedDec } from '../domain/growthFormat'
 import { BASIS_LABEL, ENTRY_WEIGHING_LABEL, METHOD_LABEL } from '../domain/growthLabels'
 import { adgBasis, validWeights } from '../domain/growthRules'
 import { useGrowthProfile } from '../hooks/useGrowthUseCase'
@@ -50,7 +50,7 @@ export default function GrowthTechnicianTab({ cattleCode }: { cattleCode: string
       {history.map((r) => (
         <div key={r.id} className={cardCls}>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-muted">{fmtDateTime(r.measuredAt)}</span>
+            <span className="text-[11px] font-semibold text-muted">{fmtMeasuredAt(r.measuredAt)}</span>
             {r.basis && <Badge tone={r.basis === 'MEASURED' ? 'ok' : 'outline'}>{r.basis === 'MEASURED' ? 'Cân thực tế' : 'Ước tính'}</Badge>}
           </div>
           <div className="text-[13px] font-semibold">

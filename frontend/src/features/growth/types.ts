@@ -61,10 +61,8 @@ export interface RecordGrowthCommand {
   measuredAt: string
   measuredBy?: number
   measuredByName?: string
-  method?: GrowthMethod
+  /** D94: cân điện tử; không còn chọn phương pháp hay nhập số đo thước dây. */
   weightKg?: number
-  heartGirthCm?: number
-  bodyLengthCm?: number
   bcs?: number
   note?: string
   acknowledgedLargeChange?: boolean
@@ -72,7 +70,7 @@ export interface RecordGrowthCommand {
 
 export interface CorrectGrowthCommand {
   action: 'CORRECT' | 'EXCLUDE'
-  values?: Partial<Pick<RecordGrowthCommand, 'measuredAt' | 'method' | 'weightKg' | 'heartGirthCm' | 'bodyLengthCm' | 'bcs'>>
+  values?: Partial<Pick<RecordGrowthCommand, 'measuredAt' | 'weightKg' | 'bcs'>>
   /** Ghi chú, không bắt buộc (D43); gửi lên API ở trường `reason`. */
   reason?: string
   expectedVersion: number

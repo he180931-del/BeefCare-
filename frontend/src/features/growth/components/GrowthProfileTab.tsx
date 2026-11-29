@@ -4,7 +4,7 @@ import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { Badge, Button, EmptyBlock, ErrorBlock, LoadingBlock, Metric, Note, Panel, Table, Td, Th, type MetricTone } from '../../../shared/ui'
 import { userFacingError } from '../../../shared/api/userFacingError'
 import { useCanRecordCare } from '../../authorization'
-import { addDays, dayFloat, fmtDate, fmtDateTime, fmtDayMonth, fmtDec, fmtKg, fmtSignedDec } from '../domain/growthFormat'
+import { addDays, byMeasuredAt, dayFloat, fmtDate, fmtDayMonth, fmtDec, fmtKg, fmtMeasuredAt, fmtSignedDec } from '../domain/growthFormat'
 import { BASIS_LABEL, ENTRY_WEIGHING_LABEL, ENTRY_WEIGHING_LOCKED, METHOD_LABEL } from '../domain/growthLabels'
 import { adgBasis, adgBasisText, finishingProgress, isNotGaining, projectionMessage, validWeights, weightAtNextWeighing, type FinishingProgress, type WeightChange } from '../domain/growthRules'
 import { useGrowthProfile } from '../hooks/useGrowthUseCase'
@@ -270,7 +270,7 @@ function History({ profile, selectedRecord, canWrite, onCorrect, onDelete }: Row
   const [all, setAll] = useState(false)
   // Lần đo đã xóa (EXCLUDED) không hiện trong lịch sử đo; chỉ còn xem được khi mở đúng bản ghi đó từ dòng thời gian.
   const visible = profile.records.filter((r) => r.status === 'VALID')
-  const rows = selectedRecord ? [selectedRecord] : [...visible].sort((a, b) => (a.measuredAt < b.measuredAt ? 1 : -1) * (dir === 'desc' ? 1 : -1))
+  const rows = selectedRecord ? [selectedRecord] : [...visible].sort((a, b) => (dir === 'desc' ? byMeasuredAt(b, a) : byMeasuredAt(a, b)))
   const shown = all ? rows : rows.slice(0, HISTORY_ROWS)
   return (
     <Panel
@@ -308,8 +308,8 @@ function HistoryRow({ r, change, canWrite, onCorrect, onDelete }: RowActions & {
   return (
     <tr className={excluded ? 'text-faint' : undefined}>
       <Td className="font-medium">
-        {/* D92: phiếu nhập chỉ có ngày nên "Cân lúc nhập" không hiện giờ 00:00. */}
-        <span className="whitespace-nowrap">{entry ? fmtDate(r.measuredAt) : fmtDateTime(r.measuredAt)}</span>
+        {/* D94: lần đo chỉ có ngày (kể cả "Cân lúc nhập") không hiện giờ 00:00; bản ghi cũ có giờ vẫn hiện giờ. */}
+        <span className="whitespace-nowrap">{fmtMeasuredAt(r.measuredAt)}</span>
         {r.status === 'EXCLUDED' ? <Badge tone="outline" className="ml-2">Đã xóa</Badge> : r.corrected && <Badge tone="info" className="ml-2">Đã sửa</Badge>}
       </Td>
       <Td>{r.weightKg === undefined ? '—' : `${fmtKg(r.weightKg)} kg`}</Td>
@@ -344,10 +344,13 @@ function ChangeCell({ record, change }: { record: GrowthRecord; change?: WeightC
   const { deltaKg, previousAt } = change
   const amount = deltaKg === 0 ? '0 kg' : `${deltaKg > 0 ? '+' : '−'}${fmtKg(Math.abs(deltaKg))} kg`
   const sameDay = previousAt.slice(0, 10) === record.measuredAt.slice(0, 10)
+  // D94: lần trước cùng ngày có giờ thì so theo giờ; lần đo chỉ có ngày (00:00) thì ghi "lần trước cùng ngày".
+  const previousTime = previousAt.slice(11, 16)
+  const against = !sameDay ? fmtDayMonth(previousAt) : previousTime && previousTime !== '00:00' ? previousTime : 'lần trước cùng ngày'
   return (
     <>
       <span className={`whitespace-nowrap font-medium tabular-nums ${deltaKg < 0 ? 'text-err-fg' : ''}`}>{amount}</span>
-      <span className="block whitespace-nowrap text-[11px] text-muted">{`so với ${sameDay ? previousAt.slice(11, 16) : fmtDayMonth(previousAt)}`}</span>
+      <span className="block whitespace-nowrap text-[11px] text-muted">{`so với ${against}`}</span>
     </>
   )
 }
