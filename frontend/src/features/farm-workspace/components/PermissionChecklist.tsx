@@ -1,7 +1,6 @@
-import { Icon, Table, Td, Th } from '../../../shared/ui'
+import { Icon } from '../../../shared/ui'
 import { PERMISSION_AREAS, ROLE_SUMMARY } from '../../../shared/domain/farmRolePermissions'
 import type { FarmRole } from '../types'
-import { roleLabel } from './WorkspaceUi'
 
 const box = (on: boolean, color: string) => (
   <input type="checkbox" checked={on} readOnly tabIndex={-1} aria-hidden="true" className="pointer-events-none mt-0.5 size-3.5 shrink-0" style={{ accentColor: color }} />
@@ -34,25 +33,6 @@ export function PermissionChecklist({ role }: { role: FarmRole }) {
         </>
       )}
     </div>
-  )
-}
-
-const ROLES: FarmRole[] = ['OWNER', 'MANAGER', 'TECHNICIAN']
-
-/** SCR-13 "Quyền theo vai trò" (D29): toàn bộ Table III-2, chỉ đọc, ba vai trò cạnh nhau. */
-export function PermissionTable() {
-  return (
-    <Table variant="panel" stack={false}>
-      <thead><tr><Th>Nhóm quyền</Th>{ROLES.map((role) => <Th key={role}>{roleLabel(role)}</Th>)}</tr></thead>
-      <tbody>
-        {PERMISSION_AREAS.map((area) => (
-          <tr key={area.code}>
-            <Td><strong className="font-medium">{area.label}</strong></Td>
-            {ROLES.map((role) => <Td key={role} className={area.access[role].text ? undefined : 'text-subtle'}>{area.access[role].text ?? '—'}</Td>)}
-          </tr>
-        ))}
-      </tbody>
-    </Table>
   )
 }
 

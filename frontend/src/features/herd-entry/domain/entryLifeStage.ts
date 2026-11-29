@@ -47,13 +47,3 @@ export const proposeEntryLifeStage = (ageMonths: number, ages: LifeStageAges): E
   if (ageMonths < ages.youngStockAgeMonths) return 'WEANED_CALF'
   return ageMonths < ages.adultAgeMonths ? 'YOUNG_STOCK' : 'ADULT'
 }
-
-/** Khoảng tuổi của từng giai đoạn theo tham số, ví dụ "6–11 tháng". */
-export const entryLifeStageRange = (stage: EntryLifeStage, ages: LifeStageAges): string => {
-  switch (stage) {
-    case 'UNWEANED_CALF': return `dưới ${ages.weaningAgeMonths} tháng`
-    case 'WEANED_CALF': return `${ages.weaningAgeMonths}–${ages.youngStockAgeMonths - 1} tháng`
-    case 'YOUNG_STOCK': return `${ages.youngStockAgeMonths}–${ages.adultAgeMonths - 1} tháng`
-    default: return `từ ${ages.adultAgeMonths} tháng`
-  }
-}
