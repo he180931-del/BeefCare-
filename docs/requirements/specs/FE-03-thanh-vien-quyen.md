@@ -311,7 +311,7 @@ E1 không có quyền SA ACTIVE → MSG-COM-01 · E2 email chưa xác minh → M
 | 3 | Role / Vai trò | Radio | * | Quản lý / Kỹ thuật viên | **Không chọn sẵn** | MSG-COM-06 |
 | 4 | Role permissions / Quyền của vai trò | Chỉ đọc | — | Tóm tắt Table III-2 của vai trò đã chọn | — | — |
 | 5 | Valid for / Hiệu lực | Dropdown | — | 3 / 7 / 14 ngày | 7 | — |
-| 6 | Cancel / Send invitation – Hủy / Gửi lời mời | Nút | — | — | — | MSG-FE03-04, MSG-COM-02; thành công MSG-FE03-01 |
+| 6 | Cancel / Send invitation – Hủy / Gửi lời mời | Nút | — | Hủy đóng popup ngay, không hỏi lại dù đã nhập (chủ động không mời). Đóng bằng X, Esc hoặc bấm nền khi đã nhập → MSG-COM-14 | — | MSG-FE03-04, MSG-COM-02, MSG-COM-14 (chỉ khi đóng bằng X / Esc / nền); thành công MSG-FE03-01 |
 
 ### SCR-14 Lời mời của trại (Owner)
 

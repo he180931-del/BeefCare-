@@ -1,10 +1,15 @@
-import { Table, Td, Th } from '../../../shared/ui'
+import { Icon, Table, Td, Th } from '../../../shared/ui'
 import { PERMISSION_AREAS, ROLE_SUMMARY } from '../../../shared/domain/farmRolePermissions'
 import type { FarmRole } from '../types'
 import { roleLabel } from './WorkspaceUi'
 
 const box = (on: boolean, color: string) => (
   <input type="checkbox" checked={on} readOnly tabIndex={-1} aria-hidden="true" className="pointer-events-none mt-0.5 size-3.5 shrink-0" style={{ accentColor: color }} />
+)
+
+/** Biểu tượng chỉ đọc cho từng nhóm quyền: tránh dùng ô checkbox vì nhìn giống ô có thể bấm. */
+const permissionIcon = (granted: boolean) => (
+  <Icon name={granted ? 'circle-check' : 'circle-x'} size={16} className={`mt-px ${granted ? 'text-brand' : 'text-subtle'}`} />
 )
 
 /**
@@ -18,13 +23,13 @@ export function PermissionChecklist({ role }: { role: FarmRole }) {
   return (
     <div className="flex flex-col gap-3 text-[13px]">
       <div className="flex flex-col gap-2.5">
-        {granted.map((row) => <label key={row.label} className="flex items-start gap-2 text-[#212121]">{box(true, '#454545')}<span>{row.label}<span className="text-[11px] text-muted"> · {row.text}</span></span></label>)}
+        {granted.map((row) => <div key={row.label} className="flex items-start gap-2 text-[#212121]">{permissionIcon(true)}<span>{row.label}<span className="text-[11px] text-muted"> · {row.text}</span></span></div>)}
       </div>
       {denied.length > 0 && (
         <>
           <p className="m-0 text-xs font-semibold text-muted">Không có quyền</p>
           <div className="flex flex-col gap-2.5">
-            {denied.map((row) => <label key={row.label} className="flex items-start gap-2 text-[#212121]">{box(false, '#8f8f8f')}{row.label}</label>)}
+            {denied.map((row) => <div key={row.label} className="flex items-start gap-2 text-muted">{permissionIcon(false)}{row.label}</div>)}
           </div>
         </>
       )}
