@@ -57,9 +57,11 @@ function methodLabel(value: string | null) {
 
 function sourceLink(item: CashFlowItem, farmId: number | null) {
   const id = encodeURIComponent(String(item.documentId))
+  // Entry and exit voucher pages are addressed by the voucher code (PN-…, PX-…), not by the numeric id.
+  const voucher = item.documentCode ? encodeURIComponent(item.documentCode) : id
   switch (item.source) {
-    case 'HERD_EXIT': return `/herd-exit/${id}`
-    case 'HERD_ENTRY': return `/herd-entry/${id}`
+    case 'HERD_EXIT': return `/herd-exit/${voucher}`
+    case 'HERD_ENTRY': return `/herd-entry/${voucher}`
     case 'FEED_RECEIPT': return `/thuc-an/phieu-nhap/${id}`
     case 'SUBSCRIPTION': return `/goi-dich-vu/lich-su/${id}?farm=${encodeURIComponent(String(farmId ?? ''))}`
   }

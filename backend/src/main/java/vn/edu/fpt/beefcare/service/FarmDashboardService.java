@@ -86,7 +86,7 @@ public class FarmDashboardService {
         Map<String,Object> pendingExits=pendingExits(farmId,today);
         Map<String,Object> reproductive=reproductionAtGlance(farmId,today,cattle,states,params,clock.zone());
         indicators.put("M09",reproductive);
-        List<Map<String,Object>> needs=needsAttention(farmId,today,vaccination);
+        List<Map<String,Object>> needs=withCurrentPen(needsAttention(farmId,today,vaccination),currentAssignments);
         indicators.put("A01",Map.of("count",needs.size(),"items",needs));attention.addAll(needs);
         Map<String,Object> finishing=finishingReached(cattle,latestWeights,currentAssignments,params);
         indicators.put("A04",finishing);
@@ -94,7 +94,18 @@ public class FarmDashboardService {
         attention.addAll((List<Map<String,Object>>) draftCalves.get("items"));
         attention.addAll((List<Map<String,Object>>) pendingExits.get("items"));
         indicators.put("A02",draftCalves);indicators.put("A03",pendingExits);
-        return new DashboardView(context.farm().getName(),allActive.size(),context.farm().getServiceStatus(),clock.now(),Map.copyOf(indicators),List.copyOf(attention));
+        return new DashboardView(context.farm().getName(),allActive.size(),context.farm().getServiceStatus(),clock.now(),Map.copyOf(indicators),List.copyOf(withCurrentPen(attention,currentAssignments)));
+    }
+
+    /** SCR-48 "Needs attention today" shows the pen of each cattle row: the code of its current pen, when it has one. */
+    static List<Map<String,Object>> withCurrentPen(List<Map<String,Object>> rows,Map<Long,PenAssignment> currentAssignments){
+        List<Map<String,Object>> result=new ArrayList<>(rows.size());
+        for(Map<String,Object> row:rows){
+            PenAssignment assignment=row.get("pen")==null&&row.get("cattleId") instanceof Number id?currentAssignments.get(id.longValue()):null;
+            if(assignment==null){result.add(row);continue;}
+            Map<String,Object> withPen=new LinkedHashMap<>(row);withPen.put("pen",assignment.getPen().getCode());result.add(withPen);
+        }
+        return result;
     }
 
     private Map<Long,PenAssignment> currentAssignments(List<Cattle> cattle){
