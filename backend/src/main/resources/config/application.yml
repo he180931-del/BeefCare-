@@ -33,6 +33,14 @@ server:
         same-site: lax
 ---
 beefcare:
+  demo-seed:
+    enabled: ${DEMO_SEED_ENABLED:false}
+    command: ${DEMO_SEED_COMMAND:APPLY}
+    as-of: ${DEMO_SEED_AS_OF:}
+    reset: ${DEMO_SEED_RESET:false}
+    environment: ${DEMO_SEED_ENVIRONMENT:}
+    owner-email: ${DEMO_SEED_OWNER_EMAIL:owner@beefcare.test}
+    exit-after-run: ${DEMO_SEED_EXIT_AFTER_RUN:false}
   security:
     session:
       timeout-seconds: 28800

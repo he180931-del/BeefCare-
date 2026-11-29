@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="20261129000100-scenario-seed-run" author="beefcare">
+        <createTable tableName="scenario_seed_run">
+            <column name="id" type="bigint"><constraints primaryKey="true" nullable="false" primaryKeyName="pk_scenario_seed_run"/></column>
+            <column name="scenario_key" type="varchar(80)"><constraints nullable="false"/></column>
+            <column name="version_no" type="integer"><constraints nullable="false"/></column>
+            <column name="as_of" type="${datetimeType}"><constraints nullable="false"/></column>
+            <column name="status" type="varchar(20)"><constraints nullable="false"/></column>
+            <column name="farm_ids" type="varchar(2000)"/>
+            <column name="started_at" type="${datetimeType}"><constraints nullable="false"/></column>
+            <column name="completed_at" type="${datetimeType}"/>
+            <column name="message" type="varchar(2000)"/>
+        </createTable>
+        <addUniqueConstraint tableName="scenario_seed_run" columnNames="scenario_key,version_no" constraintName="uq_scenario_seed_key_version"/>
+    </changeSet>
+</databaseChangeLog>
