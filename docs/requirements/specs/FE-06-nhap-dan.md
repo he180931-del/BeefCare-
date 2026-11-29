@@ -132,7 +132,7 @@ Cần trại ACTIVE, có ít nhất 1 giống, 1 mục đích, 1 chuồng ACTIVE
 | Mã | Quy tắc | Nguồn |
 |---|---|---|
 | R-06-01 | Phiếu DRAFT chỉ Owner / Manager thấy, sửa được, bỏ được, và **không** tạo bò, đổi chuồng, công nợ hay nhắc việc. | GBR-90 |
-| R-06-02 | Ghi sổ: kiểm lại mọi dòng, phần đầu và version, rồi trong **một transaction**: chuyển POSTED, tạo từng bò (Internal ID, mã hiển thị), dòng nhập, khai báo lịch sử (tiêm đã biết → bản ghi HISTORICAL), phân chuồng đầu tiên, thẻ QR ACTIVE, thanh toán ban đầu, audit. Lỗi ở 1 dòng → không ghi gì, phiếu vẫn DRAFT. | GBR-32, GBR-90, UC-01 bước 8, E9 |
+| R-06-02 | Ghi sổ: kiểm lại mọi dòng, phần đầu và version, rồi trong **một transaction**: chuyển POSTED, tạo từng bò (Internal ID, mã hiển thị), dòng nhập, khai báo lịch sử (tiêm đã biết → bản ghi HISTORICAL), "Cân lúc nhập" (D92: dòng có cân → bản ghi cân VALID nguồn `HERD_ENTRY`, ngày = ngày nhập của dòng, cơ sở theo phiếu), phân chuồng đầu tiên, thẻ QR ACTIVE, thanh toán ban đầu, audit. Lỗi ở 1 dòng → không ghi gì, phiếu vẫn DRAFT. | GBR-32, GBR-90, UC-01 bước 8, E9 |
 | R-06-03 | Ghi sổ lặp lại (cùng khóa) trả kết quả lần đầu; không tạo bò trùng. | GBR-29, GBR-90 |
 | R-06-04 | Phiếu ghi sổ phải có ít nhất 1 dòng → MSG-FE06-16. | BR-D34 |
 | R-06-05 | Sau ghi sổ, dòng không thêm / bớt được; sửa theo từng con (R-06-12). | GBR-90 |
@@ -142,9 +142,9 @@ Cần trại ACTIVE, có ít nhất 1 giống, 1 mục đích, 1 chuồng ACTIVE
 | R-06-09 | Tính tiền: tiền dòng theo kg = đơn giá × cân; theo con = thành tiền của con (lưu `unitPrice`); số nguyên VND, **> 0** với phiếu mua (D87). Tính theo kg thì mọi dòng phải có cân. Cân ước tính gắn nhãn "UT". Đổi cách tính giá đặt giá mọi dòng về 0 và cảnh báo nhập lại. | GBR-91, 92, D76, D87 |
 | R-06-10 | Đã trả ≤ tổng phải trả (MSG-FE06-13); có tiền đã trả thì bắt buộc hình thức. | GBR-91 |
 | R-06-11 | Sau ghi sổ hệ thống **liệt kê** lịch tiêm có tiêu chí khớp bò mới (MSG-FE06-05); **không** tự thêm bò vào lịch. Backend trả `matchingSchedules` ở A6; giao diện **chưa hiện** MSG-FE06-05 (việc còn lại, D87). | GBR-32 |
-| R-06-12 | Sửa bản ghi nhập 1 con (ngày nhập, thông tin nguồn, cân + cơ sở, đơn giá, giống, giới tính, ngày sinh + độ chính xác, khai báo lịch sử): bắt buộc lý do; lưu giá trị cũ / mới, người, thời điểm (Record Revision); tính lại tổng phiếu; Internal ID không đổi. Ngày nhập của phiếu mua áp cho **mọi** bò của phiếu. | GBR-33 |
+| R-06-12 | Sửa bản ghi nhập 1 con (ngày nhập, thông tin nguồn, cân + cơ sở, đơn giá, giống, giới tính, ngày sinh + độ chính xác, khai báo lịch sử): bắt buộc lý do; lưu giá trị cũ / mới, người, thời điểm (Record Revision); tính lại tổng phiếu; Internal ID không đổi. Ngày nhập của phiếu mua áp cho **mọi** bò của phiếu. D92: "Cân lúc nhập" đổi theo cân / cơ sở / ngày nhập mới (có lịch sử sửa kèm lý do), bỏ cân thì loại trừ bản ghi. | GBR-33, D92 |
 | R-06-13 | Sửa không được làm sai thứ tự ngày (ngày nhập không sau sự kiện đã ghi của bò; ngày sinh không sau ngày nhập) và không đổi giới tính bò đã có sự kiện sinh sản → MSG-FE06-07. | UC-03 bước 4, E1 |
-| R-06-14 | Hủy bản ghi nhập 1 con chỉ khi bò **không có sự kiện nào** ngoài nhập và lần xếp chuồng đầu → nếu có: MSG-FE06-09. Hủy: dòng VOID, bò VOIDED (cuối cùng), đóng phân chuồng, thẻ RETIRED, bỏ khỏi danh sách / đếm / báo cáo, trừ tiền dòng khỏi tổng phiếu; ID và mã không tái sử dụng. Dòng VALID cuối cùng → chuyển sang hủy cả phiếu. | GBR-33, UC-03 AF1 |
+| R-06-14 | Hủy bản ghi nhập 1 con chỉ khi bò **không có sự kiện nào** ngoài nhập và lần xếp chuồng đầu → nếu có: MSG-FE06-09. Hủy: dòng VOID, bò VOIDED (cuối cùng), "Cân lúc nhập" VOIDED (D92; bản ghi này không tính là sự kiện chặn hủy), đóng phân chuồng, thẻ RETIRED, bỏ khỏi danh sách / đếm / báo cáo, trừ tiền dòng khỏi tổng phiếu; ID và mã không tái sử dụng. Dòng VALID cuối cùng → chuyển sang hủy cả phiếu. | GBR-33, UC-03 AF1 |
 | R-06-15 | Hủy cả phiếu chỉ khi **mọi** bò thỏa R-06-14; có bò không thỏa → nút bị khóa, MSG-FE06-21 nêu tên các bò đó. Hủy: phiếu VOIDED + mọi dòng VOID + bò VOIDED + phân chuồng đóng + thẻ RETIRED + audit trong một transaction; thanh toán đã ghi **giữ trong lịch sử** (hoàn tiền xử lý ngoài hệ thống); bê sinh tại trại quay về PENDING_CONFIRMATION và REM-09 được tạo lại. | GBR-33, UC-05 |
 | R-06-16 | Sau sửa / hủy, đã trả > tổng mới → vẫn lưu, hiện MSG-FE06-23 (chênh lệch xử lý ngoài hệ thống). | UC-03 AF2 |
 | R-06-17 | Thanh toán: số nguyên > 0, không vượt còn nợ, ngày không ở tương lai và không trước ngày phiếu; hủy thanh toán bắt buộc lý do (MSG-FE06-15); không sửa thanh toán. | GBR-91, BR-D39 |
@@ -441,6 +441,7 @@ SCR-75 → **Hủy phiếu** → popup hiện từng con: sự kiện sau nhập
 | TC-06-13 | Có 2 lịch tiêm khớp bò mới | Ghi sổ | MSG-FE06-05 với 2 lịch; bò **chưa** thuộc lịch nào | I | R-06-11 |
 | TC-06-14 | Khai báo tiêm Có (LMLM, 03/2026) | Ghi sổ | 1 bản ghi tiêm HISTORICAL, không có mũi theo lịch | I | §3.3 |
 | TC-06-14a | Khai báo tiêm Có: 1 mũi danh mục + 1 mũi gõ tên tự do (D82) | Ghi sổ; sửa dòng nhập đổi tên mũi tự do | 2 bản ghi HISTORICAL, mũi tự do mang đúng tên đã gõ; sau khi sửa, bản ghi cũ bị hủy và chỉ còn 1 bản ghi tên mới | I | §3.3 |
+| TC-06-14b | Dòng mua 300 kg cân thực tế (D92) | Ghi sổ; sửa cân 320 kg ước tính; hủy dòng | 1 bản ghi "Cân lúc nhập" 300 kg ngày nhập → cùng bản ghi 320 kg ước tính, có lịch sử sửa → VOIDED; hủy dòng không bị chặn bởi bản ghi này | I | R-06-02, R-06-12, R-06-14 |
 | TC-06-15 | Bò cái khai báo mang thai ~4 tháng, 2 lứa đã đẻ | Ghi sổ | Hồ sơ "Khai báo mang thai ~4 tháng (chưa khám)"; REM-03 được tạo; không có giai đoạn mang thai; số lứa = 2 | I | §3.3 |
 | TC-06-16 | Khai báo Không rõ | Mở hồ sơ | Hiện "Không rõ", không hiện "Không" | E | GBR-30 |
 | TC-06-17 | Bò đực | Popup Dòng bò | Không có nhóm Sinh sản | E | Popup |
@@ -501,3 +502,4 @@ Backend / OpenAPI / schema, Excel, phiếu bê sinh tại trại (trừ tiêu đ
 | 06/11/2026 | 28/10/2026 | Bản đầu, viết lại từ SRS; Route theo code hiện có | Claude (cho AnNT duyệt) |
 | 07/11/2026 | 28/10/2026 | Nhóm chốt SRS 28/10 và bộ spec làm nguồn yêu cầu (D12). Câu hỏi mục 10 theo dõi tại `OPEN_QUESTIONS.md` | Tuấn |
 | 26/11/2026 | 28/10/2026 | Đưa D63 / D76 / D77 vào thẳng các bảng (mặc định Theo con, tháng sinh Năm + Tháng, bỏ ô độ chính xác và cơ sở cân, Thành tiền theo con, tên vaccine, mẫu Excel 3 trang, in phiếu); D87: giá > 0, ghi sổ / lưu nháp về SCR-23; bỏ ghi chú SCR-23 #21 (D79); ghi rõ phần chưa làm (ảnh dòng, MSG-FE06-01/05/10, in QR sau lưu) | Claude (cho AnNT) |
+| 29/11/2026 | Report 3 v1.2 | D92: ghi sổ tạo "Cân lúc nhập" (lần cân đầu tiên của bò); sửa dòng nhập cập nhật, hủy dòng hủy bản ghi đó; TC-06-14b | Tuấn (nhờ AnNT xem) |

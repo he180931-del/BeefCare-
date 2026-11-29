@@ -4,6 +4,7 @@ import { type BackendTransport } from '../../../shared/api/backendTransport'
 import { fromFarmLocal, toFarmLocal } from '../../../shared/lib/date/farmTime'
 import { GROWTH_HERD_GROUPS, GROWTH_LIFE_STAGES } from '../constants/growthOptions'
 import { fmtDate } from '../domain/growthFormat'
+import { ENTRY_WEIGHING_LOCKED } from '../domain/growthLabels'
 import { buildProfile } from '../domain/growthSummary'
 import { GrowthLargeChangeError, GrowthValidationError, tapeWeightKg, type GrowthFieldErrors, type GrowthFieldKey, type MeasurementInput } from '../domain/growthRules'
 import { validateCorrectionNote, validateMeasurement } from '../validation/growthValidation'
@@ -77,6 +78,7 @@ export function mapRecord(raw: unknown, cattleCode: string): GrowthRecord {
     corrected: r.corrected === true || r.status === 'CORRECTED',
     version: num(r.version) ?? 0,
     revisions: asRows(r.revisions).map((x) => mapRevision(x)),
+    source: r.source === 'HERD_ENTRY' ? 'HERD_ENTRY' : 'MANUAL',
   }
 }
 
@@ -167,6 +169,8 @@ export function mapGrowthError(error: unknown): unknown {
     return new GrowthLargeChangeError(num(p.new) ?? 0, num(p.last) ?? 0, textValue(p.date))
   }
   if (error.code === 'MSG-FE08-02') return new GrowthValidationError({ form: 'Nhập ít nhất cân nặng hoặc BCS.' })
+  // D92: "Cân lúc nhập" chỉ sửa / hủy qua phiếu nhập – lỗi điều kiện nên hiện popup (ô form).
+  if (error.code === 'MSG-FE08-07') return new GrowthValidationError({ form: ENTRY_WEIGHING_LOCKED })
   // R-08-03: lỗi thời điểm đo của backend hiện dưới ô Thời điểm đo, không hiện câu tiếng Anh ở đầu form.
   // Backend trả mã đầy đủ "MSG-COM-07"; vẫn nhận dạng ngắn "COM-07".
   const code = textValue(error.code).replace(/^MSG-/, '')

@@ -20781,6 +20781,11 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "source" : {
+            "type" : "string",
+            "description" : "D92: MANUAL (ghi ở tab Tăng trưởng) hoặc HERD_ENTRY (\"Cân lúc nhập\" do phiếu nhập sinh ra, chỉ sửa / hủy qua phiếu nhập)",
+            "enum" : [ "MANUAL", "HERD_ENTRY" ]
+          },
           "revisions" : {
             "type" : "array",
             "items" : {

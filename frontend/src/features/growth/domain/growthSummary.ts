@@ -1,8 +1,7 @@
 import type { GrowthCattle, GrowthFilters, GrowthHerdFlag, GrowthHerdPage, GrowthHerdRow, GrowthHerdStatus, GrowthProfile, GrowthRecord, GrowthWindow } from '../types'
 import { addDays, dayFloat } from './growthFormat'
-import { adgForWindow, finishingProjection, rowAdgMap, validWeights, WEIGHING_INTERVAL_DAYS } from './growthRules'
+import { adgForWindow, finishingProjection, lastWeighingPerDay, rowChangeMap, validWeights, WEIGHING_INTERVAL_DAYS } from './growthRules'
 
-const CHART_DAYS = 120
 const PAGE_SIZE = 7
 
 const latestBcs = (records: GrowthRecord[]) =>
@@ -96,11 +95,10 @@ export function buildProfile(cattle: GrowthCattle, records: GrowthRecord[], now:
   const sorted = [...records].filter((r) => r.status !== 'VOIDED').sort((a, b) => (a.measuredAt < b.measuredAt ? 1 : -1))
   const weights = validWeights(sorted)
   const latest = weights[weights.length - 1]
-  const cutoff = dayFloat(now) - CHART_DAYS
   return {
     cattle,
     records: sorted,
-    rowAdg: rowAdgMap(weights),
+    rowChange: rowChangeMap(weights),
     latest: latest && { kg: latest.kg, basis: latest.basis, at: latest.at },
     adg90: adgForWindow(weights, 90, now),
     latestBcs: latestBcs(sorted),
@@ -110,6 +108,7 @@ export function buildProfile(cattle: GrowthCattle, records: GrowthRecord[], now:
     nextWeighingDate: latest ? addDays(latest.at, WEIGHING_INTERVAL_DAYS) : undefined,
     today: now.slice(0, 10),
     projection: cattle.herdGroup === 'FATTENING' ? finishingProjection(weights, cattle.targetWeightKg, now) : undefined,
-    chart: weights.filter((w) => dayFloat(w.at) >= cutoff).map((w) => ({ at: w.at, kg: w.kg, basis: w.basis })),
+    // D91: vẽ mọi lần cân hợp lệ (mỗi ngày một điểm), không cắt 120 ngày – bò cân thưa chỉ còn 1 điểm, không thấy xu hướng.
+    chart: lastWeighingPerDay(weights).map((w) => ({ at: w.at, kg: w.kg, basis: w.basis })),
   }
 }

@@ -4,9 +4,9 @@ import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { Badge, Button, EmptyBlock, ErrorBlock, LoadingBlock, Metric, Note, Panel, Table, Td, Th, type MetricTone } from '../../../shared/ui'
 import { userFacingError } from '../../../shared/api/userFacingError'
 import { useCanRecordCare } from '../../authorization'
-import { addDays, dayFloat, fmtDate, fmtDateTime, fmtDayMonth, fmtDec, fmtKg } from '../domain/growthFormat'
-import { BASIS_LABEL, METHOD_LABEL } from '../domain/growthLabels'
-import { adgBasis, adgBasisText, finishingProgress, validWeights, weightAtNextWeighing, type FinishingProgress } from '../domain/growthRules'
+import { addDays, dayFloat, fmtDate, fmtDateTime, fmtDayMonth, fmtDec, fmtKg, fmtSignedDec } from '../domain/growthFormat'
+import { BASIS_LABEL, ENTRY_WEIGHING_LABEL, ENTRY_WEIGHING_LOCKED, METHOD_LABEL } from '../domain/growthLabels'
+import { adgBasis, adgBasisText, finishingProgress, isNotGaining, projectionMessage, validWeights, weightAtNextWeighing, type FinishingProgress, type WeightChange } from '../domain/growthRules'
 import { useGrowthProfile } from '../hooks/useGrowthUseCase'
 import type { GrowthProfile, GrowthProjection, GrowthRecord } from '../types'
 import GrowthChart, { ChartLegend } from './GrowthChart'
@@ -48,10 +48,12 @@ export default function GrowthProfileTab({ cattleCode }: { cattleCode: string })
   // With ?r= (e.g. opened from the timeline) only that record opens; never fall back to another one.
   // R-08-10 / MSG-COM-17: bò trên phiếu chết / mất PENDING không ghi mới nhưng vẫn sửa / loại trừ bản ghi cũ.
   const exitPending = data.cattle.status === 'ACTIVE' && data.cattle.exitPending === true
+  // D92: "Cân lúc nhập" chỉ sửa / xóa qua phiếu nhập nên không mở popup Sửa / Xóa cho bản ghi đó.
   const correctTarget = modal === 'correct'
-    ? (params.get('r') ? data.records.find((r) => String(r.id) === params.get('r')) : data.records.find((r) => r.status === 'VALID'))
+    ? (params.get('r') ? data.records.find((r) => String(r.id) === params.get('r')) : data.records.find((r) => r.status === 'VALID' && !isEntryWeighing(r)))
     : undefined
   const deleteTarget = modal === 'delete' ? data.records.find((r) => String(r.id) === params.get('r') && r.status === 'VALID') : undefined
+  const lockedTarget = [correctTarget, deleteTarget].find((r) => r && isEntryWeighing(r))
 
   const { projection } = data
   return (
@@ -87,6 +89,7 @@ export default function GrowthProfileTab({ cattleCode }: { cattleCode: string })
           </section>
         )}
         {!modal && recordId != null && !selectedRecord && <div className="col-span-full"><Note tone="warn">Không tìm thấy bản ghi tăng trưởng này.</Note></div>}
+        {lockedTarget && <div className="col-span-full"><Note tone="warn">{ENTRY_WEIGHING_LOCKED}</Note></div>}
         <History
           profile={data}
           selectedRecord={!modal ? selectedRecord : undefined}
@@ -96,13 +99,19 @@ export default function GrowthProfileTab({ cattleCode }: { cattleCode: string })
         />
       </div>
       {canWrite && !exitPending && modal === 'record' && <GrowthRecordModal cattleCode={cattleCode} onClose={closeModal} onSaved={saved} />}
-      {canWrite && correctTarget && <GrowthCorrectModal key={correctTarget.id} record={correctTarget} onClose={closeAll} onSaved={saved} />}
-      {canWrite && deleteTarget && <GrowthDeleteModal key={deleteTarget.id} record={deleteTarget} onClose={closeAll} onDeleted={saved} />}
+      {canWrite && correctTarget && !lockedTarget && <GrowthCorrectModal key={correctTarget.id} record={correctTarget} onClose={closeAll} onSaved={saved} />}
+      {canWrite && deleteTarget && !lockedTarget && <GrowthDeleteModal key={deleteTarget.id} record={deleteTarget} onClose={closeAll} onDeleted={saved} />}
     </div>
   )
 }
 
-const adgValue = (adg: number | undefined) => (adg === undefined ? '—' : `${fmtDec(adg, 2)} kg/ngày`)
+/** Dòng phụ ô "Cân tới": vì sao có / không có số cân ước tính. */
+function nextWeightNote(nextKg: number | undefined, adg60: number | undefined): string {
+  if (nextKg !== undefined) return 'Ước tính nếu giữ ADG hiện tại'
+  return isNotGaining(adg60) ? 'Cân không tăng nên không ước tính' : 'Chưa đủ dữ liệu ADG để ước tính cân'
+}
+
+const adgValue = (adg: number | undefined) => (adg === undefined ? '—' : `${fmtSignedDec(adg, 2)} kg/ngày`)
 
 /** Giải thích ADG theo các lần cân thật trong kỳ (không ghi cứng "60/90 ngày" khi dữ liệu ngắn hơn). */
 const adgSub = (profile: GrowthProfile, adg: number | undefined, windowDays: number) =>
@@ -144,7 +153,7 @@ function WeighingSummary({ profile }: { profile: GrowthProfile }) {
         <p className="m-0 text-xs text-side-text">{latest ? `${fmtDayMonth(latest.at)} · ${BASIS_LABEL[latest.basis]}` : 'Chưa có lần cân'}</p>
       </div>
       <dl className="m-0 grid grid-cols-2 gap-3 rounded-xl bg-white/8 px-4 py-3">
-        <div><dt className="text-[11px] text-side-text">Tăng cân bình quân</dt><dd className="m-0 mt-0.5 text-sm font-semibold">{adgValue(adg90)}</dd><dd className="m-0 text-[11px] text-side-text">{adgSub(profile, adg90, 90)}</dd></div>
+        <div><dt className="text-[11px] text-side-text">Tăng cân bình quân · 90 ngày</dt><dd className="m-0 mt-0.5 text-sm font-semibold">{adgValue(adg90)}</dd><dd className="m-0 whitespace-pre-line text-[11px] text-side-text">{adgSub(profile, adg90, 90)}</dd></div>
         <div><dt className="text-[11px] text-side-text">Thể trạng (BCS)</dt><dd className="m-0 mt-0.5 text-sm font-semibold">{latestBcs === undefined ? '—' : `${fmtDec(latestBcs)} / 5`}</dd></div>
       </dl>
       <p className="m-0 flex flex-wrap items-center gap-2 text-[13px]">
@@ -155,7 +164,7 @@ function WeighingSummary({ profile }: { profile: GrowthProfile }) {
   )
 }
 
-/** Bò Vỗ béo có cân mục tiêu: dự kiến xuất bán (khối nổi bật), tiến độ chặng vỗ béo, tăng cân và lần cân tới. */
+/** Bò Vỗ béo có cân mục tiêu: dự kiến xuất bán (khối nổi bật), tiến độ vỗ béo, tăng cân và lần cân tới. */
 function FinishingBlocks({ profile, projection }: { profile: GrowthProfile; projection: GrowthProjection }) {
   const progress = finishingProgress(profile.records, projection.targetKg)
   const { adg60 } = projection
@@ -163,16 +172,17 @@ function FinishingBlocks({ profile, projection }: { profile: GrowthProfile; proj
   const nextKg = progress && weightAtNextWeighing(progress.currentKg, progress.currentAt, profile.nextWeighingDate, adg60)
   return (
     <>
-      <Projection projection={projection} adgDays={adgBasis(validWeights(profile.records), 60, profile.today)?.days} />
+      <Projection projection={projection} />
       <Progress progress={progress} />
       <section aria-label="Tăng cân và lần cân tới" className="col-span-full grid min-w-0 grid-cols-2 gap-4 @min-[640px]:col-span-4 @min-[640px]:grid-cols-1 @min-[880px]:col-span-full @min-[880px]:grid-cols-2 @min-[1024px]:col-span-3 @min-[1024px]:grid-cols-1 @min-[1024px]:gap-6">
         <Metric
           surface="panel"
-          tone={adg60 !== undefined && adg60 > 0 ? 'ok' : 'default'}
+          tone={adg60 === undefined ? 'default' : adg60 > 0 ? 'ok' : 'warn'}
           compact
-          label="Tăng cân bình quân (ADG)"
+          label="Tăng cân bình quân (ADG) · 60 ngày"
           value={adgValue(adg60)}
-          sub={adg60 === undefined ? adgSub(profile, adg60, 60) : `${adgSub(profile, adg60, 60)} · ≈ ${fmtKg(Math.round(adg60 * 30))} kg/tháng`}
+          // D91: dòng phụ chỉ ghi hai lần cân dùng để tính; bỏ quy đổi kg/tháng cho gọn.
+          sub={<span className="whitespace-pre-line">{adgSub(profile, adg60, 60)}</span>}
         />
         <Metric
           surface="panel"
@@ -181,14 +191,14 @@ function FinishingBlocks({ profile, projection }: { profile: GrowthProfile; proj
           label={profile.nextWeighingDate ? `Cân tới · ${fmtDate(profile.nextWeighingDate)}` : 'Lần cân tới'}
           value={nextKg === undefined ? (profile.nextWeighingDate ? '—' : 'Chưa có lịch') : `≈ ${fmtKg(Math.round(nextKg))} kg`}
           // Số "≈ kg" luôn đi kèm chữ "ước tính" (docs/BeefCare-Bento-Grid.md §4), kể cả khi lần cân đã quá hạn.
-          sub={[next.status, nextKg === undefined ? 'Chưa đủ dữ liệu ADG để ước tính cân' : 'Ước tính nếu giữ ADG hiện tại'].filter(Boolean).join(' · ')}
+          sub={[next.status, nextWeightNote(nextKg, adg60)].filter(Boolean).join(' · ')}
         />
       </section>
     </>
   )
 }
 
-function Projection({ projection, adgDays }: { projection: GrowthProjection; adgDays?: number }) {
+function Projection({ projection }: { projection: GrowthProjection }) {
   const { state, targetKg, missingKg, adg60, days, projectedDate } = projection
   const projected = state === 'PROJECTED'
   const baseDate = projectedDate && days !== undefined ? addDays(projectedDate, -days) : undefined
@@ -211,19 +221,20 @@ function Projection({ projection, adgDays }: { projection: GrowthProjection; adg
         </div>
       ) : (
         <p className="m-0 text-base font-semibold">
-          {state === 'REACHED' ? 'Đã đạt cân xuất bán mục tiêu.' : 'Chưa đủ số lần cân hợp lệ để dự kiến.'}
+          {projectionMessage(projection)}
         </p>
       )}
       <dl className="m-0 mt-auto grid grid-cols-2 gap-3 border-t border-white/25 pt-3 @min-[640px]:grid-cols-3">
         <div><dt className="text-xs text-side-text">Mục tiêu</dt><dd className="m-0 mt-1 font-semibold">{`≥ ${fmtKg(targetKg)} kg`}</dd></div>
         <div><dt className="text-xs text-side-text">Còn thiếu</dt><dd className="m-0 mt-1 font-semibold">{`${fmtKg(missingKg)} kg`}</dd></div>
-        <div><dt className="text-xs text-side-text">Tính theo</dt><dd className="m-0 mt-1 font-semibold">{adg60 === undefined ? 'ADG · —' : `ADG ${fmtDec(adg60, 2)} kg/ngày${adgDays === undefined ? '' : ` · ${adgDays} ngày`}`}</dd></div>
+        {/* D91: chỉ một con số trên một dòng; căn cứ (hai lần cân, số ngày) đã ghi ở ô ADG bên cạnh. */}
+        <div><dt className="text-xs text-side-text">Tính theo ADG</dt><dd className="m-0 mt-1 whitespace-nowrap font-semibold tabular-nums">{adg60 === undefined ? '—' : `${fmtSignedDec(adg60, 2)} kg/ngày`}</dd></div>
       </dl>
     </Panel>
   )
 }
 
-/** Vòng tiến độ chặng vỗ béo; số % và câu giải thích là chữ, vòng chỉ để nhìn nhanh. */
+/** Vòng tiến độ vỗ béo (cân hiện tại so với cân mục tiêu); số % và câu giải thích là chữ, vòng chỉ để nhìn nhanh. */
 function Progress({ progress }: { progress?: FinishingProgress }) {
   const radius = 44
   const circumference = 2 * Math.PI * radius
@@ -236,13 +247,14 @@ function Progress({ progress }: { progress?: FinishingProgress }) {
               <circle cx="50" cy="50" r={radius} fill="none" stroke="#e5f3e9" strokeWidth="8" />
               <circle cx="50" cy="50" r={radius} fill="none" stroke="#08734e" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(progress.percent / 100) * circumference} ${circumference}`} />
             </svg>
-            <p className="relative m-0 leading-tight"><span className="block text-2xl font-bold tabular-nums">{`${progress.percent}%`}</span><span className="text-[11px] text-muted">chặng vỗ béo</span></p>
+            <p className="relative m-0 leading-tight"><span className="block text-2xl font-bold tabular-nums">{`${progress.percent}%`}</span><span className="text-[11px] text-muted">cân mục tiêu</span></p>
           </div>
           <p className="m-0 text-lg font-bold tabular-nums">{`${fmtKg(progress.currentKg)} / ${fmtKg(progress.targetKg)} kg`}</p>
           <p className="m-0 text-xs text-muted">{`Cân ${fmtDayMonth(progress.currentAt)} · ${BASIS_LABEL[progress.currentBasis]}`}</p>
-          <p className="m-0 rounded-full bg-ok-bg px-3 py-1 text-xs font-semibold text-ok-fg">
+          {/* Sụt cân dùng màu cảnh báo, không tô xanh như đang tiến triển tốt (D91). */}
+          <p className={`m-0 rounded-full px-3 py-1 text-xs font-semibold ${progress.gainedKg >= 0 ? 'bg-ok-bg text-ok-fg' : 'bg-warn-bg text-warn-fg'}`}>
             {progress.gainedKg >= 0
-              ? `Đã tăng ${fmtKg(progress.gainedKg)} / ${fmtKg(progress.plannedKg)} kg từ ${fmtDayMonth(progress.since)}`
+              ? `Đã tăng ${fmtKg(progress.gainedKg)} kg từ ${fmtDayMonth(progress.since)}`
               : `Giảm ${fmtKg(-progress.gainedKg)} kg so với ${fmtDayMonth(progress.since)}`}
           </p>
         </div>
@@ -263,7 +275,6 @@ function History({ profile, selectedRecord, canWrite, onCorrect, onDelete }: Row
   return (
     <Panel
       title={selectedRecord ? 'Bản ghi tăng trưởng đã chọn' : `Lịch sử đo (${visible.length})`}
-      sub="ADG của từng dòng tính từ lần cân hợp lệ trước đó."
       className="col-span-full"
     >
       {rows.length === 0 ? (
@@ -273,11 +284,11 @@ function History({ profile, selectedRecord, canWrite, onCorrect, onDelete }: Row
           <thead>
             <tr>
               <Th aria-sort={dir === 'desc' ? 'descending' : 'ascending'}><button type="button" className="cursor-pointer rounded font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" onClick={() => setDir(dir === 'desc' ? 'asc' : 'desc')}>Thời điểm đo {dir === 'desc' ? '↓' : '↑'}</button></Th>
-              <Th>Cân nặng</Th><Th>Phương pháp · cơ sở</Th><Th>BCS</Th><Th>ADG (kg/ngày)</Th><Th>Người đo</Th>{canWrite && <Th>Thao tác</Th>}
+              <Th>Cân nặng</Th><Th>Phương pháp · cơ sở</Th><Th>BCS</Th><Th>Thay đổi</Th><Th>Người đo</Th>{canWrite && <Th>Thao tác</Th>}
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => <HistoryRow key={r.id} r={r} adg={profile.rowAdg[r.id]} canWrite={canWrite} onCorrect={onCorrect} onDelete={onDelete} />)}
+            {shown.map((r) => <HistoryRow key={r.id} r={r} change={profile.rowChange[r.id]} canWrite={canWrite} onCorrect={onCorrect} onDelete={onDelete} />)}
           </tbody>
         </Table>
       )}
@@ -288,13 +299,17 @@ function History({ profile, selectedRecord, canWrite, onCorrect, onDelete }: Row
   )
 }
 
-function HistoryRow({ r, adg, canWrite, onCorrect, onDelete }: RowActions & { r: GrowthRecord; adg?: number }) {
+function HistoryRow({ r, change, canWrite, onCorrect, onDelete }: RowActions & { r: GrowthRecord; change?: WeightChange }) {
   const excluded = r.status !== 'VALID'
-  const method = r.method ? `${METHOD_LABEL[r.method]} · ${r.basis ? BASIS_LABEL[r.basis] : ''}` : '—'
+  const entry = isEntryWeighing(r)
+  const basis = r.basis ? BASIS_LABEL[r.basis] : ''
+  // D92: "Cân lúc nhập" ghi nguồn thay cho phương pháp – số cân lấy từ phiếu nhập.
+  const method = entry ? `${ENTRY_WEIGHING_LABEL} · ${basis}` : r.method ? `${METHOD_LABEL[r.method]} · ${basis}` : '—'
   return (
     <tr className={excluded ? 'text-faint' : undefined}>
       <Td className="font-medium">
-        <span className="whitespace-nowrap">{fmtDateTime(r.measuredAt)}</span>
+        {/* D92: phiếu nhập chỉ có ngày nên "Cân lúc nhập" không hiện giờ 00:00. */}
+        <span className="whitespace-nowrap">{entry ? fmtDate(r.measuredAt) : fmtDateTime(r.measuredAt)}</span>
         {r.status === 'EXCLUDED' ? <Badge tone="outline" className="ml-2">Đã xóa</Badge> : r.corrected && <Badge tone="info" className="ml-2">Đã sửa</Badge>}
       </Td>
       <Td>{r.weightKg === undefined ? '—' : `${fmtKg(r.weightKg)} kg`}</Td>
@@ -303,11 +318,11 @@ function HistoryRow({ r, adg, canWrite, onCorrect, onDelete }: RowActions & { r:
         {r.method === 'TAPE' && r.heartGirthCm !== undefined && r.bodyLengthCm !== undefined && <span className="block text-[11px] text-muted">{`VN ${r.heartGirthCm} × DTC ${r.bodyLengthCm} cm`}</span>}
       </Td>
       <Td>{r.bcs === undefined ? '—' : fmtDec(r.bcs)}</Td>
-      <Td>{excluded || adg === undefined ? '—' : fmtDec(adg, 2)}</Td>
+      <Td><ChangeCell record={r} change={excluded ? undefined : change} /></Td>
       <Td>{r.measuredByName}</Td>
       {canWrite && (
         <Td>
-          {excluded ? '—' : (
+          {excluded ? '—' : entry ? <span className="text-xs text-muted">Sửa qua phiếu nhập</span> : (
             <span className="inline-flex gap-3">
               <Button variant="link" onClick={() => onCorrect(r.id)}>Sửa</Button>
               <Button variant="link" className="text-err-fg" onClick={() => onDelete(r.id)}>Xóa</Button>
@@ -318,3 +333,24 @@ function HistoryRow({ r, adg, canWrite, onCorrect, onDelete }: RowActions & { r:
     </tr>
   )
 }
+
+/**
+ * Cột "Thay đổi" của lịch sử đo (D91): chênh lệch kg so với lần cân hợp lệ trước, kèm mốc so sánh (giờ nếu cùng ngày,
+ * ngày nếu khác ngày). Lần cân đầu tiên ghi "Lần cân đầu"; lần chỉ chấm BCS hoặc đã xóa để "—".
+ */
+function ChangeCell({ record, change }: { record: GrowthRecord; change?: WeightChange }) {
+  if (record.status !== 'VALID' || record.weightKg === undefined) return <>—</>
+  if (!change) return <span className="text-muted">Lần cân đầu</span>
+  const { deltaKg, previousAt } = change
+  const amount = deltaKg === 0 ? '0 kg' : `${deltaKg > 0 ? '+' : '−'}${fmtKg(Math.abs(deltaKg))} kg`
+  const sameDay = previousAt.slice(0, 10) === record.measuredAt.slice(0, 10)
+  return (
+    <>
+      <span className={`whitespace-nowrap font-medium tabular-nums ${deltaKg < 0 ? 'text-err-fg' : ''}`}>{amount}</span>
+      <span className="block whitespace-nowrap text-[11px] text-muted">{`so với ${sameDay ? previousAt.slice(11, 16) : fmtDayMonth(previousAt)}`}</span>
+    </>
+  )
+}
+
+/** D92: bản ghi "Cân lúc nhập" do phiếu nhập sinh ra. */
+const isEntryWeighing = (record: GrowthRecord) => record.source === 'HERD_ENTRY'

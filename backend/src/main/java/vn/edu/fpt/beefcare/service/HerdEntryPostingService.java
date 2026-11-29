@@ -77,6 +77,7 @@ public class HerdEntryPostingService {
     private final EntryVoucherMapper mapper;
     private final FarmClock clock;
     private final AttachmentService attachments;
+    private final GrowthAssessmentService growth;
 
     public HerdEntryPostingService(
         HerdEntryVoucherRepository voucherRepository,
@@ -96,7 +97,8 @@ public class HerdEntryPostingService {
         AuditService audit,
         EntryVoucherMapper mapper,
         FarmClock clock,
-        AttachmentService attachments
+        AttachmentService attachments,
+        GrowthAssessmentService growth
     ) {
         this.voucherRepository = voucherRepository;
         this.entryRepository = entryRepository;
@@ -116,6 +118,7 @@ public class HerdEntryPostingService {
         this.mapper = mapper;
         this.clock = clock;
         this.attachments = attachments;
+        this.growth = growth;
     }
 
     /** POST /entry-vouchers/{id}/post. Idempotent: a POSTED voucher returns its first result and creates nothing. */
@@ -173,6 +176,8 @@ public class HerdEntryPostingService {
             line.setDraftData(JsonSupport.toJson(r.data()));
             entryRepository.saveAndFlush(line);
             attachments.transferEntryPhoto(farmId, line.getId(), cattle);
+            // D92: cân trên phiếu thành lần cân đầu tiên "Cân lúc nhập" (bê sinh tại trại: cân sơ sinh, ngày sinh).
+            growth.recordEntryWeighing(ctx, line, cattle, r.entryDate(), r.weight(), r.basis());
             cattleAmount += r.lineAmount();
 
             if (purchase) {
