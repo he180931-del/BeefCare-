@@ -104,14 +104,33 @@ describe('danh sách đàn', () => {
   it('suy ra tình trạng và lọc theo tìm kiếm, chuồng', async () => {
     const { api } = make()
     const all = await api.listHerd({ size: 50 })
-    const status = (code: string) => all.rows.find((r) => r.code === code)?.status
-    expect(status('BC-000219')).toBe('OVERDUE')
-    expect(status('BC-000203')).toBe('LOW_ADG')
-    expect(status('BC-000087')).toBe('LOW_BCS')
-    expect(status('BC-000125')).toBe('NORMAL')
+    const flags = (code: string) => all.rows.find((r) => r.code === code)?.flags
+    expect(flags('BC-000219')).toContain('WEIGHING_OVERDUE')
+    expect(flags('BC-000203')).toContain('LOW_ADG')
+    expect(flags('BC-000087')).toContain('LOW_BCS')
+    expect(flags('BC-000125')).toEqual([])
     expect(all.tiles.overdue).toBeGreaterThan(0)
     expect((await api.listHerd({ q: 'bão' })).rows.map((r) => r.code)).toEqual(['BC-000203'])
     expect((await api.listHerd({ penCode: 'B1', size: 50 })).rows.every((r) => r.penCode === 'B1')).toBe(true)
+  })
+
+  it('D93: dòng có tháng tuổi, thay đổi cân, số lần cân trong kỳ; phạm vi và trung bình theo bộ lọc', async () => {
+    const { api } = make()
+    const all = await api.listHerd({ size: 50 })
+    const steer = all.rows.find((r) => r.code === 'BC-000203')!
+    expect(steer.ageMonths).toBeGreaterThan(20)
+    expect(steer.changeKg).toBeDefined()
+    expect(steer.windowWeighings).toBeGreaterThan(0)
+    expect(all.scopeCount).toBe(all.total)
+    expect(all.weighingIntervalDays).toBe(30)
+    expect(all.averageAdg).toBeDefined()
+    const pen = await api.listHerd({ size: 50, penCode: 'B1' })
+    expect(pen.scopeCount).toBe(pen.rows.length)
+    expect(pen.scopeCount).toBeLessThan(all.scopeCount)
+    // Số đếm và phạm vi theo bộ lọc, không theo tab (D74).
+    const overdue = await api.listHerd({ size: 50, flag: 'WEIGHING_OVERDUE' })
+    expect(overdue.scopeCount).toBe(all.scopeCount)
+    expect(overdue.tiles.weighedRecently).toBe(all.tiles.weighedRecently)
   })
 
   it('D74: lọc theo cờ tình trạng, số đếm giữ nguyên', async () => {

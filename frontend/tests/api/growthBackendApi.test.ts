@@ -93,13 +93,23 @@ test('GAP-FE08-01/02: hồ sơ hiện lịch sử sửa (revision giữ 340) và
   assert.equal((await createGrowthBackend({ farmId: 1, transport: none.transport, clock }).getProfile('BC-000203')).projection, undefined, 'không phải bò vỗ béo / trại không có cân mục tiêu')
 })
 
-test('GAP-FE08-03: số bò đang theo dõi là activeCount của cả trại, không phải tổng sau lọc', async () => {
+test('D93: phạm vi, chu kỳ cân và trung bình đàn lấy theo backend; thiếu thì dùng tổng và chu kỳ mặc định', async () => {
   const { transport } = fakeTransport({
-    '/api/farms/1/growth': { items: [], total: 0, page: 0, size: 7, windowDays: 90, summary: {}, activeCount: 25 },
+    '/api/farms/1/growth': { items: [], total: 3, page: 0, size: 7, windowDays: 90, summary: { WEIGHED_RECENTLY: 8 }, scopeCount: 10, weighingIntervalDays: 45, averageAdg: 0.95, averageBcs: 2.8 },
   })
-  const page = await createGrowthBackend({ farmId: 1, transport, clock }).listHerd({ q: 'không có' })
-  assert.equal(page.total, 0)
-  assert.equal(page.activeCount, 25)
+  const page = await createGrowthBackend({ farmId: 1, transport, clock }).listHerd({ flag: 'LOW_BCS' })
+  assert.equal(page.scopeCount, 10)
+  assert.equal(page.weighingIntervalDays, 45)
+  assert.equal(page.averageAdg, 0.95)
+  assert.equal(page.averageBcs, 2.8)
+  assert.equal(page.tiles.weighedRecently, 8)
+  assert.match(page.today, /^\d{4}-\d{2}-\d{2}$/)
+
+  const bare = fakeTransport({ '/api/farms/1/growth': { items: [], total: 4, page: 0, size: 7, windowDays: 90, summary: {} } })
+  const fallback = await createGrowthBackend({ farmId: 1, transport: bare.transport, clock }).listHerd()
+  assert.equal(fallback.scopeCount, 4)
+  assert.equal(fallback.weighingIntervalDays, 30)
+  assert.equal(fallback.averageAdg, undefined)
 })
 
 test('TC-08-API03: danh sách đàn gửi bộ lọc, đổi trang 1-based ↔ 0-based và map cờ cảnh báo', async () => {
@@ -107,10 +117,10 @@ test('TC-08-API03: danh sách đàn gửi bộ lọc, đổi trang 1-based ↔ 0
     '/api/farms/1/pens': { pens: [{ id: 11, code: 'A1', name: 'Chuồng A1' }, { id: 12, code: 'B1', name: 'Chuồng B1' }] },
     '/api/farms/1/growth': {
       items: [
-        { cattleId: 203, code: 'BC-000203', breed: 'Brahman', sex: 'FEMALE', penCode: 'B1', penName: 'Chuồng B1', weightKg: 420, basis: 'MEASURED', weighedOn: '2026-10-01', adg: 0.85, bcs: 3, flags: ['LOW_ADG'] },
+        { cattleId: 203, code: 'BC-000203', breed: 'Brahman', sex: 'FEMALE', penCode: 'B1', penName: 'Chuồng B1', weightKg: 420, basis: 'MEASURED', weighedOn: '2026-10-01', adg: 0.85, bcs: 3, flags: ['LOW_ADG'], ageMonths: 16, changeKg: 25, windowWeighings: 3 },
         { cattleId: 204, code: 'BC-000204', breed: 'Lai Sind', sex: 'MALE', penCode: 'B1', penName: 'Chuồng B1', weightKg: null, basis: null, weighedOn: null, adg: null, bcs: 2, flags: ['WEIGHING_OVERDUE', 'LOW_BCS'] },
       ],
-      total: 9, page: 1, size: 7, windowDays: 30, summary: { WEIGHING_OVERDUE: 3, LOW_ADG: 2, LOW_BCS: 1, WEIGHINGS_30_DAYS: 14 },
+      total: 9, page: 1, size: 7, windowDays: 30, summary: { WEIGHING_OVERDUE: 3, LOW_ADG: 2, LOW_BCS: 1, WEIGHED_RECENTLY: 6 },
     },
   })
   const api = createGrowthBackend({ farmId: 1, transport, clock })
@@ -131,12 +141,16 @@ test('TC-08-API03: danh sách đàn gửi bộ lọc, đổi trang 1-based ↔ 0
   assert.equal(page.page, 2)
   assert.equal(page.total, 9)
   assert.equal(page.windowDays, 30)
-  assert.deepEqual(page.tiles, { overdue: 3, lowAdg: 2, lowBcs: 1, weighings30: 14 })
-  assert.equal(page.rows[0].status, 'LOW_ADG')
+  assert.deepEqual(page.tiles, { overdue: 3, lowAdg: 2, lowBcs: 1, weighedRecently: 6 })
+  assert.deepEqual(page.rows[0].flags, ['LOW_ADG'])
+  assert.equal(page.rows[0].ageMonths, 16)
+  assert.equal(page.rows[0].changeKg, 25)
+  assert.equal(page.rows[0].windowWeighings, 3)
   assert.equal(page.rows[0].sex, 'Cái')
   assert.equal(page.rows[0].latestWeightKg, 420)
-  assert.equal(page.rows[1].status, 'OVERDUE')
   assert.deepEqual(page.rows[1].flags, ['WEIGHING_OVERDUE', 'LOW_BCS'])
+  assert.equal(page.rows[1].changeKg, undefined)
+  assert.equal(page.rows[1].windowWeighings, 0)
   assert.equal(page.rows[1].latestWeightKg, undefined)
 })
 

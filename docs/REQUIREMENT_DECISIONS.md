@@ -1277,3 +1277,17 @@ Lỗi QA: cân trên phiếu nhập chỉ nằm ở phiếu, tab Tăng trưởng
 5. **Dữ liệu cũ:** migration mới `20261129000100` thêm `growth.source` (mặc định MANUAL), `growth.herd_entry_id` (khóa ngoại, duy nhất), ràng buộc `ck_growth_source`, và bù "Cân lúc nhập" cho mọi dòng phiếu đã ghi sổ còn hiệu lực có cân, bò chưa bị hủy nhập (chỉ thêm, không sửa hay xóa dữ liệu có sẵn). Không sửa migration đã áp dụng.
 
 API: A2 `history[].source` (`MANUAL` | `HERD_ENTRY`). Mã mới MSG-FE08-07.
+### D93 — FE-08: danh sách tăng trưởng đàn rõ số liệu hơn (29/11/2026)
+
+Theo góp ý giao diện SCR-29 (mục 1–8 được duyệt; giữ quy tắc "ADG dưới trung bình chuồng" của SRS, không gộp bộ lọc Nhóm đàn / Giai đoạn).
+
+1. **Tình trạng "Chưa cân":** bò chưa có lần cân nào và chưa đến hạn không còn ghi "Bình thường".
+2. **Ngày cân** kèm "Hôm nay" / "n ngày trước", tô cam khi quá hạn cân.
+3. **Cân gần nhất** bỏ chữ "· thực tế" lặp ở mọi dòng; chỉ ghi "ước tính" khi cân là ước tính.
+4. **ADG trống** nêu lý do theo số lần cân hợp lệ trong kỳ: "Chưa cân trong kỳ" / "1 lần cân trong kỳ" / "Cách nhau dưới 14 ngày". Bỏ dòng chú thích cuối trang.
+5. **Cân gần nhất** kèm thay đổi so với lần cân hợp lệ trước ("+25 kg" xanh, "−12 kg" đỏ), cùng cách với cột "Thay đổi" của hồ sơ (D91).
+6. **Tháng tuổi** trong dòng phụ của cột Bò (khi có ngày sinh).
+7. **Ô "Cần cân lại":** "bò quá hạn cân (chu kỳ n ngày)" với n là tham số chu kỳ cân của trại (trước ghi cứng 30); dòng dưới "Đã cân x/y con (p%) trong n ngày" thay "số lượt cân trong 30 ngày".
+8. **Ô "Đang nuôi" thành "ADG TB đàn · kỳ"** kèm "y bò · BCS TB b". Số đếm, phạm vi và trung bình theo bộ lọc nhưng không theo tab (D74). Chữ trong ô "Cần chú ý" gọn lại để không xuống dòng: "bò BCS dưới 2,5", "bò ADG dưới TB chuồng".
+
+API A1 (`GET /growth`): thêm `scopeCount`, `weighingIntervalDays`, `averageAdg`, `averageBcs`, `summary.WEIGHED_RECENTLY`, và mỗi dòng `ageMonths`, `changeKg`, `windowWeighings`; bỏ `activeCount` (GAP-FE08-03, nay là `scopeCount`) và `summary.WEIGHINGS_30_DAYS`. Không đổi DB.

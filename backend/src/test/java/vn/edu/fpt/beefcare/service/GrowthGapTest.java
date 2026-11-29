@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -145,20 +146,54 @@ class GrowthGapTest extends DomainTestSupport {
         assertThat(removed.finishingStatus()).isEqualTo("NOT_APPLICABLE");
     }
 
-    // ------------------------------------------------------------ GAP-FE08-03
+    // ------------------------------------------------------------ D93 (thay GAP-FE08-03)
 
     @Test
-    void activeCountIsTheWholeFarmWhateverTheFilters() {
+    void d93_theScopeCountAndAveragesFollowTheFiltersButNotTheFlag() {
+        weight(steer, TODAY.minusDays(40), "300");
+        weight(steer, TODAY.minusDays(10), "330");
         cattle(farm, breed(farm), purpose(farm, PurposeType.BREEDING), Sex.FEMALE, LifeStage.ADULT);
         Cattle gone = cattle(farm, breed(farm), purpose(farm, PurposeType.FATTENING), Sex.MALE, LifeStage.ADULT);
         gone.setHerdStatus(vn.edu.fpt.beefcare.domain.enumeration.HerdStatus.EXITED);
         reload();
 
         GrowthOverviewService.Page all = overview.list(farm.getId(), null, null, null, null, null, 90, 0, 50, null);
-        assertThat(all.activeCount()).isEqualTo(2);
-        GrowthOverviewService.Page filtered = overview.list(farm.getId(), "no-such-code", null, "FATTENING", null, null, 90, 0, 50, null);
-        assertThat(filtered.total()).isZero();
-        assertThat(filtered.activeCount()).isEqualTo(2);
+        assertThat(all.scopeCount()).isEqualTo(2);
+        assertThat(all.weighingIntervalDays()).isEqualTo(30);
+        // Chỉ con bò thịt có lần cân trong 30 ngày; ADG (330 − 300) ÷ 30 = 1,000 là ADG duy nhất tính được.
+        assertThat(all.summary()).containsEntry(GrowthOverviewService.WEIGHED_RECENTLY, 1L).doesNotContainKey("WEIGHINGS_30_DAYS");
+        assertThat(all.averageAdg()).isEqualByComparingTo("1.000");
+
+        GrowthOverviewService.Page overdue = overview.list(farm.getId(), null, null, null, null, "WEIGHING_OVERDUE", 90, 0, 50, null);
+        assertThat(overdue.total()).isEqualTo(1);
+        assertThat(overdue.scopeCount()).isEqualTo(2);
+        GrowthOverviewService.Page fattening = overview.list(farm.getId(), null, null, "FATTENING", null, null, 90, 0, 50, null);
+        assertThat(fattening.scopeCount()).isEqualTo(1);
+        GrowthOverviewService.Page none = overview.list(farm.getId(), "no-such-code", null, null, null, null, 90, 0, 50, null);
+        assertThat(none.scopeCount()).isZero();
+        assertThat(none.averageAdg()).isNull();
+    }
+
+    @Test
+    void d93_eachRowCarriesAgeChangeAndTheWeighingsInTheAdgWindow() {
+        steer.setBirthDate(TODAY.minusMonths(16).minusDays(3));
+        weight(steer, TODAY.minusDays(120), "250");
+        weight(steer, TODAY.minusDays(40), "300");
+        weight(steer, TODAY.minusDays(10), "330");
+        Cattle heifer = cattle(farm, breed(farm), purpose(farm, PurposeType.BREEDING), Sex.FEMALE, LifeStage.ADULT);
+        reload();
+
+        List<GrowthOverviewService.Row> items = overview.list(farm.getId(), null, null, null, null, null, 90, 0, 50, null).items();
+        GrowthOverviewService.Row steerRow = items.stream().filter(r -> r.cattleId().equals(steer.getId())).findFirst().orElseThrow();
+        assertThat(steerRow.ageMonths()).isEqualTo(16);
+        assertThat(steerRow.changeKg()).isEqualByComparingTo("30");
+        // Lần cân 120 ngày trước nằm ngoài kỳ 90 ngày.
+        assertThat(steerRow.windowWeighings()).isEqualTo(2);
+
+        GrowthOverviewService.Row heiferRow = items.stream().filter(r -> r.cattleId().equals(heifer.getId())).findFirst().orElseThrow();
+        assertThat(heiferRow.weightKg()).isNull();
+        assertThat(heiferRow.changeKg()).isNull();
+        assertThat(heiferRow.windowWeighings()).isZero();
     }
 
     // ------------------------------------------------------------ D74

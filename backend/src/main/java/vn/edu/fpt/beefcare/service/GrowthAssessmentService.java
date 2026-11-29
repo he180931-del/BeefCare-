@@ -466,7 +466,7 @@ public class GrowthAssessmentService {
             .map(Growth::getCheckDate)
             .max(Comparator.naturalOrder())
             .orElseGet(() -> entryDate(cattle.getId()));
-        int interval = parameterNumber(cattle.getFarm(), PARAM_WEIGHING_INTERVAL, DEFAULT_WEIGHING_INTERVAL_DAYS);
+        int interval = weighingIntervalDays(cattle.getFarm());
         return lastWeighed == null ? null : lastWeighed.plusDays(interval);
     }
 
@@ -574,6 +574,16 @@ public class GrowthAssessmentService {
     // =====================================================================================
     // Tham số trại
     // =====================================================================================
+
+    /**
+     * Chu kỳ cân của trại: tham số {@code WEIGHING_INTERVAL_DAYS}, mặc định 30 ngày.
+     *
+     * @param farm trại
+     * @return số ngày giữa hai lần cân
+     */
+    public int weighingIntervalDays(Farm farm) {
+        return parameterNumber(farm, PARAM_WEIGHING_INTERVAL, DEFAULT_WEIGHING_INTERVAL_DAYS);
+    }
 
     /**
      * Đọc một tham số số nguyên của trại đang có hiệu lực hôm nay.

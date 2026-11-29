@@ -115,17 +115,18 @@ SCR-29 (danh sách đàn, ô tổng hợp, lọc) → mở SCR-30 của một co
 | 2 | Pen, Herd group, Life stage / Chuồng, Nhóm đàn, Giai đoạn | Dropdown | — |
 | 3 | Period / Khoảng ADG | Chọn | 30 / 90 (mặc định) / 180 ngày |
 | 3a | Tabs / Tab tình trạng | Tab | Tất cả / Quá hạn cân (n) / BCS thấp (n) / ADG thấp (n); số trên tab không đổi khi đổi tab. Nút "Xem" ở khối chỉ số mở tab tương ứng (D74) |
-| 4 | Ô: Weighing overdue / Quá hạn cân | Số | Bò ACTIVE không có cân VALID trong chu kỳ cân (tham số, mặc định 30 ngày) |
-| 5 | Ô: ADG below pen average / ADG thấp hơn TB chuồng | Số | Bò có ADG < ADG trung bình của chuồng trong khoảng |
+| 4 | Ô: Weighing overdue / Quá hạn cân | Số | Bò ACTIVE không có cân VALID trong chu kỳ cân (tham số, mặc định 30 ngày). D93: chữ "bò quá hạn cân (chu kỳ n ngày)" lấy n từ tham số |
+| 5 | Ô: ADG below pen average / ADG thấp hơn TB chuồng | Số | Bò có ADG < ADG trung bình của chuồng trong khoảng. D93: chữ gọn "bò ADG dưới TB chuồng"; ô 6 "bò BCS dưới 2,5" |
 | 6 | Ô: BCS below 2.5 / BCS dưới 2,5 | Số | BCS mới nhất < 2,5 |
-| 7 | Ô: Weighings in 30 days / Số lần cân 30 ngày | Số | Số lần cân VALID trong 30 ngày qua |
-| 8 | Cattle / Bò | Cột | Mã hiển thị, giống, giới tính |
+| 7 | Ô: Weighed in cycle / Đã cân trong chu kỳ | Số | D93: "Đã cân x/y con (p%) trong n ngày": x = số bò có cân VALID trong chu kỳ cân, y = số bò theo bộ lọc (chưa lọc tab); thay "số lượt cân 30 ngày" |
+| 7a | Ô: Herd average / ADG TB đàn | Số | D93: "ADG TB đàn · kỳ" = ADG trung bình các bò trong phạm vi tính được ADG; dòng phụ "y bò · BCS TB b" (b = BCS trung bình các bò đã chấm). Thay ô "Đang nuôi" (GAP-FE08-03) |
+| 8 | Cattle / Bò | Cột | Mã hiển thị; dòng phụ giống · giới tính · tháng tuổi (D93, khi có ngày sinh) · chuồng |
 | 9 | Pen / Chuồng | Cột | Mã – tên |
-| 10 | Latest weight / Cân gần nhất | Cột | kg kèm cơ sở |
-| 11 | Weighed on / Ngày cân | Cột | Sắp xếp được |
-| 12 | ADG | Cột | kg/ngày theo khoảng đã chọn; "—" khi không tính được |
+| 10 | Latest weight / Cân gần nhất | Cột | kg, kèm thay đổi so với lần cân VALID trước ("+25 kg" xanh / "−12 kg" đỏ); chỉ ghi "ước tính" khi cơ sở là ước tính (D93) |
+| 11 | Weighed on / Ngày cân | Cột | Sắp xếp được; dòng phụ "Hôm nay" / "n ngày trước", tô cam khi quá hạn cân (D93) |
+| 12 | ADG | Cột | kg/ngày theo khoảng đã chọn; "—" khi không tính được, dòng phụ nêu lý do: "Chưa cân trong kỳ" / "1 lần cân trong kỳ" / "Cách nhau dưới 14 ngày" (D93) |
 | 13 | BCS | Cột | BCS gần nhất |
-| 14 | Status / Tình trạng | Huy hiệu | Đủ các cờ của bò: Quá hạn cân / ADG thấp / BCS thấp; không có cờ → Bình thường (D74) |
+| 14 | Status / Tình trạng | Huy hiệu | Đủ các cờ của bò: Quá hạn cân / ADG thấp / BCS thấp; không có cờ → Bình thường (D74); D93: bò chưa có lần cân nào và chưa đến hạn → "Chưa cân" |
 | 15 | Open / Mở | Thao tác dòng | Mở SCR-30 |
 
 ### SCR-30 Tab Cân & BCS
@@ -189,7 +190,7 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 
 | # | Thao tác | Vào | Ra | Lỗi | Route (code hiện có) |
 |---|---|---|---|---|---|
-| A1 | Danh sách tăng trưởng đàn | `q?, penId?, herdGroup?, lifeStage?, flag? (WEIGHING_OVERDUE\|LOW_ADG\|LOW_BCS, D74), windowDays (30\|90\|180), page, size, sort?` | `{tiles {weighingOverdue, adgBelowPenAverage, bcsBelow25, weighings30d}, items[{cattleId, displayCode, breed, sex, pen, latestWeight {kg, basis, date}, adg?, bcs?, status}], total}` | COM-03 | `GET /api/farms/{farmId}/growth` |
+| A1 | Danh sách tăng trưởng đàn | `q?, penId?, herdGroup?, lifeStage?, flag? (WEIGHING_OVERDUE\|LOW_ADG\|LOW_BCS, D74), windowDays (30\|90\|180), page, size, sort?` | `{summary {WEIGHING_OVERDUE, LOW_ADG, LOW_BCS, WEIGHED_RECENTLY (D93)}, scopeCount, weighingIntervalDays, averageAdg?, averageBcs? (D93), items[{cattleId, code, breed, sex, pen, weightKg, basis, weighedOn, adg?, bcs?, flags, ageMonths?, changeKg?, windowWeighings (D93)}], total}` | COM-03 | `GET /api/farms/{farmId}/growth` |
 | A2 | Tăng trưởng một con | `windowDays?` | `{latestWeight {kg, date, basis}, adg90, finishing {target?, projectedDate?, days?, reached, insufficient}, latestBcs {value, scale}, count, correctedCount, chart[{at, kg, basis}], history[{id, measuredAt, weightKg, method, girthCm?, lengthCm?, basis, bcs, adg?, measuredBy, status, corrected, version, source (MANUAL\|HERD_ENTRY, D92)}], nextWeighingDue}` | COM-08 | `GET /api/farms/{farmId}/cattle/{cattleId}/growth` |
 | A3 | Ghi | `measuredAt, measuredById?, method?, girthCm?, lengthCm?, weightKg?, bcs?, note?, confirmLargeChange?` + `Idempotency-Key` | Bản ghi | FE08-02, FE08-03, FE08-04 (cần `confirmLargeChange`), COM-07, COM-15, COM-13, COM-17, COM-02 | `POST /api/farms/{farmId}/cattle/{cattleId}/growth` |
 | A4 | Sửa / xóa | `action: CORRECT\|EXCLUDE, values?, reason? (ghi chú tùy chọn ≤ 500, D43), expectedVersion` + `Idempotency-Key` | Bản ghi | FE08-02, FE08-03, COM-07, COM-10, COM-05, COM-02 | `POST /api/farms/{farmId}/cattle/{cattleId}/growth/{id}/correction` |
@@ -262,3 +263,4 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 | 24/11/2026 | 28/10/2026 | D74: tab lọc theo tình trạng ở danh sách tăng trưởng, nút "Xem" ở khối chỉ số; A1 thêm tham số `flag`; cột Tình trạng hiện đủ các cờ | Tuấn |
 | 29/11/2026 | Report 3 v1.2 | D91: ADG tính theo ngày cân như backend; ô ADG ghi kỳ và hai lần cân dùng để tính; "Tính theo ADG" một dòng; lịch sử đo đổi cột ADG thành Thay đổi (kg); không ước tính cân khi ADG ≤ 0; dự kiến xuất bán nói rõ "cân không tăng"; tiến độ vỗ béo = cân hiện tại ÷ mục tiêu; biểu đồ một điểm mỗi ngày | Tuấn |
 | 29/11/2026 | Report 3 v1.2 | D92: "Cân lúc nhập" là lần cân đầu tiên (R-08-11, MSG-FE08-07, TC-08-23); A2 `history[].source` | Tuấn |
+| 29/11/2026 | Report 3 v1.2 | D93: danh sách tăng trưởng – ô "Đã cân x/y con", ô "ADG TB đàn" thay "Đang nuôi", chữ ô gọn; cột Bò có tháng tuổi, Cân gần nhất có thay đổi, Ngày cân có "n ngày trước", ADG trống có lý do, tình trạng "Chưa cân"; A1 bỏ `activeCount`, `WEIGHINGS_30_DAYS` | Tuấn |

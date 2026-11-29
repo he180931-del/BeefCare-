@@ -8,7 +8,7 @@ import { growthApi } from '../../../src/features/growth/api/growthApi'
 import GrowthRoutes from '../../../src/features/growth/pages/GrowthRoutes'
 import { GrowthProfileTab, GrowthTechnicianTab } from '../../../src/features/growth'
 import { buildProfile } from '../../../src/features/growth/domain/growthSummary'
-import type { GrowthRecord } from '../../../src/features/growth/types'
+import type { GrowthHerdRow, GrowthRecord } from '../../../src/features/growth/types'
 
 const session = (role: Session['role']): Session => ({ role, fullName: 'Trần Quốc Long', email: 'x@y.vn', farmId: 1, farmName: 'Trại bò Yên Bài – Ba Vì', logout: async () => {} })
 const renderAs = (role: Session['role'] | null, ui: React.ReactNode, path = '/') =>
@@ -49,6 +49,45 @@ describe('danh sách đàn /can-nang', () => {
     rows.forEach((row) => expect(within(row).getByText('BCS thấp')).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: 'Tất cả' }))
     expect(await screen.findByText('BC-000188')).toBeInTheDocument()
+  })
+
+  it('D93: thẻ tổng hợp theo phạm vi; dòng có tháng tuổi, thay đổi cân, số ngày từ lần cân và lý do ADG trống', async () => {
+    const row = (code: string, extra: Partial<GrowthHerdRow>): GrowthHerdRow => ({
+      code, breed: 'Lai Sind', sex: 'Đực', penCode: 'B1', penName: 'Chuồng vỗ béo 1', flags: [], windowWeighings: 0, ...extra,
+    })
+    vi.spyOn(growthApi, 'listHerd').mockResolvedValue({
+      rows: [
+        row('BC-000002', { ageMonths: 16, latestWeightKg: 200, latestBasis: 'MEASURED', weighedAt: '2026-11-29', changeKg: 25, adg: 0.95, windowWeighings: 3, bcs: 3 }),
+        row('BC-000010', { latestWeightKg: 300, latestBasis: 'ESTIMATED', weighedAt: '2026-10-20', changeKg: -12, windowWeighings: 1, flags: ['WEIGHING_OVERDUE'] }),
+        row('BC-000008', {}),
+      ],
+      total: 3, page: 1, size: 7, scopeCount: 10, windowDays: 90, weighingIntervalDays: 30, averageAdg: 0.95, averageBcs: 2.8, today: '2026-11-29',
+      tiles: { overdue: 4, lowAdg: 1, lowBcs: 1, weighedRecently: 8 },
+    })
+    renderAs('OWNER', <GrowthRoutes />, '/')
+
+    const tiles = await screen.findByRole('region', { name: 'Chỉ số tăng trưởng' })
+    expect(within(tiles).getByText('bò quá hạn cân (chu kỳ 30 ngày)')).toBeInTheDocument()
+    expect(within(tiles).getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Đã cân 8/10 con (80%) trong 30 ngày')).toBeInTheDocument()
+    expect(within(tiles).getByText('bò BCS dưới 2,5')).toBeInTheDocument()
+    expect(within(tiles).getByText('bò ADG dưới TB chuồng')).toBeInTheDocument()
+    expect(within(tiles).getByText('ADG TB đàn · 90 ngày')).toBeInTheDocument()
+    expect(within(tiles).getByText('10 bò · BCS TB 2,8')).toBeInTheDocument()
+
+    const steer = screen.getByRole('row', { name: /^Mở hồ sơ BC-000002/ })
+    expect(within(steer).getByText('Lai Sind · Đực · 16 tháng · Chuồng vỗ béo 1')).toBeInTheDocument()
+    expect(within(steer).getByText('+25 kg')).toHaveClass('text-ok-fg')
+    expect(within(steer).queryByText(/thực tế/)).not.toBeInTheDocument()
+    expect(within(steer).getByText('Hôm nay')).toBeInTheDocument()
+    const late = screen.getByRole('row', { name: /^Mở hồ sơ BC-000010/ })
+    expect(within(late).getByText('−12 kg')).toHaveClass('text-err-fg')
+    expect(within(late).getByText('ước tính')).toBeInTheDocument()
+    expect(within(late).getByText('40 ngày trước')).toHaveClass('text-warn-fg')
+    expect(within(late).getByText('1 lần cân trong kỳ')).toBeInTheDocument()
+    const fresh = screen.getByRole('row', { name: /^Mở hồ sơ BC-000008/ })
+    expect(within(fresh).getByText('Chưa cân')).toBeInTheDocument()
+    expect(within(fresh).queryByText('Bình thường')).not.toBeInTheDocument()
+    expect(within(fresh).getByText('Chưa cân trong kỳ')).toBeInTheDocument()
   })
 
   it('báo lỗi tải và cho thử lại', async () => {

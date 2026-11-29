@@ -6,11 +6,11 @@ import { GROWTH_HERD_GROUPS, GROWTH_LIFE_STAGES } from '../constants/growthOptio
 import { fmtDate } from '../domain/growthFormat'
 import { ENTRY_WEIGHING_LOCKED } from '../domain/growthLabels'
 import { buildProfile } from '../domain/growthSummary'
-import { GrowthLargeChangeError, GrowthValidationError, tapeWeightKg, type GrowthFieldErrors, type GrowthFieldKey, type MeasurementInput } from '../domain/growthRules'
+import { GrowthLargeChangeError, GrowthValidationError, tapeWeightKg, WEIGHING_INTERVAL_DAYS, type GrowthFieldErrors, type GrowthFieldKey, type MeasurementInput } from '../domain/growthRules'
 import { validateCorrectionNote, validateMeasurement } from '../validation/growthValidation'
 import type {
   CorrectGrowthCommand, GrowthBasis, GrowthCattle, GrowthFilterOptions, GrowthFilters, GrowthFormOptions, GrowthHerdFlag, GrowthHerdPage,
-  GrowthHerdRow, GrowthHerdStatus, GrowthMethod, GrowthProfile, GrowthProjection, GrowthRecord, GrowthRecordStatus, GrowthRevision, GrowthWindow,
+  GrowthHerdRow, GrowthMethod, GrowthProfile, GrowthProjection, GrowthRecord, GrowthRecordStatus, GrowthRevision, GrowthWindow,
   HerdGroup, LifeStage, RecordGrowthCommand,
 } from '../types'
 
@@ -123,14 +123,6 @@ export function mapCattle(raw: unknown): GrowthCattle {
 const HERD_FLAGS: GrowthHerdFlag[] = ['WEIGHING_OVERDUE', 'LOW_ADG', 'LOW_BCS']
 const rowFlags = (flags: unknown): GrowthHerdFlag[] => (Array.isArray(flags) ? HERD_FLAGS.filter((f) => flags.includes(f)) : [])
 
-const rowStatus = (flags: unknown): GrowthHerdStatus => {
-  const list = Array.isArray(flags) ? flags : []
-  if (list.includes('WEIGHING_OVERDUE')) return 'OVERDUE'
-  if (list.includes('LOW_ADG')) return 'LOW_ADG'
-  if (list.includes('LOW_BCS')) return 'LOW_BCS'
-  return 'NORMAL'
-}
-
 export function mapHerdRow(raw: unknown): GrowthHerdRow {
   const r = asRecord(raw)
   return {
@@ -144,8 +136,10 @@ export function mapHerdRow(raw: unknown): GrowthHerdRow {
     weighedAt: text(r.weighedOn),
     adg: num(r.adg),
     bcs: num(r.bcs),
-    status: rowStatus(r.flags),
     flags: rowFlags(r.flags),
+    ageMonths: num(r.ageMonths),
+    changeKg: num(r.changeKg),
+    windowWeighings: num(r.windowWeighings) ?? 0,
   }
 }
 
@@ -263,14 +257,17 @@ export function createGrowthBackend({ farmId, transport, clock = () => new Date(
         total,
         page: (num(body.page) ?? page - 1) + 1,
         size: num(body.size) ?? size,
-        // GAP-FE08-03: số bò ACTIVE của cả trại, không phụ thuộc bộ lọc.
-        activeCount: num(body.activeCount) ?? total,
+        scopeCount: num(body.scopeCount) ?? total,
         windowDays: (num(body.windowDays) ?? filters.windowDays ?? 90) as GrowthWindow,
+        weighingIntervalDays: num(body.weighingIntervalDays) ?? WEIGHING_INTERVAL_DAYS,
+        averageAdg: num(body.averageAdg),
+        averageBcs: num(body.averageBcs),
+        today: farmNow(clock).slice(0, 10),
         tiles: {
           overdue: num(summary.WEIGHING_OVERDUE) ?? 0,
           lowAdg: num(summary.LOW_ADG) ?? 0,
           lowBcs: num(summary.LOW_BCS) ?? 0,
-          weighings30: num(summary.WEIGHINGS_30_DAYS) ?? 0,
+          weighedRecently: num(summary.WEIGHED_RECENTLY) ?? 0,
         },
       }
     },
