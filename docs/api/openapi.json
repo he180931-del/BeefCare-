@@ -20696,19 +20696,11 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "method" : {
-            "type" : "string"
-          },
           "weightKg" : {
             "type" : "number",
+            "description" : "D94: cân điện tử; không còn chọn phương pháp hay số đo thước dây",
             "maximum" : 1500,
             "minimum" : 1
-          },
-          "heartGirthCm" : {
-            "type" : "number"
-          },
-          "bodyLengthCm" : {
-            "type" : "number"
           },
           "bcs" : {
             "type" : "number"
@@ -24570,9 +24562,22 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "activeCount" : {
+          "scopeCount" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "D93: số bò theo bộ lọc, chưa lọc flag – mẫu số của summary"
+          },
+          "weighingIntervalDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "averageAdg" : {
+            "type" : "number",
+            "description" : "D93: ADG trung bình các bò trong phạm vi tính được ADG"
+          },
+          "averageBcs" : {
+            "type" : "number",
+            "description" : "D93: BCS trung bình các bò trong phạm vi đã chấm BCS"
           }
         }
       },
@@ -24641,6 +24646,19 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "ageMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "changeKg" : {
+            "type" : "number",
+            "description" : "D93: cân gần nhất trừ lần cân hợp lệ ngay trước"
+          },
+          "windowWeighings" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "D93: số lần cân hợp lệ trong kỳ ADG"
           }
         }
       },

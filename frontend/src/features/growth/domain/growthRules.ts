@@ -1,11 +1,9 @@
 import type { GrowthBasis, GrowthMethod, GrowthProjection, GrowthRecord } from '../types'
-import { addDays, dayFloat, fmtDate, fmtDayMonth, fmtKg } from './growthFormat'
+import { addDays, byMeasuredAt, dayFloat, fmtDate, fmtDayMonth, fmtKg } from './growthFormat'
 
 export const BCS_SCALE = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]
 export const WEIGHT_MIN = 1
 export const WEIGHT_MAX = 1500
-export const GIRTH_RANGE = [50, 300] as const
-export const LENGTH_RANGE = [30, 250] as const
 export const WEIGHING_INTERVAL_DAYS = 30
 export const LARGE_CHANGE_RATIO = 0.2
 export const MIN_ADG_GAP_DAYS = 14
@@ -13,23 +11,18 @@ export const NOTE_MAX = 500
 
 export const round = (n: number, digits: number) => Math.round(n * 10 ** digits) / 10 ** digits
 
-/** GBR-39: cân nặng ước tính = 88,4 × vòng ngực (m)² × dài thân chéo (m). */
-export const tapeWeightKg = (girthCm: number, lengthCm: number) => round(88.4 * (girthCm / 100) ** 2 * (lengthCm / 100), 1)
-
-/** GBR-38: cân điện tử là số đo thực tế, mọi phương pháp khác là ước tính. */
+/** GBR-38: cân điện tử là số đo thực tế, mọi phương pháp khác (chỉ còn ở bản ghi cũ, D94) là ước tính. */
 export const basisOf = (method?: GrowthMethod): GrowthBasis | undefined => (method ? (method === 'SCALE' ? 'MEASURED' : 'ESTIMATED') : undefined)
 
+/** Số đo người dùng nhập (D94: chỉ cân điện tử và / hoặc BCS). */
 export interface MeasurementInput {
   measuredAt: string
-  method?: GrowthMethod
   weightKg?: number
-  heartGirthCm?: number
-  bodyLengthCm?: number
   bcs?: number
   note?: string
 }
 
-export type GrowthFieldKey = 'form' | 'measuredAt' | 'method' | 'weightKg' | 'heartGirthCm' | 'bodyLengthCm' | 'bcs' | 'note' | 'reason'
+export type GrowthFieldKey = 'form' | 'measuredAt' | 'weightKg' | 'bcs' | 'note' | 'reason'
 export type GrowthFieldErrors = Partial<Record<GrowthFieldKey, string>>
 
 export class GrowthValidationError extends Error {
@@ -54,8 +47,8 @@ export interface WeightPoint { at: string; kg: number; basis: GrowthBasis; id: n
 export function validWeights(records: GrowthRecord[]): WeightPoint[] {
   return records
     .filter((r) => r.status === 'VALID' && r.weightKg !== undefined)
+    .sort(byMeasuredAt)
     .map((r) => ({ at: r.measuredAt, kg: r.weightKg as number, basis: r.basis ?? 'ESTIMATED', id: r.id }))
-    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
 }
 
 /** Số ngày giữa hai mốc, chỉ theo ngày cân (bỏ giờ) như backend (GBR-39, D91). */

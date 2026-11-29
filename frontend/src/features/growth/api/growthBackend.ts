@@ -6,11 +6,11 @@ import { GROWTH_HERD_GROUPS, GROWTH_LIFE_STAGES } from '../constants/growthOptio
 import { fmtDate } from '../domain/growthFormat'
 import { ENTRY_WEIGHING_LOCKED } from '../domain/growthLabels'
 import { buildProfile } from '../domain/growthSummary'
-import { GrowthLargeChangeError, GrowthValidationError, tapeWeightKg, type GrowthFieldErrors, type GrowthFieldKey, type MeasurementInput } from '../domain/growthRules'
+import { GrowthLargeChangeError, GrowthValidationError, WEIGHING_INTERVAL_DAYS, type GrowthFieldErrors, type GrowthFieldKey } from '../domain/growthRules'
 import { validateCorrectionNote, validateMeasurement } from '../validation/growthValidation'
 import type {
   CorrectGrowthCommand, GrowthBasis, GrowthCattle, GrowthFilterOptions, GrowthFilters, GrowthFormOptions, GrowthHerdFlag, GrowthHerdPage,
-  GrowthHerdRow, GrowthHerdStatus, GrowthMethod, GrowthProfile, GrowthProjection, GrowthRecord, GrowthRecordStatus, GrowthRevision, GrowthWindow,
+  GrowthHerdRow, GrowthMethod, GrowthProfile, GrowthProjection, GrowthRecord, GrowthRecordStatus, GrowthRevision, GrowthWindow,
   HerdGroup, LifeStage, RecordGrowthCommand,
 } from '../types'
 
@@ -39,7 +39,6 @@ const toMethod = (method: unknown, weightKg: number | undefined): GrowthMethod |
   if (method === 'SCALE' || method === 'TAPE') return method
   return method === 'OTHER' && weightKg !== undefined ? 'ESTIMATE' : undefined
 }
-const fromMethod = (method?: GrowthMethod) => (method === 'ESTIMATE' ? 'OTHER' : method)
 const toBasis = (value: unknown): GrowthBasis | undefined => (value === 'MEASURED' || value === 'ESTIMATED' ? value : undefined)
 const toStatus = (value: unknown): GrowthRecordStatus => (value === 'EXCLUDED' || value === 'VOIDED' ? value : 'VALID')
 
@@ -123,14 +122,6 @@ export function mapCattle(raw: unknown): GrowthCattle {
 const HERD_FLAGS: GrowthHerdFlag[] = ['WEIGHING_OVERDUE', 'LOW_ADG', 'LOW_BCS']
 const rowFlags = (flags: unknown): GrowthHerdFlag[] => (Array.isArray(flags) ? HERD_FLAGS.filter((f) => flags.includes(f)) : [])
 
-const rowStatus = (flags: unknown): GrowthHerdStatus => {
-  const list = Array.isArray(flags) ? flags : []
-  if (list.includes('WEIGHING_OVERDUE')) return 'OVERDUE'
-  if (list.includes('LOW_ADG')) return 'LOW_ADG'
-  if (list.includes('LOW_BCS')) return 'LOW_BCS'
-  return 'NORMAL'
-}
-
 export function mapHerdRow(raw: unknown): GrowthHerdRow {
   const r = asRecord(raw)
   return {
@@ -144,18 +135,17 @@ export function mapHerdRow(raw: unknown): GrowthHerdRow {
     weighedAt: text(r.weighedOn),
     adg: num(r.adg),
     bcs: num(r.bcs),
-    status: rowStatus(r.flags),
     flags: rowFlags(r.flags),
+    ageMonths: num(r.ageMonths),
+    changeKg: num(r.changeKg),
+    windowWeighings: num(r.windowWeighings) ?? 0,
   }
 }
 
-const FIELD_KEYS: GrowthFieldKey[] = ['measuredAt', 'method', 'weightKg', 'heartGirthCm', 'bodyLengthCm', 'bcs', 'note', 'reason']
+const FIELD_KEYS: GrowthFieldKey[] = ['measuredAt', 'weightKg', 'bcs', 'note', 'reason']
 const FIELD_MESSAGE: Record<string, string> = {
   measuredAt: 'Thời điểm đo không hợp lệ.',
-  method: 'Chọn phương pháp đo.',
   weightKg: 'Cân nặng phải từ 1 đến 1.500 kg, tối đa 1 chữ số thập phân.',
-  heartGirthCm: 'Vòng ngực phải từ 50 đến 300 cm.',
-  bodyLengthCm: 'Dài thân phải từ 30 đến 250 cm.',
   bcs: 'BCS không đúng thang điểm của trại.',
   note: 'Ghi chú tối đa 500 ký tự.',
   reason: 'Ghi chú tối đa 500 ký tự.',
@@ -181,8 +171,7 @@ export function mapGrowthError(error: unknown): unknown {
   }
   const fields: Partial<Record<GrowthFieldKey, string>> = {}
   const field = textValue(error.params.field)
-  if (field === 'tapeDimensions') fields.heartGirthCm = 'Chỉ nhập vòng ngực, dài thân khi đo bằng thước dây.'
-  else if ((FIELD_KEYS as string[]).includes(field)) fields[field as GrowthFieldKey] = FIELD_MESSAGE[field]
+  if ((FIELD_KEYS as string[]).includes(field)) fields[field as GrowthFieldKey] = FIELD_MESSAGE[field]
   for (const fe of error.fieldErrors) {
     const key = fe.field.replace(/^values\./, '')
     if ((FIELD_KEYS as string[]).includes(key)) fields[key as GrowthFieldKey] = FIELD_MESSAGE[key] ?? fe.message
@@ -236,11 +225,8 @@ export function createGrowthBackend({ farmId, transport, clock = () => new Date(
   const measurement = (cmd: RecordGrowthCommand) => ({
     measuredAt: toInstant(cmd.measuredAt),
     measuredBy: cmd.measuredBy ?? null,
-    method: fromMethod(cmd.method) ?? null,
-    // Không gửi basis: backend suy ra từ method (GBR-37).
+    // D94: không gửi phương pháp / cơ sở – backend ghi cân điện tử (số thực tế).
     weightKg: cmd.weightKg ?? null,
-    heartGirthCm: cmd.heartGirthCm ?? null,
-    bodyLengthCm: cmd.bodyLengthCm ?? null,
     bcs: cmd.bcs ?? null,
     note: cmd.note ?? null,
     acknowledgedLargeChange: cmd.acknowledgedLargeChange === true,
@@ -263,14 +249,17 @@ export function createGrowthBackend({ farmId, transport, clock = () => new Date(
         total,
         page: (num(body.page) ?? page - 1) + 1,
         size: num(body.size) ?? size,
-        // GAP-FE08-03: số bò ACTIVE của cả trại, không phụ thuộc bộ lọc.
-        activeCount: num(body.activeCount) ?? total,
+        scopeCount: num(body.scopeCount) ?? total,
         windowDays: (num(body.windowDays) ?? filters.windowDays ?? 90) as GrowthWindow,
+        weighingIntervalDays: num(body.weighingIntervalDays) ?? WEIGHING_INTERVAL_DAYS,
+        averageAdg: num(body.averageAdg),
+        averageBcs: num(body.averageBcs),
+        today: farmNow(clock).slice(0, 10),
         tiles: {
           overdue: num(summary.WEIGHING_OVERDUE) ?? 0,
           lowAdg: num(summary.LOW_ADG) ?? 0,
           lowBcs: num(summary.LOW_BCS) ?? 0,
-          weighings30: num(summary.WEIGHINGS_30_DAYS) ?? 0,
+          weighedRecently: num(summary.WEIGHED_RECENTLY) ?? 0,
         },
       }
     },
@@ -319,7 +308,7 @@ export function createGrowthBackend({ farmId, transport, clock = () => new Date(
       return run(async () => {
         const { cattleId, cattle } = await resolve(code)
         // Kiểm tra trước khi gửi bằng đúng quy tắc của chế độ local (spec FE-08 mục 6): lỗi hiện ngay dưới ô.
-        assertValid(validateMeasurement(withTapeWeight(command), { now: farmNow(clock), herdEntryDate: cattle.herdEntryDate }))
+        assertValid(validateMeasurement(command, { now: farmNow(clock), herdEntryDate: cattle.herdEntryDate }))
         const saved = mapRecord(await transport.command(path(`/cattle/${cattleId}/growth`), measurement(command)), code)
         records.set(saved.id, saved)
         return saved
@@ -332,25 +321,19 @@ export function createGrowthBackend({ farmId, transport, clock = () => new Date(
         const { cattleId, cattle } = await resolve(code)
         const before = records.get(recordId)
         if (command.action === 'CORRECT') {
-          assertValid(validateMeasurement(withTapeWeight({
+          assertValid(validateMeasurement({
             measuredAt: command.values?.measuredAt ?? before?.measuredAt ?? '',
-            method: command.values?.method ?? before?.method,
             weightKg: pick(command.values, 'weightKg', before?.weightKg),
-            heartGirthCm: pick(command.values, 'heartGirthCm', before?.heartGirthCm),
-            bodyLengthCm: pick(command.values, 'bodyLengthCm', before?.bodyLengthCm),
             bcs: pick(command.values, 'bcs', before?.bcs),
             note: before?.note,
-          }), { now: farmNow(clock), herdEntryDate: cattle.herdEntryDate }))
+          }, { now: farmNow(clock), herdEntryDate: cattle.herdEntryDate }))
         }
         // Correction.values là Measurement đầy đủ (measuredAt bắt buộc): ghép giá trị cũ với phần người dùng sửa.
         const values = command.action === 'CORRECT'
           ? measurement({
             measuredAt: command.values?.measuredAt ?? before?.measuredAt ?? '',
             measuredBy: before?.measuredBy,
-            method: command.values?.method ?? before?.method,
             weightKg: pick(command.values, 'weightKg', before?.weightKg),
-            heartGirthCm: pick(command.values, 'heartGirthCm', before?.heartGirthCm),
-            bodyLengthCm: pick(command.values, 'bodyLengthCm', before?.bodyLengthCm),
             bcs: pick(command.values, 'bcs', before?.bcs),
             note: before?.note,
             acknowledgedLargeChange: true,
@@ -367,17 +350,10 @@ export function createGrowthBackend({ farmId, transport, clock = () => new Date(
 }
 
 // Giữ giá trị cũ khi người dùng không đụng tới trường; trường có trong values (kể cả undefined) là ý định xoá.
-function pick<K extends 'weightKg' | 'heartGirthCm' | 'bodyLengthCm' | 'bcs'>(values: CorrectGrowthCommand['values'], key: K, fallback: number | undefined) {
+function pick<K extends 'weightKg' | 'bcs'>(values: CorrectGrowthCommand['values'], key: K, fallback: number | undefined) {
   return values && Object.hasOwn(values, key) ? values[key] : fallback
 }
 
 function assertValid(errors: GrowthFieldErrors) {
   if (Object.keys(errors).length) throw new GrowthValidationError(errors)
-}
-
-/** Thước dây: cân ước tính từ vòng ngực × dài thân khi người dùng chưa nhập cân (GBR-39), như chế độ local. */
-function withTapeWeight<T extends MeasurementInput>(v: T): T {
-  return v.method === 'TAPE' && v.weightKg === undefined && v.heartGirthCm !== undefined && v.bodyLengthCm !== undefined
-    ? { ...v, weightKg: tapeWeightKg(v.heartGirthCm, v.bodyLengthCm) }
-    : v
 }

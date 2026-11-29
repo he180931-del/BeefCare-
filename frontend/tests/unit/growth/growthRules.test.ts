@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { adgBasis, adgBasisText, adgForWindow, finishingProjection, finishingProgress, lastWeighingPerDay, projectionMessage, rowChangeMap, validWeights, weightAtNextWeighing } from '../../../src/features/growth/domain/growthRules'
 import type { GrowthRecord } from '../../../src/features/growth/types'
+import { fmtMeasuredAt, measuredAtOn } from '../../../src/features/growth/domain/growthFormat'
 
 const record = (id: number, measuredAt: string, weightKg: number | undefined, patch: Partial<GrowthRecord> = {}): GrowthRecord => ({
   id, cattleCode: 'BC-1', measuredAt, recordedAt: measuredAt, measuredBy: 1, measuredByName: 'A', method: 'SCALE', weightKg,
@@ -121,5 +122,17 @@ describe('D91: ADG theo ngày cân, lịch sử ghi chênh lệch kg, biểu đ�
     expect(projectionMessage({ state: 'INSUFFICIENT', targetKg: 450, missingKg: 350, adg60: 0 })).toBe(falling)
     expect(projectionMessage({ state: 'INSUFFICIENT', targetKg: 450, missingKg: 350 })).toBe('Chưa đủ số lần cân hợp lệ để dự kiến.')
     expect(projectionMessage({ state: 'REACHED', targetKg: 450, missingKg: 0 })).toBe('Đã đạt cân xuất bán mục tiêu.')
+  })
+})
+
+describe('D94: ngày đo không chọn giờ phút', () => {
+  it('đo hôm nay tự lấy giờ hiện tại; ngày trước đó lấy đầu ngày', () => {
+    expect(measuredAtOn('2026-11-29', '2026-11-29T20:21')).toBe('2026-11-29T20:21')
+    expect(measuredAtOn('2026-11-20', '2026-11-29T20:21')).toBe('2026-11-20T00:00')
+  })
+
+  it('lần đo chỉ có ngày không hiện 00:00; bản ghi có giờ vẫn hiện giờ', () => {
+    expect(fmtMeasuredAt('2026-11-20T00:00')).toBe('20/11/2026')
+    expect(fmtMeasuredAt('2026-11-29T16:43')).toBe('29/11/2026 16:43')
   })
 })
