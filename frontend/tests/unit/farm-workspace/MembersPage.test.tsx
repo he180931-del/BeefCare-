@@ -166,15 +166,10 @@ describe('UC-FE03-05 / SCR-13 (D29)', () => {
     expect(api.changeMember).toHaveBeenCalledTimes(1)
   })
 
-  it('shows Table III-2 for the three roles', async () => {
+  it('does not show the role-permissions table next to the member list', async () => {
     open()
     await screen.findByText('Bùi Văn Khoa')
-    const table = screen.getAllByRole('table')[1]
-    expect(within(table).getAllByRole('row')).toHaveLength(18)
-    const membersRow = within(table).getByText('Thành viên & vai trò').closest('tr')!
-    expect(within(membersRow).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Thành viên & vai trò', 'Quản lý', 'Xem danh sách', '—'])
-    // D41: the Owner and the Manager share the vaccination cell.
-    const vaccinationRow = within(table).getByText('Tiêm phòng').closest('tr')!
-    expect(within(vaccinationRow).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Tiêm phòng', 'Lập lịch, ghi và sửa', 'Lập lịch, ghi và sửa', 'Xem'])
+    expect(screen.queryByText('Quyền theo vai trò')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('table')).toHaveLength(1)
   })
 })
