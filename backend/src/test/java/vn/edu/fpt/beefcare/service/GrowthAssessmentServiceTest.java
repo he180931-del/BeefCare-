@@ -19,7 +19,7 @@ class GrowthAssessmentServiceTest extends DomainTestSupport {
     @Autowired CattleProfileService profiles;
     @Autowired CattleTimelineService timeline;
     private Cattle animal(Farm f){return cattle(f,breed(f),purpose(f,PurposeType.FATTENING),Sex.MALE,LifeStage.ADULT);}
-    private GrowthDtos.Measurement measurement(Instant time,String method,String weight,String bcs,boolean acknowledged){return new GrowthDtos.Measurement(time,null,method,weight==null?null:new BigDecimal(weight),null,null,bcs==null?null:new BigDecimal(bcs),null,acknowledged);}
+    private GrowthDtos.Measurement measurement(Instant time,String weight,String bcs,boolean acknowledged){return new GrowthDtos.Measurement(time,null,weight==null?null:new BigDecimal(weight),bcs==null?null:new BigDecimal(bcs),null,acknowledged);}
     @Test void currentWeightPrefersMeasuredButAdgUsesAllValidWeightsAndProjectionUsesWeightDate() {
         Farm f=farm();actAs(memberWithRole(f,FarmRole.MANAGER));Cattle c=animal(f);
         Growth first=weight(c,TODAY.minusDays(30),"300");Growth last=weight(c,TODAY.minusDays(10),"320");last.setWeightType("ESTIMATED");em.flush();
@@ -30,16 +30,17 @@ class GrowthAssessmentServiceTest extends DomainTestSupport {
         parameters.setParameterValues(JsonSupport.toJson(Map.of("WEIGHING_INTERVAL_DAYS",30)));save(parameters);
         assertThat(service.history(f.getId(),c.getId(),90).projectedFinishingDate()).isNull();
     }
-    @Test void bcsOnlyHalfStepsAndTapeFormulaArePreservedAndWrongRolesCannotRecord() {
+    @Test void bcsOnlyHalfStepsAndScaleOnlyWeighingsAndWrongRolesCannotRecord() {
         Farm f=farm();AppUser manager=memberWithRole(f,FarmRole.MANAGER);actAs(manager);Cattle c=animal(f);
-        GrowthDtos.Record bcs=service.record(f.getId(),c.getId(),measurement(clock.instant(),null,null,"2.5",false));
+        GrowthDtos.Record bcs=service.record(f.getId(),c.getId(),measurement(clock.instant(),null,"2.5",false));
         assertThat(bcs.weightKg()).isNull();assertThat(bcs.bcs()).isEqualByComparingTo("2.5");
-        assertThatThrownBy(()->service.record(f.getId(),c.getId(),measurement(clock.instant(),null,null,"2.7",false))).isInstanceOf(DomainException.class);
-        GrowthDtos.Record tape=service.record(f.getId(),c.getId(),new GrowthDtos.Measurement(clock.instant(),null,"TAPE",null,new BigDecimal("150"),new BigDecimal("120"),null,null,false));
-        assertThat(tape.weightKg()).isEqualByComparingTo("238.7");assertThat(tape.basis()).isEqualTo("ESTIMATED");
-        actAs(memberWithRole(f,FarmRole.TECHNICIAN));assertThatThrownBy(()->service.record(f.getId(),c.getId(),measurement(clock.instant(),"SCALE","300",null,true))).isInstanceOf(DomainException.class);
+        assertThatThrownBy(()->service.record(f.getId(),c.getId(),measurement(clock.instant(),null,"2.7",false))).isInstanceOf(DomainException.class);
+        // D94: không còn chọn phương pháp – lần cân ghi mới luôn là cân điện tử (số thực tế).
+        GrowthDtos.Record scale=service.record(f.getId(),c.getId(),measurement(clock.instant(),"238.7",null,true));
+        assertThat(scale.method()).isEqualTo("SCALE");assertThat(scale.basis()).isEqualTo("MEASURED");
+        actAs(memberWithRole(f,FarmRole.TECHNICIAN));assertThatThrownBy(()->service.record(f.getId(),c.getId(),measurement(clock.instant(),"300",null,true))).isInstanceOf(DomainException.class);
         actAs(memberWithRole(f,FarmRole.OWNER)); // D41: the Owner records like a Manager
-        assertThat(service.record(f.getId(),c.getId(),measurement(clock.instant(),"SCALE","300",null,true)).weightKg()).isEqualByComparingTo("300");
+        assertThat(service.record(f.getId(),c.getId(),measurement(clock.instant(),"300",null,true)).weightKg()).isEqualByComparingTo("300");
     }
     @Test void exclusionChangesIndicatorsAndTimelineKeepsBeforeSnapshotWithoutDeletingHistory() {
         Farm f=farm();actAs(memberWithRole(f,FarmRole.MANAGER));Cattle c=animal(f);
@@ -59,7 +60,7 @@ class GrowthAssessmentServiceTest extends DomainTestSupport {
         Growth a = weight(c, TODAY.minusDays(30), "300");
         Growth b = weight(c, TODAY.minusDays(10), "320");
 
-        GrowthDtos.Measurement fixed = measurement(TODAY.minusDays(10).atStartOfDay(java.time.ZoneOffset.ofHours(7)).toInstant(), "SCALE", "322", null, true);
+        GrowthDtos.Measurement fixed = measurement(TODAY.minusDays(10).atStartOfDay(java.time.ZoneOffset.ofHours(7)).toInstant(), "322", null, true);
         GrowthDtos.Record corrected = service.correct(f.getId(), c.getId(), b.getId(), new GrowthDtos.Correction("CORRECT", fixed, null, b.getVersion()));
         assertThat(corrected.weightKg()).isEqualByComparingTo("322");
         assertThat(corrected.revisions()).singleElement().satisfies(r -> {

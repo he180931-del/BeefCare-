@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Modal, ModalButton, ModalFooter, NoticeDialog } from '../../../shared/ui'
 import { userFacingError } from '../../../shared/api/userFacingError'
-import { fmtDateTime, fmtDec, fmtKg } from '../domain/growthFormat'
+import { fmtDec, fmtKg, fmtMeasuredAt } from '../domain/growthFormat'
 import { METHOD_LABEL } from '../domain/growthLabels'
 import { useGrowthCommands } from '../hooks/useGrowthUseCase'
 import type { GrowthRecord } from '../types'
@@ -9,7 +9,7 @@ import type { GrowthRecord } from '../types'
 /** Mô tả ngắn một lần đo để người dùng chắc đang xóa đúng dòng: "13/10/2026 07:00 · 330 kg · BCS 3 · Cân điện tử". */
 export function recordSummary(record: GrowthRecord): string {
   return [
-    fmtDateTime(record.measuredAt),
+    fmtMeasuredAt(record.measuredAt),
     record.weightKg !== undefined && `${fmtKg(record.weightKg)} kg`,
     record.bcs !== undefined && `BCS ${fmtDec(record.bcs)}`,
     record.method && METHOD_LABEL[record.method],
@@ -30,7 +30,7 @@ export default function GrowthDeleteModal({ record, onClose, onDeleted }: { reco
     setError(null)
     try {
       await correct(record.cattleCode, record.id, { action: 'EXCLUDE', expectedVersion: record.version })
-      onDeleted(`Đã xóa lần đo ${fmtDateTime(record.measuredAt)}.`)
+      onDeleted(`Đã xóa lần đo ${fmtMeasuredAt(record.measuredAt)}.`)
     } catch (e) {
       setError(userFacingError(e, 'Không xóa được lần đo. Vui lòng thử lại.'))
     } finally {

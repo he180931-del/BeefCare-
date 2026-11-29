@@ -6,6 +6,7 @@ import ReproductionActionDialog from '../../../src/features/reproduction/compone
 import { REPRODUCTION_DEMO } from '../../../src/features/reproduction/data/reproductionMock'
 import { ReproductionValidationError } from '../../../src/features/reproduction/domain/reproductionRules'
 import type { CalvingRecord, ReproductionCommand, ReproductionEvent, ReproductionFemale } from '../../../src/features/reproduction/types'
+import { SessionContext, type Session } from '../../../src/app/session/sessionContext'
 
 type Target = Parameters<typeof ReproductionActionDialog>[0]['target']
 const cow = (code: string): ReproductionFemale => REPRODUCTION_DEMO.find((row) => row.cattleCode === code)!
@@ -73,9 +74,67 @@ describe('record dialogs follow the Figma frames', () => {
     expect(within(dialog).getByText(/Chưa đạt 2\/3 · cân nặng/)).toBeInTheDocument()
     expect(within(dialog).getByText(/Chưa đạt điều kiện phối.*vẫn có thể ghi/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('radio', { name: 'Ngoài trại' }))
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Giống tinh / đực giống' }), 'Brahman đỏ')
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Giống đực giống' }), 'Brahman đỏ')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu phối giống' }))
     expect(onRecord).toHaveBeenCalledWith(expect.objectContaining({ type: 'BREEDING', sireSource: 'EXTERNAL', externalSireBreed: 'Brahman đỏ' }))
+  })
+
+  it('ghi chú của popup phối giống và khám thai là ô nhiều dòng như các popup khác', () => {
+    open({ mode: 'record', action: 'RECORD_BREEDING' }, 'BC-000188')
+    const note = within(screen.getByRole('dialog')).getByLabelText('Ghi chú')
+    expect(note.tagName).toBe('TEXTAREA')
+    expect(within(screen.getByRole('dialog')).getByText('Tối đa 500 ký tự')).toBeInTheDocument()
+  })
+
+  it('D95: phối tự nhiên mới có nguồn đực giống; mỗi nguồn hiện đúng một ô', async () => {
+    const { user } = open({ mode: 'record', action: 'RECORD_BREEDING' }, 'BC-000188')
+    const dialog = screen.getByRole('dialog', { name: 'Ghi phối giống – lần phối 1' })
+    expect(within(dialog).getByRole('radio', { name: 'Trong trại' })).toBeChecked()
+    expect(within(dialog).getByRole('combobox', { name: 'Đực giống trong trại' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('combobox', { name: 'Giống đực giống' })).not.toBeInTheDocument()
+    for (const name of ['Giống tinh', 'Mã ống tinh / lô tinh', 'Nhà cung cấp tinh']) expect(within(dialog).queryByLabelText(name)).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('radio', { name: 'Ngoài trại' }))
+    expect(within(dialog).queryByRole('combobox', { name: 'Đực giống trong trại' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('combobox', { name: 'Giống đực giống' })).toBeInTheDocument()
+  })
+
+  it('D95: thụ tinh nhân tạo ẩn nguồn đực giống, bắt buộc giống tinh, hiện mã tinh và nhà cung cấp', async () => {
+    const { user, onRecord } = open({ mode: 'record', action: 'RECORD_BREEDING' }, 'BC-000188')
+    const dialog = screen.getByRole('dialog', { name: 'Ghi phối giống – lần phối 1' })
+    await user.click(within(dialog).getByRole('radio', { name: 'Thụ tinh nhân tạo' }))
+    expect(within(dialog).queryByRole('radio', { name: 'Trong trại' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('combobox', { name: 'Đực giống trong trại' })).not.toBeInTheDocument()
+    // "Giống tinh *" bắt buộc (kiểm tra ở reproductionRules, TC trong reproductionRules.test).
+    expect(within(dialog).getByText('Giống tinh *')).toBeInTheDocument()
+
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Giống tinh' }), 'Brahman đỏ')
+    await user.type(within(dialog).getByLabelText('Mã ống tinh / lô tinh'), 'BRD-118')
+    await user.type(within(dialog).getByLabelText('Nhà cung cấp tinh'), 'Trung tâm giống')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu phối giống' }))
+    expect(onRecord).toHaveBeenCalledWith(expect.objectContaining({
+      method: 'ARTIFICIAL_INSEMINATION', sireSource: 'EXTERNAL', farmSireId: '', externalSireBreed: 'Brahman đỏ', semenCode: 'BRD-118', semenSupplier: 'Trung tâm giống',
+    }))
+  })
+
+  it('D95: người thực hiện là ô chọn có sẵn tài khoản đang dùng; "Khác" cho nhập tên', async () => {
+    const onRecord = vi.fn(async (_command: ReproductionCommand) => undefined)
+    const session = { role: 'OWNER', fullName: 'Trần Quốc Long', email: 'x@y.vn', farmId: 1, farmName: 'Trại', logout: async () => {} } as Session
+    render(
+      <SessionContext.Provider value={session}>
+        <MemoryRouter><ReproductionActionDialog target={{ mode: 'record', action: 'RECORD_BREEDING' }} profile={cow('BC-000188')} onClose={vi.fn()} onRecord={onRecord}
+          onCorrectEvent={vi.fn()} onVoidEvent={vi.fn()} onCorrectCalving={vi.fn()} onVoidCalving={vi.fn()} onVoidCalf={vi.fn()} /></MemoryRouter>
+      </SessionContext.Provider>,
+    )
+    const user = userEvent.setup()
+    const dialog = screen.getByRole('dialog', { name: 'Ghi phối giống – lần phối 1' })
+    const performer = within(dialog).getByRole('combobox', { name: 'Người thực hiện' })
+    expect(performer).toHaveValue('Trần Quốc Long')
+    await user.selectOptions(performer, 'Khác (nhập tên)')
+    await user.type(within(dialog).getByLabelText('Người thực hiện – tên người ngoài'), 'Dẫn tinh viên xã')
+    await user.click(within(dialog).getByRole('radio', { name: 'Thụ tinh nhân tạo' }))
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Giống tinh' }), 'Brahman đỏ')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu phối giống' }))
+    expect(onRecord).toHaveBeenCalledWith(expect.objectContaining({ performer: 'Dẫn tinh viên xã' }))
   })
 
   it('pregnancy check: proposes the latest breeding and shows the read-only expected date', () => {
@@ -83,7 +142,20 @@ describe('record dialogs follow the Figma frames', () => {
     const dialog = screen.getByRole('dialog', { name: 'Ghi khám thai' })
     expect(within(dialog).getByRole('combobox', { name: 'Lần phối liên kết' })).toHaveValue('re-061-b1')
     expect(within(dialog).getByLabelText('Ngày dự kiến đẻ')).toHaveValue('30/06/2027')
-    expect(within(dialog).getByRole('radio', { name: 'Chưa xác định' })).toBeInTheDocument()
+    // D95: chỉ Có thai / Không có thai; phương pháp "Quan sát lên giống"; người khám là ô chọn chỉ có tên.
+    expect(within(dialog).queryByRole('radio', { name: 'Chưa xác định' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('option', { name: 'Quan sát lên giống' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('combobox', { name: 'Người khám' })).toBeInTheDocument()
+    for (const option of within(within(dialog).getByRole('combobox', { name: 'Người khám' })).getAllByRole('option')) expect(option.textContent).not.toContain(' · ')
+    expect(within(dialog).queryByLabelText('Cơ sở ngày dự kiến đẻ')).not.toBeInTheDocument()
+  })
+
+  it('D95: kết quả Không có thai ẩn số tháng chửa và ngày dự kiến đẻ', async () => {
+    const { user } = open({ mode: 'record', action: 'RECORD_PREGNANCY_CHECK' }, 'BC-000061')
+    const dialog = screen.getByRole('dialog', { name: 'Ghi khám thai' })
+    await user.click(within(dialog).getByRole('radio', { name: 'Không có thai' }))
+    expect(within(dialog).queryByLabelText('Số tháng chửa')).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Ngày dự kiến đẻ')).not.toBeInTheDocument()
   })
 
   it('pregnancy update: a loss asks for confirmation before saving and the case link is only for complications', async () => {
@@ -160,10 +232,11 @@ describe('correct and void dialogs show current against new values and need a re
 
     await user.click(within(dialog).getByRole('radio', { name: 'Sự kiện đẻ' }))
     expect(within(dialog).queryByRole('combobox', { name: 'Loại cập nhật' })).not.toBeInTheDocument()
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Kiểu đẻ' }), 'ASSISTED')
+    // D95: không còn sửa kiểu đẻ, tình trạng bò mẹ, sót nhau – chỉ thời điểm đẻ và người đỡ đẻ.
+    for (const name of ['Kiểu đẻ', 'Tình trạng bò mẹ sau đẻ', 'Sót nhau (quá 12 giờ)']) expect(within(dialog).queryByRole('combobox', { name })).not.toBeInTheDocument()
     await user.type(within(dialog).getByRole('textbox', { name: 'Ghi chú' }), 'Bổ sung diễn biến')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu chỉnh sửa' }))
-    expect(onCorrectCalving).toHaveBeenCalledWith('calv-087-2', expect.objectContaining({ course: 'ASSISTED' }), 'Bổ sung diễn biến')
+    expect(onCorrectCalving).toHaveBeenCalledWith('calv-087-2', expect.not.objectContaining({ course: expect.anything() }), 'Bổ sung diễn biến')
     expect(onCorrectCalving.mock.calls[0]![1]).not.toHaveProperty('calves')
   })
 })

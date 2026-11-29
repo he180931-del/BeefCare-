@@ -70,7 +70,9 @@ describe('reproduction indicators and estimated calving date', () => {
     fireEvent.change(screen.getByLabelText('Số tháng chửa'), { target: { value: '4' } })
 
     expect(screen.getByLabelText('Lần phối liên kết')).toHaveValue('')
-    expect(screen.getByLabelText('Cơ sở ngày dự kiến đẻ')).toHaveValue('Ước tính theo số tháng (ESTIMATED)')
+    // D95: bỏ ô "Cơ sở ngày dự kiến đẻ"; cơ sở ghi ở dòng phụ của Ngày dự kiến đẻ.
+    expect(screen.queryByLabelText('Cơ sở ngày dự kiến đẻ')).not.toBeInTheDocument()
+    expect(screen.getByText('Ngày khám + 283 ngày − số tháng × 30')).toBeInTheDocument()
     expect(screen.getByLabelText('Ngày dự kiến đẻ')).toHaveValue('13/04/2027')
     expect(dialog).toBeInTheDocument()
   })

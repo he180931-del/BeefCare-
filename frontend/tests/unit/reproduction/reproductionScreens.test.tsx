@@ -28,6 +28,22 @@ describe('profile tab: awaiting adult female', () => {
   })
 })
 
+describe('profile tab: More menu', () => {
+  it('ẩn nút "Thêm" khi mọi thao tác trong menu đã có nút riêng (bò mang thai)', async () => {
+    profileAt('BC-000087')
+    expect(await screen.findByText('Trạng thái sinh sản')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ghi khám thai' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ghi sự kiện đẻ' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Thêm' })).not.toBeInTheDocument()
+  })
+  it('bò đã phối – chờ khám thai không có nút Ghi phối giống (spec FE-11 §3.3)', async () => {
+    profileAt('BC-000061')
+    expect(await screen.findByText('Đã phối – chờ khám thai')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ghi phối giống' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ghi khám thai' })).toBeInTheDocument()
+  })
+})
+
 describe('profile tab: estrus female (frame 2616:4352)', () => {
   it('shows the status card with record buttons, indicators note, eligibility, window and timeline', async () => {
     const user = userEvent.setup()
@@ -121,9 +137,10 @@ describe('calving page (frames 2617:10907, 2617:11217)', () => {
     expect(screen.getByText('BC-000087 “Mận” · Lai Sind · Chuồng D – Chuồng đẻ · thai kỳ 3')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Quay lại hồ sơ' })).toHaveAttribute('href', '/cattle/BC-000087?tab=repro')
     expect(screen.getByText('Kết quả bê (1)')).toBeInTheDocument()
-    expect(screen.getByLabelText('Bò mẹ')).toHaveValue('BC-000087 · Số tai 0087 · Lai Sind · D')
-    expect(screen.getByRole('radio', { name: 'Có – gợi ý mở ca sức khỏe' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Can thiệp' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Bò mẹ')).toHaveValue('BC-000087 · Lai Sind · D')
+    // D95: bỏ sót nhau, kiểu đẻ, tình trạng bò mẹ và cơ sở cân; người đỡ đẻ là ô chọn.
+    for (const text of ['Sót nhau (quá 12 giờ)', 'Kiểu đẻ', 'Tình trạng bò mẹ sau đẻ', 'Cơ sở cân']) expect(screen.queryByText(text)).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Người đỡ đẻ' })).toBeInTheDocument()
   })
 
   it('shows the red duplicate-tag error on the field, keeps the typed values, then saves and updates the profile', async () => {
@@ -131,10 +148,9 @@ describe('calving page (frames 2617:10907, 2617:11217)', () => {
     calvingAt()
     const group = await screen.findByRole('group', { name: 'Bê số 1' })
     await user.click(within(group).getByRole('radio', { name: 'Đăng ký ngay' }))
-    const tag = within(group).getByRole('textbox', { name: 'Mã thẻ tai / QR' })
+    const tag = within(group).getByRole('textbox', { name: 'Số thẻ tai' })
     await user.type(tag, 'QR-6701-0001')
     fireEvent.change(within(group).getByRole('textbox', { name: 'Cân sơ sinh' }), { target: { value: '24' } })
-    await user.click(within(group).getByRole('radio', { name: 'Cân thực tế' }))
     await user.click(screen.getByRole('button', { name: 'Lưu sự kiện đẻ' }))
 
     // D51: lỗi trùng mã là lỗi nhập liệu nên chỉ hiện đỏ dưới ô, không mở popup.
@@ -152,7 +168,7 @@ describe('calving page (frames 2617:10907, 2617:11217)', () => {
     expect(await screen.findByRole('heading', { name: 'Hồ sơ bò' })).toBeInTheDocument()
     const saved = await reproductionApi.getProfile('BC-000087')
     expect(saved.status).toBe('POST_CALVING')
-    expect(saved.calvings[0]?.calves[0]).toMatchObject({ earTag: 'QR-6701-0249', weightKg: 24, registrationStatus: 'REGISTERED' })
+    expect(saved.calvings[0]?.calves[0]).toMatchObject({ earTag: 'QR-6701-0249', weightKg: 24, weightBasis: 'MEASURED', registrationStatus: 'REGISTERED' })
 
     render(<MemoryRouter><ReproductionProfileTab cattleCode="BC-000087" role="MANAGER" /></MemoryRouter>)
     expect(await screen.findAllByText('Lịch sử sinh bê')).not.toHaveLength(0)
@@ -164,9 +180,10 @@ describe('calving page (frames 2617:10907, 2617:11217)', () => {
     calvingAt()
     const group = await screen.findByRole('group', { name: 'Bê số 1' })
     await user.click(within(group).getByRole('radio', { name: 'Đăng ký ngay' }))
-    expect(within(group).getByText('Mã thẻ tai / QR')).toBeInTheDocument()
-    expect(within(group).queryByText('Mã thẻ tai / QR *')).not.toBeInTheDocument()
-    expect(within(group).getByText(/Để trống thì hệ thống cấp mã khi ghi sổ phiếu nhập bê/)).toBeInTheDocument()
+    expect(within(group).getByText('Số thẻ tai')).toBeInTheDocument()
+    expect(within(group).queryByText('Số thẻ tai *')).not.toBeInTheDocument()
+    // D95: bỏ chú thích dưới ô Số thẻ tai.
+    expect(within(group).queryByText(/Để trống thì hệ thống cấp mã/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Lưu sự kiện đẻ' }))
     expect(await screen.findByRole('heading', { name: 'Hồ sơ bò' })).toBeInTheDocument()
     const calf = (await reproductionApi.getProfile('BC-000087')).calvings[0]?.calves[0]
@@ -174,14 +191,10 @@ describe('calving page (frames 2617:10907, 2617:11217)', () => {
     expect(calf?.earTag).toMatch(/^BC-\d{6}$/) // local mode gives a code like the backend does when posting
   })
 
-  it('blocks a weight without a basis on the weight field and adds, limits and removes calf blocks', async () => {
+  it('adds, limits and removes calf blocks', async () => {
     const user = userEvent.setup()
     calvingAt()
-    const first = await screen.findByRole('group', { name: 'Bê số 1' })
-    fireEvent.change(within(first).getByRole('textbox', { name: 'Cân sơ sinh' }), { target: { value: '26.5' } })
-    await user.click(screen.getByRole('button', { name: 'Lưu sự kiện đẻ' }))
-    expect(await within(first).findByText('Bê số 1: chọn cơ sở cân.')).toBeInTheDocument()
-
+    await screen.findByRole('group', { name: 'Bê số 1' })
     for (let i = 0; i < 5; i += 1) await user.click(screen.getByRole('button', { name: 'Thêm bê' }))
     expect(screen.getAllByRole('group', { name: /^Bê số / })).toHaveLength(4)
     expect(screen.getByRole('button', { name: 'Thêm bê' })).toBeDisabled()
@@ -194,7 +207,6 @@ describe('calving page (frames 2617:10907, 2617:11217)', () => {
     calvingAt()
     const first = await screen.findByRole('group', { name: 'Bê số 1' })
     fireEvent.change(within(first).getByRole('textbox', { name: 'Cân sơ sinh' }), { target: { value: 'hai mươi' } })
-    await user.click(within(first).getByRole('radio', { name: 'Cân thực tế' }))
     await user.click(screen.getByRole('button', { name: 'Lưu sự kiện đẻ' }))
     expect(await within(first).findByText('Bê số 1: cân nặng phải từ 1 đến 80 kg.')).toBeInTheDocument()
     expect(within(first).getByRole('textbox', { name: 'Cân sơ sinh' })).toHaveValue('hai mươi')

@@ -26,22 +26,22 @@ type Seed = Pick<GrowthCattle, 'code' | 'breed' | 'sex' | 'herdGroup' | 'lifeSta
 const cow = ({ pen, ...c }: Seed): GrowthCattle => ({ penCode: pen, penName: PENS[pen], herdEntryDate: '2025-03-10', status: 'ACTIVE', ...c })
 
 export const GROWTH_CATTLE: GrowthCattle[] = [
-  cow({ code: 'BC-000203', name: 'Bão', earTag: 'VN-BV-0512', breed: 'Zebu đỏ', sex: 'Đực', pen: 'B1', herdGroup: 'FATTENING', lifeStage: 'ADULT', targetWeightKg: 380 }),
-  cow({ code: 'BC-000150', breed: 'Zebu đỏ', sex: 'Đực', pen: 'B1', herdGroup: 'FATTENING', lifeStage: 'ADULT', targetWeightKg: 450 }),
-  cow({ code: 'BC-000061', name: 'Nâu', breed: 'Lai Sind', sex: 'Cái', pen: 'B1', herdGroup: 'FATTENING', lifeStage: 'ADULT', targetWeightKg: 400 }),
-  cow({ code: 'BC-000219', breed: 'Zebu đỏ', sex: 'Cái', pen: 'C2', herdGroup: 'CALVES', lifeStage: 'WEANED_CALF', herdEntryDate: '2026-06-01' }),
-  cow({ code: 'BC-000087', name: 'Mận', breed: 'Lai Sind', sex: 'Cái', pen: 'D', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
-  cow({ code: 'BC-000125', name: 'Hoa Đỏ', earTag: 'VN-BV-0457', breed: 'Zebu đỏ', sex: 'Cái', pen: 'A1', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
-  cow({ code: 'BC-000131', breed: 'Lai Sind', sex: 'Cái', pen: 'A1', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
-  cow({ code: 'BC-000154', breed: 'Zebu đỏ', sex: 'Cái', pen: 'A1', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
-  cow({ code: 'BC-000092', breed: 'Zebu đỏ', sex: 'Cái', pen: 'A2', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
-  cow({ code: 'BC-000110', breed: 'Lai Sind', sex: 'Cái', pen: 'A2', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
-  cow({ code: 'BC-000142', breed: 'Zebu đỏ', sex: 'Cái', pen: 'C1', herdGroup: 'YOUNG_STOCK', lifeStage: 'YOUNG_STOCK' }),
-  cow({ code: 'BC-000174', breed: 'Lai Sind', sex: 'Đực', pen: 'C1', herdGroup: 'YOUNG_STOCK', lifeStage: 'YOUNG_STOCK' }),
-  cow({ code: 'BC-000231', breed: 'Lai Sind', sex: 'Đực', pen: 'A3', herdGroup: 'CALVES', lifeStage: 'UNWEANED_CALF', herdEntryDate: '2026-04-02' }),
-  cow({ code: 'BC-000199', breed: 'Zebu đỏ', sex: 'Cái', pen: 'A3', herdGroup: 'CALVES', lifeStage: 'UNWEANED_CALF', herdEntryDate: '2026-04-20' }),
-  cow({ code: 'BC-000188', breed: 'Zebu đỏ', sex: 'Đực', pen: 'C2', herdGroup: 'CALVES', lifeStage: 'WEANED_CALF', herdEntryDate: '2026-02-11' }),
-  cow({ code: 'BC-000248', breed: 'Lai Sind', sex: 'Cái', pen: 'Q', herdGroup: 'OTHER', lifeStage: 'ADULT', herdEntryDate: '2026-08-01' }),
+  cow({ code: 'BC-000203', birthDate: '2024-08-15', name: 'Bão', earTag: 'VN-BV-0512', breed: 'Zebu đỏ', sex: 'Đực', pen: 'B1', herdGroup: 'FATTENING', lifeStage: 'ADULT', targetWeightKg: 380 }),
+  cow({ code: 'BC-000150', birthDate: '2024-06-02', breed: 'Zebu đỏ', sex: 'Đực', pen: 'B1', herdGroup: 'FATTENING', lifeStage: 'ADULT', targetWeightKg: 450 }),
+  cow({ code: 'BC-000061', birthDate: '2024-10-20', name: 'Nâu', breed: 'Lai Sind', sex: 'Cái', pen: 'B1', herdGroup: 'FATTENING', lifeStage: 'ADULT', targetWeightKg: 400 }),
+  cow({ code: 'BC-000219', birthDate: '2026-01-10', breed: 'Zebu đỏ', sex: 'Cái', pen: 'C2', herdGroup: 'CALVES', lifeStage: 'WEANED_CALF', herdEntryDate: '2026-06-01' }),
+  cow({ code: 'BC-000087', birthDate: '2021-04-05', name: 'Mận', breed: 'Lai Sind', sex: 'Cái', pen: 'D', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
+  cow({ code: 'BC-000125', birthDate: '2020-11-12', name: 'Hoa Đỏ', earTag: 'VN-BV-0457', breed: 'Zebu đỏ', sex: 'Cái', pen: 'A1', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
+  cow({ code: 'BC-000131', birthDate: '2021-09-01', breed: 'Lai Sind', sex: 'Cái', pen: 'A1', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
+  cow({ code: 'BC-000154', birthDate: '2022-02-18', breed: 'Zebu đỏ', sex: 'Cái', pen: 'A1', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
+  cow({ code: 'BC-000092', birthDate: '2021-06-25', breed: 'Zebu đỏ', sex: 'Cái', pen: 'A2', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
+  cow({ code: 'BC-000110', birthDate: '2022-05-30', breed: 'Lai Sind', sex: 'Cái', pen: 'A2', herdGroup: 'BREEDING_FEMALES', lifeStage: 'ADULT' }),
+  cow({ code: 'BC-000142', birthDate: '2025-03-14', breed: 'Zebu đỏ', sex: 'Cái', pen: 'C1', herdGroup: 'YOUNG_STOCK', lifeStage: 'YOUNG_STOCK' }),
+  cow({ code: 'BC-000174', birthDate: '2025-01-08', breed: 'Lai Sind', sex: 'Đực', pen: 'C1', herdGroup: 'YOUNG_STOCK', lifeStage: 'YOUNG_STOCK' }),
+  cow({ code: 'BC-000231', birthDate: '2026-04-02', breed: 'Lai Sind', sex: 'Đực', pen: 'A3', herdGroup: 'CALVES', lifeStage: 'UNWEANED_CALF', herdEntryDate: '2026-04-02' }),
+  cow({ code: 'BC-000199', birthDate: '2026-04-20', breed: 'Zebu đỏ', sex: 'Cái', pen: 'A3', herdGroup: 'CALVES', lifeStage: 'UNWEANED_CALF', herdEntryDate: '2026-04-20' }),
+  cow({ code: 'BC-000188', birthDate: '2025-11-20', breed: 'Zebu đỏ', sex: 'Đực', pen: 'C2', herdGroup: 'CALVES', lifeStage: 'WEANED_CALF', herdEntryDate: '2026-02-11' }),
+  cow({ code: 'BC-000248', birthDate: '2023-07-07', breed: 'Lai Sind', sex: 'Cái', pen: 'Q', herdGroup: 'OTHER', lifeStage: 'ADULT', herdEntryDate: '2026-08-01' }),
 ]
 
 let seq = 0

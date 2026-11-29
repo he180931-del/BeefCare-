@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        D95 (FE-12): trang Ghi sự kiện đẻ không còn nhập kiểu đẻ và tình trạng bò mẹ sau đẻ. Bỏ NOT NULL để lần đẻ ghi mới
+        để trống hai cột này thay vì gán sẵn "Bình thường" / "Tốt" không có thật. Dữ liệu cũ giữ nguyên.
+    -->
+    <changeSet id="20261129000200-calving-optional-delivery-details" author="beefcare">
+        <dropNotNullConstraint tableName="calving_event" columnName="course" columnDataType="varchar(30)"/>
+        <dropNotNullConstraint tableName="calving_event" columnName="dam_condition" columnDataType="varchar(30)"/>
+        <rollback>
+            <!-- Không tự điền giá trị: nếu đã có lần đẻ để trống, rollback dừng ở đây để người vận hành xử lý trước. -->
+            <addNotNullConstraint tableName="calving_event" columnName="course" columnDataType="varchar(30)"/>
+            <addNotNullConstraint tableName="calving_event" columnName="dam_condition" columnDataType="varchar(30)"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

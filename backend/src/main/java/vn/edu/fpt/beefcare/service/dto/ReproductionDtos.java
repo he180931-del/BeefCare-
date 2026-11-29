@@ -16,7 +16,11 @@ public final class ReproductionDtos {
     public record EstrusCommand(Integer expectedCattleVersion, Instant observedAt, Long observerId, String observerName,
                                 List<String> signs, String description, String dataSource, Boolean confirmDuplicate) {}
 
-    /** FE-11 A4. EXTERNAL needs {@code sireBreedId} or {@code sireBreed}; INTERNAL needs {@code sireCattleId}. */
+    /**
+     * FE-11 A4. EXTERNAL needs {@code sireBreedId} or {@code sireBreed}; INTERNAL needs {@code sireCattleId}.
+     * D95: thụ tinh nhân tạo bỏ qua {@code sireSource} (luôn EXTERNAL, bắt buộc giống tinh); mã tinh và nhà cung cấp chỉ lưu
+     * khi thụ tinh nhân tạo.
+     */
     public record BreedingCommand(Integer expectedCattleVersion, Instant bredAt, String dataSource, String method, String sireSource,
                                   Long sireCattleId, Long sireBreedId, String sireBreed, String semenCode, String semenSupplier,
                                   Long performerId, String performerName, Long linkedEstrusId, String note, Boolean confirmDuplicate) {}

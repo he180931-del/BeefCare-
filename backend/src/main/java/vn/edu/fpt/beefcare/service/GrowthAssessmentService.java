@@ -62,22 +62,18 @@ public class GrowthAssessmentService {
     private static final String ACTION_EXCLUDE = "EXCLUDE";
 
     // ---- Phương pháp đo và cơ sở số liệu (GBR-38) ----
+    /** D94: lần cân ghi mới luôn là cân điện tử; thước dây / ước lượng khác chỉ còn ở bản ghi cũ. */
     private static final String METHOD_SCALE = "SCALE";
-    private static final String METHOD_TAPE = "TAPE";
+    /** Lần chỉ chấm BCS (không cân) lưu phương pháp OTHER. */
     private static final String METHOD_OTHER = "OTHER";
-    private static final Set<String> METHODS = Set.of(METHOD_SCALE, METHOD_TAPE, METHOD_OTHER);
     /** Cân điện tử là số đo thực tế. */
     private static final String WEIGHT_MEASURED = "MEASURED";
-    /** Thước dây và phương pháp khác là số ước tính. */
+    /** Thước dây và phương pháp khác (bản ghi cũ, "Cân lúc nhập" ước tính) là số ước tính. */
     private static final String WEIGHT_ESTIMATED = "ESTIMATED";
 
     // ---- Giới hạn nhập liệu ----
     private static final int WEIGHT_MIN_KG = 1;
     private static final int WEIGHT_MAX_KG = 1500;
-    private static final int GIRTH_MIN_CM = 50;
-    private static final int GIRTH_MAX_CM = 300;
-    private static final int LENGTH_MIN_CM = 30;
-    private static final int LENGTH_MAX_CM = 250;
 
     // ---- Quy tắc tính toán ----
     /** Các kỳ tính ADG được phép (ngày). */
@@ -86,8 +82,6 @@ public class GrowthAssessmentService {
     private static final int MIN_ADG_GAP_DAYS = 14;
     /** Dự kiến xuất bán dùng ADG của 60 ngày gần nhất (GBR-107). */
     private static final int PROJECTION_ADG_WINDOW_DAYS = 60;
-    /** Hệ số công thức thước dây: cân = 88,4 × vòng ngực (m)² × dài thân chéo (m). */
-    private static final BigDecimal TAPE_FORMULA_FACTOR = new BigDecimal("88.4");
     /** MSG-FE08-04: cảnh báo khi cân mới lệch quá 20% so với lần cân hợp lệ gần nhất ... */
     private static final BigDecimal LARGE_CHANGE_RATIO = new BigDecimal("0.2");
     /** ... trong vòng 30 ngày trước thời điểm đo. */
@@ -466,7 +460,7 @@ public class GrowthAssessmentService {
             .map(Growth::getCheckDate)
             .max(Comparator.naturalOrder())
             .orElseGet(() -> entryDate(cattle.getId()));
-        int interval = parameterNumber(cattle.getFarm(), PARAM_WEIGHING_INTERVAL, DEFAULT_WEIGHING_INTERVAL_DAYS);
+        int interval = weighingIntervalDays(cattle.getFarm());
         return lastWeighed == null ? null : lastWeighed.plusDays(interval);
     }
 
@@ -576,6 +570,16 @@ public class GrowthAssessmentService {
     // =====================================================================================
 
     /**
+     * Chu kỳ cân của trại: tham số {@code WEIGHING_INTERVAL_DAYS}, mặc định 30 ngày.
+     *
+     * @param farm trại
+     * @return số ngày giữa hai lần cân
+     */
+    public int weighingIntervalDays(Farm farm) {
+        return parameterNumber(farm, PARAM_WEIGHING_INTERVAL, DEFAULT_WEIGHING_INTERVAL_DAYS);
+    }
+
+    /**
      * Đọc một tham số số nguyên của trại đang có hiệu lực hôm nay.
      *
      * @param fallback giá trị dùng khi tham số chưa đặt hoặc không phải số nguyên
@@ -645,18 +649,6 @@ public class GrowthAssessmentService {
         return last.getWeightKg().subtract(first.getWeightKg()).divide(BigDecimal.valueOf(days), 3, RoundingMode.HALF_UP);
     }
 
-    /**
-     * Cân nặng ước tính từ thước dây = 88,4 × vòng ngực (m)² × dài thân chéo (m), làm tròn 1 chữ số thập phân.
-     *
-     * @param girth  vòng ngực (cm)
-     * @param length dài thân chéo (cm)
-     */
-    public static BigDecimal tapeWeight(BigDecimal girth, BigDecimal length) {
-        BigDecimal girthM = girth.movePointLeft(2);
-        BigDecimal lengthM = length.movePointLeft(2);
-        return TAPE_FORMULA_FACTOR.multiply(girthM.pow(2)).multiply(lengthM).setScale(1, RoundingMode.HALF_UP);
-    }
-
     // =====================================================================================
     // Kiểm tra và áp số đo vào bản ghi
     // =====================================================================================
@@ -665,21 +657,12 @@ public class GrowthAssessmentService {
      * Kiểm tra số đo người dùng nhập rồi ghi vào bản ghi {@code growth} (dùng chung cho ghi mới và sửa).
      *
      * <p>Thứ tự kiểm tra giữ cố định để lỗi trả về luôn nhất quán:
-     * thời điểm đo → phương pháp &amp; số đo thước dây → có ít nhất cân hoặc BCS → khoảng cân nặng →
+     * thời điểm đo → có ít nhất cân hoặc BCS → khoảng cân nặng →
      * thang BCS → chênh lệch lớn → người đo.
      */
     private void applyMeasurement(FarmContext ctx, Growth growth, GrowthDtos.Measurement r) {
         LocalDate date = measurementDate(growth, r);
-
-        if (r.weightKg() != null && r.method() == null) {
-            throw DomainException.required("method");
-        }
-        // Chỉ chấm BCS (không cân) thì không có phương pháp; lưu là OTHER.
-        String method = r.method() == null ? METHOD_OTHER : r.method();
-        if (!METHODS.contains(method)) {
-            throw DomainException.invalid("method");
-        }
-        BigDecimal weight = resolveWeight(method, r);
+        BigDecimal weight = r.weightKg();
 
         if (weight == null && r.bcs() == null) {
             throw DomainException.unprocessable("MSG-FE08-02");
@@ -700,11 +683,14 @@ public class GrowthAssessmentService {
 
         growth.setObservedAt(r.measuredAt());
         growth.setCheckDate(date);
-        growth.setWeightKg(weight);
-        growth.setWeightType(weight == null ? null : (METHOD_SCALE.equals(method) ? WEIGHT_MEASURED : WEIGHT_ESTIMATED));
-        growth.setMethod(method);
-        growth.setHeartGirthCm(r.heartGirthCm());
-        growth.setBodyLengthCm(r.bodyLengthCm());
+        if (!keepsLegacyWeighing(growth, weight)) {
+            // D94: cân ghi / sửa là cân điện tử (số thực tế); chỉ chấm BCS thì không có phương pháp đo, lưu OTHER.
+            growth.setWeightKg(weight);
+            growth.setWeightType(weight == null ? null : WEIGHT_MEASURED);
+            growth.setMethod(weight == null ? METHOD_OTHER : METHOD_SCALE);
+            growth.setHeartGirthCm(null);
+            growth.setBodyLengthCm(null);
+        }
         growth.setBcs(null);
         growth.setBcsScore(r.bcs());
         growth.setMeasuredBy(measuredBy);
@@ -726,19 +712,15 @@ public class GrowthAssessmentService {
     }
 
     /**
-     * Cân nặng sẽ lưu. Đo thước dây thì bắt buộc vòng ngực / dài thân chéo hợp lệ và tự tính cân nếu người dùng
-     * không nhập; phương pháp khác thì không được gửi số đo thước dây.
+     * D94: sửa bản ghi cũ đo bằng thước dây / ước lượng khác mà không đổi số cân (chỉ sửa BCS, thời điểm, người đo)
+     * thì giữ nguyên phương pháp, cơ sở và số đo thước dây của bản ghi, không đổi nhãn thành cân điện tử.
      */
-    private BigDecimal resolveWeight(String method, GrowthDtos.Measurement r) {
-        if (METHOD_TAPE.equals(method)) {
-            requireRange(r.heartGirthCm(), GIRTH_MIN_CM, GIRTH_MAX_CM, "heartGirthCm");
-            requireRange(r.bodyLengthCm(), LENGTH_MIN_CM, LENGTH_MAX_CM, "bodyLengthCm");
-            return r.weightKg() != null ? r.weightKg() : tapeWeight(r.heartGirthCm(), r.bodyLengthCm());
-        }
-        if (r.heartGirthCm() != null || r.bodyLengthCm() != null) {
-            throw DomainException.invalid("tapeDimensions");
-        }
-        return r.weightKg();
+    private static boolean keepsLegacyWeighing(Growth growth, BigDecimal weight) {
+        return growth.getId() != null
+            && weight != null
+            && growth.getWeightKg() != null
+            && growth.getWeightKg().compareTo(weight) == 0
+            && !METHOD_SCALE.equals(growth.getMethod());
     }
 
     /**

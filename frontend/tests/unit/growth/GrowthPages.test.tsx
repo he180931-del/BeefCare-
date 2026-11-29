@@ -8,7 +8,7 @@ import { growthApi } from '../../../src/features/growth/api/growthApi'
 import GrowthRoutes from '../../../src/features/growth/pages/GrowthRoutes'
 import { GrowthProfileTab, GrowthTechnicianTab } from '../../../src/features/growth'
 import { buildProfile } from '../../../src/features/growth/domain/growthSummary'
-import type { GrowthRecord } from '../../../src/features/growth/types'
+import type { GrowthHerdRow, GrowthRecord } from '../../../src/features/growth/types'
 
 const session = (role: Session['role']): Session => ({ role, fullName: 'Trần Quốc Long', email: 'x@y.vn', farmId: 1, farmName: 'Trại bò Yên Bài – Ba Vì', logout: async () => {} })
 const renderAs = (role: Session['role'] | null, ui: React.ReactNode, path = '/') =>
@@ -49,6 +49,45 @@ describe('danh sách đàn /can-nang', () => {
     rows.forEach((row) => expect(within(row).getByText('BCS thấp')).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: 'Tất cả' }))
     expect(await screen.findByText('BC-000188')).toBeInTheDocument()
+  })
+
+  it('D93: thẻ tổng hợp theo phạm vi; dòng có tháng tuổi, thay đổi cân, số ngày từ lần cân và lý do ADG trống', async () => {
+    const row = (code: string, extra: Partial<GrowthHerdRow>): GrowthHerdRow => ({
+      code, breed: 'Lai Sind', sex: 'Đực', penCode: 'B1', penName: 'Chuồng vỗ béo 1', flags: [], windowWeighings: 0, ...extra,
+    })
+    vi.spyOn(growthApi, 'listHerd').mockResolvedValue({
+      rows: [
+        row('BC-000002', { ageMonths: 16, latestWeightKg: 200, latestBasis: 'MEASURED', weighedAt: '2026-11-29', changeKg: 25, adg: 0.95, windowWeighings: 3, bcs: 3 }),
+        row('BC-000010', { latestWeightKg: 300, latestBasis: 'ESTIMATED', weighedAt: '2026-10-20', changeKg: -12, windowWeighings: 1, flags: ['WEIGHING_OVERDUE'] }),
+        row('BC-000008', {}),
+      ],
+      total: 3, page: 1, size: 7, scopeCount: 10, windowDays: 90, weighingIntervalDays: 30, averageAdg: 0.95, averageBcs: 2.8, today: '2026-11-29',
+      tiles: { overdue: 4, lowAdg: 1, lowBcs: 1, weighedRecently: 8 },
+    })
+    renderAs('OWNER', <GrowthRoutes />, '/')
+
+    const tiles = await screen.findByRole('region', { name: 'Chỉ số tăng trưởng' })
+    expect(within(tiles).getByText('bò quá hạn cân (chu kỳ 30 ngày)')).toBeInTheDocument()
+    expect(within(tiles).getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Đã cân 8/10 con (80%) trong 30 ngày')).toBeInTheDocument()
+    expect(within(tiles).getByText('bò BCS dưới 2,5')).toBeInTheDocument()
+    expect(within(tiles).getByText('bò ADG dưới TB chuồng')).toBeInTheDocument()
+    expect(within(tiles).getByText('ADG TB đàn · 90 ngày')).toBeInTheDocument()
+    expect(within(tiles).getByText('10 bò · BCS TB 2,8')).toBeInTheDocument()
+
+    const steer = screen.getByRole('row', { name: /^Mở hồ sơ BC-000002/ })
+    expect(within(steer).getByText('Lai Sind · Đực · 16 tháng · Chuồng vỗ béo 1')).toBeInTheDocument()
+    expect(within(steer).getByText('+25 kg')).toHaveClass('text-ok-fg')
+    expect(within(steer).queryByText(/thực tế/)).not.toBeInTheDocument()
+    expect(within(steer).getByText('Hôm nay')).toBeInTheDocument()
+    const late = screen.getByRole('row', { name: /^Mở hồ sơ BC-000010/ })
+    expect(within(late).getByText('−12 kg')).toHaveClass('text-err-fg')
+    expect(within(late).getByText('ước tính')).toBeInTheDocument()
+    expect(within(late).getByText('40 ngày trước')).toHaveClass('text-warn-fg')
+    expect(within(late).getByText('1 lần cân trong kỳ')).toBeInTheDocument()
+    const fresh = screen.getByRole('row', { name: /^Mở hồ sơ BC-000008/ })
+    expect(within(fresh).getByText('Chưa cân')).toBeInTheDocument()
+    expect(within(fresh).queryByText('Bình thường')).not.toBeInTheDocument()
+    expect(within(fresh).getByText('Chưa cân trong kỳ')).toBeInTheDocument()
   })
 
   it('báo lỗi tải và cho thử lại', async () => {
@@ -214,15 +253,27 @@ describe('tab Tăng trưởng & BCS của hồ sơ bò', () => {
     expect((await screen.findAllByText('322 kg')).length).toBeGreaterThan(0)
   })
 
-  it('tính cân nặng từ thước dây theo công thức', async () => {
+  it('D94: popup ghi cân không còn phương pháp / thước dây; BCS là ô chọn cạnh cân nặng', async () => {
     const user = userEvent.setup()
+    const record = vi.spyOn(growthApi, 'record')
     renderAs('MANAGER', <GrowthProfileTab cattleCode="BC-000203" />, '/?tab=growth&m=record')
     await screen.findByLabelText('Cân nặng')
     const dialog = screen.getByRole('dialog')
-    await user.click(within(dialog).getByLabelText('Thước dây'))
-    await user.type(within(dialog).getByLabelText('Vòng ngực (cm)'), '158')
-    await user.type(within(dialog).getByLabelText('Dài thân chéo (cm)'), '132')
-    expect(within(dialog).getByLabelText('Cân nặng')).toHaveValue('291.3')
+    expect(within(dialog).queryByText(/Phương pháp/)).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Thước dây')).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText(/Vòng ngực/)).not.toBeInTheDocument()
+    const bcs = within(dialog).getByRole('combobox', { name: 'Điểm thể trạng BCS' })
+    expect(bcs).toHaveDisplayValue('Không chấm')
+    // Chỉ chọn ngày, mặc định hôm nay; giờ tự lấy giờ hiện tại.
+    const { now } = await growthApi.formOptions('BC-000203')
+    const day = within(dialog).getByLabelText('Ngày đo *')
+    expect(day).toHaveAttribute('type', 'date')
+    expect(day).toHaveValue(now.slice(0, 10))
+    await user.type(within(dialog).getByLabelText('Cân nặng'), '322')
+    await user.selectOptions(bcs, '3')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu đánh giá' }))
+    expect(record).toHaveBeenCalledWith('BC-000203', expect.objectContaining({ measuredAt: now, weightKg: 322, bcs: 3 }))
+    expect(record.mock.calls[0][1]).not.toHaveProperty('method')
   })
 
   it('D51: gõ chữ vào ô cân nặng thì báo dưới ô, không âm thầm chỉ lưu BCS', async () => {
@@ -232,7 +283,7 @@ describe('tab Tăng trưởng & BCS của hồ sơ bò', () => {
     await screen.findByLabelText('Cân nặng')
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Cân nặng'), 'ba trăm')
-    await user.click(within(dialog).getByRole('button', { name: '3,0' }))
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Điểm thể trạng BCS' }), '3')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu đánh giá' }))
     expect(await within(dialog).findByText('Cân nặng phải là số, ví dụ 325 hoặc 325,5.')).toBeInTheDocument()
     await expect(record.mock.results[0].value).rejects.toBeInstanceOf(Error)
