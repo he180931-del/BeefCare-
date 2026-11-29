@@ -93,6 +93,7 @@ public class HerdEntryImportService {
     private final PenOccupancyService occupancy;
     private final AuditService audit;
     private final EntryVoucherMapper mapper;
+    private final LifeStageAgeService stageAges;
 
     public HerdEntryImportService(
         FarmAccessService access,
@@ -102,7 +103,8 @@ public class HerdEntryImportService {
         EntryCatalogLookup catalog,
         PenOccupancyService occupancy,
         AuditService audit,
-        EntryVoucherMapper mapper
+        EntryVoucherMapper mapper,
+        LifeStageAgeService stageAges
     ) {
         this.access = access;
         this.vouchers = vouchers;
@@ -112,6 +114,7 @@ public class HerdEntryImportService {
         this.occupancy = occupancy;
         this.audit = audit;
         this.mapper = mapper;
+        this.stageAges = stageAges;
     }
 
     /**
@@ -160,7 +163,7 @@ public class HerdEntryImportService {
             throw DomainException.badRequest(MessageCodes.COM_10, "field", "rows");
         }
 
-        Lookups lookups = lookups(farmId);
+        Lookups lookups = lookups(farmId, v.getEntryDate());
         PricingBasis pricing = v.getPricingBasis() == null ? PricingBasis.PER_KG : v.getPricingBasis();
         Header header = new Header(farmId, EntryType.PURCHASE, v.getEntryDate(), pricing);
 
@@ -248,9 +251,9 @@ public class HerdEntryImportService {
 
     // ------------------------------------------------------------------ parsing
 
-    private record Lookups(Map<String, Breed> breeds, Map<String, ProductionPurpose> purposes, Map<String, Pen> pens, ProductionPurpose defaultPurpose) {}
+    private record Lookups(Map<String, Breed> breeds, Map<String, ProductionPurpose> purposes, Map<String, Pen> pens, ProductionPurpose defaultPurpose, LifeStageAgeService.LifeStageAges stageAges) {}
 
-    private Lookups lookups(Long farmId) {
+    private Lookups lookups(Long farmId, LocalDate entryDate) {
         Map<String, Breed> breeds = new HashMap<>();
         for (Breed b : em.createQuery("select b from Breed b where b.farm.id = :f", Breed.class).setParameter("f", farmId).getResultList()) {
             breeds.putIfAbsent(key(b.getCode()), b);
@@ -265,7 +268,7 @@ public class HerdEntryImportService {
         for (Pen p : em.createQuery("select p from Pen p where p.farm.id = :f", Pen.class).setParameter("f", farmId).getResultList()) {
             pens.putIfAbsent(key(p.getCode()), p);
         }
-        return new Lookups(breeds, purposes, pens, catalog.defaultUndecidedPurpose(farmId).orElse(null));
+        return new Lookups(breeds, purposes, pens, catalog.defaultUndecidedPurpose(farmId).orElse(null), stageAges.effective(farmId, entryDate));
     }
 
     private static String key(String s) {
@@ -417,7 +420,7 @@ public class HerdEntryImportService {
 
         // life stage is not a template column: proposed from the age, ADULT when the age is unknown (shown as a warning)
         LocalDate birthForStage = birth != null ? birth : age != null ? entryDate.minusMonths(age).withDayOfMonth(1) : null;
-        LifeStage stage = EntryLineValidator.proposeLifeStage(birthForStage, entryDate);
+        LifeStage stage = EntryLineValidator.proposeLifeStage(birthForStage, entryDate, lk.stageAges());
         if (stage == null) {
             stage = LifeStage.ADULT;
             issues.add(EntryLineValidator.warning(sheetRow, HerdEntryCodes.CHK_LIFE_STAGE_DEFAULTED, "lifeStage"));

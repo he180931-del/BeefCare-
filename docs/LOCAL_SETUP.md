@@ -1,6 +1,6 @@
 # Chạy BeefCare ở máy local
 
-Tài liệu này gom cách chạy local và cấu hình tích hợp (email, Google, SePay) vào một chỗ; từ 21/11/2026 thay cho `BACKEND_RUN_GUIDE.md` và `FRONTEND_RUN_GUIDE.md`. Lệnh test frontend và backend xem `docs/testing/COMMANDS.md` và `backend/AGENTS.md`; cách kiểm UI xem mục "UI và runtime" trong `CLAUDE.md` và "Context and visual evidence" trong `AGENTS.md`. Bản production deploy qua `.github/workflows/production-deploy.yml` khi push lên nhánh `production` (frontend lên Vercel theo `frontend/vercel.json`), không thuộc phạm vi tài liệu này.
+Tài liệu này gom cách chạy local và cấu hình tích hợp (email, Google, SePay) vào một chỗ; từ 21/11/2026 thay cho `BACKEND_RUN_GUIDE.md` và `FRONTEND_RUN_GUIDE.md`. Lệnh test frontend và backend xem `docs/testing/COMMANDS.md` và `backend/AGENTS.md`; cách kiểm UI xem mục "UI và runtime" trong `CLAUDE.md` và "Context and visual evidence" trong `AGENTS.md`. Bản production deploy qua `.github/workflows/production-deploy.yml` khi push lên nhánh `staging` (frontend lên Vercel theo `frontend/vercel.json`), không thuộc phạm vi tài liệu này.
 
 ## 1. Chuẩn bị
 

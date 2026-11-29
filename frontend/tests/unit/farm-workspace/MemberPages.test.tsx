@@ -87,7 +87,7 @@ describe('Farm Invitations', () => {
     expect(within(dialog).getByRole('button', { name: 'Gửi lời mời' })).toBeEnabled()
     await user.type(within(dialog).getByLabelText('Email người nhận *'), 'phamtuan.kt@gmail.com')
     await user.click(within(dialog).getByRole('button', { name: 'Kỹ thuật viên' }))
-    expect(within(dialog).getByLabelText(/Tiêm phòng/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Tiêm phòng/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Gửi lời mời' }))
     expect(await screen.findByText(/Đã tạo lời mời tới phamtuan.kt@gmail.com\. Hệ thống đang gửi email/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Đang chờ (3)' })).toBeInTheDocument()

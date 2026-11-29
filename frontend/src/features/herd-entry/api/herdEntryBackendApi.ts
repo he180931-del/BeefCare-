@@ -5,6 +5,7 @@ import { asRecord, asRows, nullableNumber, numberValue, textValue } from '../../
 import type { BackendTransport } from '../../../shared/api/backendTransport'
 import { isoDate } from '../../../shared/lib/date/isoDate'
 import { birthAccuracy, declaration, entryType, enumPaymentMethod, findNamedId, findPurposeId, fullDate, lifeStage, mapDocuments, mapPendingCalf, mapVoucher, mergeDocuments, sex, unwrapVoucher } from './herdEntryMapper'
+import type { LifeStageAges } from '../domain/entryLifeStage'
 import { BackendError } from '../../../shared/api/backendClient'
 import { requireVersion, type VoucherPaymentSnapshot, type VoucherSnapshot } from '../../../shared/api/snapshotVersion'
 import { voidVoucherPayment } from '../../../shared/api/voucherPayments'
@@ -238,9 +239,10 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
         const basis = cow.weightBasis ?? (numberValue(cow.weight) > 0 ? (cow.estimated ? 'ESTIMATED' : 'MEASURED') : null)
         const keepWeight = farmBorn ? cow.pricing !== 'con' && Boolean(basis) : numberValue(cow.weight) > 0
         const selectedPurposeId = nullableNumber(cow.purposeId)
-        const purposeId = !farmBorn && selectedPurposeId != null && selectedPurposeId > 0
+        // The catalogue ID chosen on screen wins; the name match only serves legacy rows that carry a name alone.
+        const purposeId = selectedPurposeId != null && selectedPurposeId > 0
           ? selectedPurposeId
-          : findPurposeId(purposesBody, textValue(cow.purpose)) ?? (farmBorn ? selectedPurposeId : null)
+          : findPurposeId(purposesBody, textValue(cow.purpose))
         return {
           earTagNumber: textValue(cow.tag) || null, name: textValue(cow.name) || null, photoUrl: null, colourMarkings: textValue(cow.colourMarkings) || null,
           breedId: nullableNumber(cow.breedId) ?? findNamedId(breedsBody, textValue(cow.breed)), sex: sex(cow.sex), birthDate: fullDate(cow.dob ?? cow.born),
@@ -349,5 +351,14 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
   const purposes = async (): Promise<EntryPurposeOption[]> => asRows(await transport.get(transport.farmPath(farmId, '/catalogues/production-purposes'))).map(row => ({
     id: numberValue(row.id), name: textValue(row.name), purposeType: textValue(row.purposeType), available: row.available !== false && row.status !== 'INACTIVE',
   })).filter(row => row.id > 0 && row.available)
-  return { list, listView, listPens, get, save, discard, voidVoucher, recordPayment, voidPayment, pendingCalves, diedBeforeRegistration, sellers, saveSeller, vaccines, breeds, purposes, parentCattle, downloadAttachment, removeAttachment, downloadImportTemplate, previewExcel, commitExcel, entryVoidCheck, voucherVoidCheck, voidEntryLine, correctEntryLine }
+  // GET …/entry-vouchers/life-stage-proposal: stage ages of the farm parameter version effective on the entry date.
+  const lifeStageAges = async (entryDate: string): Promise<LifeStageAges> => {
+    const body = asRecord(await transport.get(transport.farmPath(farmId, `/entry-vouchers/life-stage-proposal?entryDate=${encodeURIComponent(entryDate)}`)))
+    const ages = { weaningAgeMonths: numberValue(body.weaningAgeMonths), youngStockAgeMonths: numberValue(body.youngStockAgeMonths), adultAgeMonths: numberValue(body.adultAgeMonths) }
+    if (!(ages.weaningAgeMonths > 0 && ages.weaningAgeMonths < ages.youngStockAgeMonths && ages.youngStockAgeMonths < ages.adultAgeMonths)) {
+      throw new Error('Máy chủ không trả về mốc tuổi giai đoạn sống hợp lệ.')
+    }
+    return ages
+  }
+  return { list, listView, listPens, lifeStageAges, get, save, discard, voidVoucher, recordPayment, voidPayment, pendingCalves, diedBeforeRegistration, sellers, saveSeller, vaccines, breeds, purposes, parentCattle, downloadAttachment, removeAttachment, downloadImportTemplate, previewExcel, commitExcel, entryVoidCheck, voucherVoidCheck, voidEntryLine, correctEntryLine }
 }
