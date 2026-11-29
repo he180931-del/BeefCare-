@@ -30,7 +30,8 @@ import { VoucherCommandError } from '../../../shared/ui/VoucherCommandError'
 const TH = 'px-1! first:pl-3! last:pr-3!'
 const KIND_BUY = 'Mua ngoài'
 const KIND_CALF = 'Bê sinh tại trại'
-const PURPOSE_CHOICES = PURPOSES.map((p) => ({ value: p, label: p }))
+/** Bản mô phỏng không có danh mục trại; ở chế độ backend mục đích của bê lấy từ danh mục mục đích ACTIVE. */
+const DEMO_PURPOSE_CHOICES = PURPOSES.map((p) => ({ value: p, label: p }))
 type EntryInput = Pick<EntryCow, 'code' | 'tag' | 'breed' | 'sex' | 'weight' | 'barn'> & { [key: string]: unknown }
 type Calf = EntryCalf
 const barnLabel = (b: Pen & { showName?: boolean }) => (b.showName ? `${b.code} ${b.name.split(' – ')[1]}` : b.code)
@@ -119,6 +120,15 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
     cows, setCows, pricing, setPricing, calves, setCalves, freight, setFreight, paid, setPaid, method, setMethod, due, setDue,
     printQr, setPrintQr, patchCow, patchCalf, purchase, pensAfter: barnAfter, overflow, calfPen: calfBarn, calvesSummary } = editor
   const { vaccines, breeds, purposes, stageAges, stageAgesError } = useEntryCatalogues({ editingIndex, isBuy, entryDate: date })
+  // Farm-born calf purpose: ACTIVE catalogue purposes that fit the calf's sex (SIRE only male, BREEDING only female, MSG-FE05-12).
+  // A saved purpose no longer offered (inactive) stays visible so the row does not silently change.
+  const calfPurposeOptions = (calf: EntryCalf) => {
+    const options = (purposes ?? [])
+      .filter((purpose) => (purpose.purposeType !== 'SIRE' || calf.sex === 'Đực') && (purpose.purposeType !== 'BREEDING' || calf.sex === 'Cái'))
+      .map((purpose) => ({ value: String(purpose.id), label: purpose.name }))
+    const current = calf.purposeId == null ? '' : String(calf.purposeId)
+    return current && !options.some((option) => option.value === current) ? [{ value: current, label: calf.purpose || `Mục đích #${current}` }, ...options] : options
+  }
   // Payment belongs to the entry voucher (not an individual cattle row). Keep
   // the editor behind an explicit CTA so the payment action is discoverable.
   const [paymentModalOpen, setPaymentModalOpen] = useState(false)
@@ -487,7 +497,13 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                           {c.picked ? <GhostSelect value={c.barn} onChange={(barn) => patchCalf(i, { barn })} options={calfBarnOptions} /> : '—'}
                         </Td>
                         <Td className={TH}>
-                          {c.picked ? <GhostSelect value={c.purpose} onChange={(purpose) => patchCalf(i, { purpose })} options={PURPOSE_CHOICES} /> : '—'}
+                          {c.picked ? purposes
+                            ? <GhostSelect value={c.purposeId == null ? '' : String(c.purposeId)} options={calfPurposeOptions(c)} onChange={(value) => {
+                              const option = purposes.find((purpose) => String(purpose.id) === value)
+                              if (option) patchCalf(i, { purposeId: option.id, purpose: option.name })
+                            }} />
+                            : <GhostSelect value={c.purpose} onChange={(purpose) => patchCalf(i, { purpose })} options={DEMO_PURPOSE_CHOICES} />
+                            : '—'}
                         </Td>
                         <Td className={TH}>
                           {c.calfOutcomeId != null && (

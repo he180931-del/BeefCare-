@@ -102,6 +102,8 @@ export interface EntryCalf {
   weight: number
   estimated: boolean
   purpose: string
+  /** Catalogue production purpose (A11 defaultPurposeId until the user picks another ACTIVE purpose). */
+  purposeId?: number | null
   picked: boolean
   barn: string
   [key: string]: unknown

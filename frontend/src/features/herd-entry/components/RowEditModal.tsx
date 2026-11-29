@@ -62,7 +62,7 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
   const availableStages = useMemo(() => c.sex.trim()
     ? ENTRY_LIFE_STAGES.map((stage) => ({ value: stage.value, label: stageAges ? `${stage.label} (${entryLifeStageRange(stage.value, stageAges)})` : stage.label }))
     : [], [c.sex, stageAges])
-  const cataloguePurposes = useMemo(() => purposes?.filter(p => p.available && p.purposeType !== 'UNDECIDED' && (p.purposeType !== 'SIRE' || c.sex === 'Đực') && (p.purposeType !== 'BREEDING' || c.sex === 'Cái')) ?? [], [purposes,c.sex])
+  const cataloguePurposes = useMemo(() => purposes?.filter(p => p.available && (p.purposeType !== 'SIRE' || c.sex === 'Đực') && (p.purposeType !== 'BREEDING' || c.sex === 'Cái')) ?? [], [purposes,c.sex])
   const availablePurposes = useMemo(() => purposes ? cataloguePurposes.map(p => p.name) : purposesForSex(c.sex), [purposes,cataloguePurposes,c.sex])
   const selectedPurpose = cataloguePurposes.find(p => p.id === Number(c.purposeId))
   const setHist = (patch: Partial<EditCow['hist']>) => set({ hist: { ...c.hist, ...patch } })
