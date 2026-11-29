@@ -7,6 +7,8 @@ import { growthDemoStore } from '../../../src/features/growth/data/growthDemoSto
 import { growthApi } from '../../../src/features/growth/api/growthApi'
 import GrowthRoutes from '../../../src/features/growth/pages/GrowthRoutes'
 import { GrowthProfileTab, GrowthTechnicianTab } from '../../../src/features/growth'
+import { buildProfile } from '../../../src/features/growth/domain/growthSummary'
+import type { GrowthRecord } from '../../../src/features/growth/types'
 
 const session = (role: Session['role']): Session => ({ role, fullName: 'Trần Quốc Long', email: 'x@y.vn', farmId: 1, farmName: 'Trại bò Yên Bài – Ba Vì', logout: async () => {} })
 const renderAs = (role: Session['role'] | null, ui: React.ReactNode, path = '/') =>
@@ -65,7 +67,7 @@ describe('tab Tăng trưởng & BCS của hồ sơ bò', () => {
       ...profile,
       cattle: { ...profile.cattle, herdGroup: 'BREEDING_FEMALES', targetWeightKg: undefined },
       records: [],
-      rowAdg: {},
+      rowChange: {},
       adg90: undefined,
       projection: undefined,
       chart: [],
@@ -73,7 +75,7 @@ describe('tab Tăng trưởng & BCS của hồ sơ bò', () => {
 
     renderAs('OWNER', <GrowthProfileTab cattleCode="BC-000203" />, '/?tab=growth')
 
-    const label = await screen.findByText('Tăng cân bình quân')
+    const label = await screen.findByText('Tăng cân bình quân · 90 ngày')
     expect(label.parentElement).toHaveTextContent('—')
     expect(label.parentElement).toHaveTextContent('Cần ≥ 2 lần cân cách nhau từ 14 ngày trong 90 ngày gần nhất')
   })
@@ -91,10 +93,10 @@ describe('tab Tăng trưởng & BCS của hồ sơ bò', () => {
     expect(within(projection).getByText('04/03/2027')).toBeInTheDocument()
     expect(within(projection).getByText('145 ngày sau lần cân 10/10')).toBeInTheDocument()
     expect(within(projection).getByText('≥ 380 kg')).toBeInTheDocument()
-    // Lần cân hợp lệ đầu tiên 205 kg (25/03, trước khung biểu đồ) → 318 kg (10/10), mục tiêu 380 kg: 113 / 175 kg.
-    expect(within(progress).getByText('65%')).toBeInTheDocument()
+    // Lần cân hợp lệ đầu tiên 205 kg (25/03) → 318 kg (10/10), mục tiêu 380 kg: 318 / 380 = 84%.
+    expect(within(progress).getByText('84%')).toBeInTheDocument()
     expect(within(progress).getByText('318 / 380 kg')).toBeInTheDocument()
-    expect(within(progress).getByText('Đã tăng 113 / 175 kg từ 25/03')).toBeInTheDocument()
+    expect(within(progress).getByText('Đã tăng 113 kg từ 25/03')).toBeInTheDocument()
     expect(within(nextSteps).getByText('Cân tới · 09/11/2026')).toBeInTheDocument()
     expect(within(nextSteps).getByText('≈ 331 kg')).toBeInTheDocument()
     expect(projection.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -103,8 +105,99 @@ describe('tab Tăng trưởng & BCS của hồ sơ bò', () => {
     const chart = within(trend).getByRole('img', { name: 'Biểu đồ cân nặng theo thời gian' })
     expect(within(chart).getByText('318 kg')).toBeInTheDocument()
     expect(within(chart).queryByText('251 kg')).not.toBeInTheDocument()
+    // D91: biểu đồ vẽ cả lần cân cũ hơn 120 ngày (25/03).
+    expect(within(chart).getByText('25/03')).toBeInTheDocument()
     // D43: lần đo đã xóa (loại trừ) không còn hiện trong lịch sử đo.
     expect(within(history).queryByText('251 kg')).not.toBeInTheDocument()
+  })
+
+  it('D91: bò sụt cân – không ngoại suy cân âm, nói đúng lý do và lịch sử ghi chênh lệch kg', async () => {
+    const base = await growthApi.getProfile('BC-000203')
+    const rec = (id: number, measuredAt: string, weightKg?: number, bcs?: number): GrowthRecord => ({
+      id, cattleCode: 'BC-000203', measuredAt, recordedAt: measuredAt, measuredBy: 1, measuredByName: 'Local Owner',
+      method: weightKg === undefined ? undefined : 'SCALE', basis: weightKg === undefined ? undefined : 'MEASURED',
+      weightKg, bcs, status: 'VALID', corrected: false, version: 1, revisions: [],
+    })
+    // Như ảnh QA 29/11: ba lần cân trong cùng một ngày, lần cuối 100 kg.
+    const records = [
+      rec(1, '2026-10-01T08:00', 342), rec(2, '2026-11-01T08:30', 352), rec(3, '2026-11-05T09:00', undefined, 3),
+      rec(4, '2026-11-29T16:37', 150), rec(5, '2026-11-29T16:39', 350), rec(6, '2026-11-29T16:43', 100),
+    ]
+    vi.spyOn(growthApi, 'getProfile').mockResolvedValue(buildProfile(base.cattle, records, '2026-11-29T18:00'))
+
+    renderAs('OWNER', <GrowthProfileTab cattleCode="BC-000203" />, '/?tab=growth')
+
+    const projection = await screen.findByRole('region', { name: 'Dự kiến xuất bán' })
+    expect(within(projection).getByText('Cân không tăng trong 60 ngày gần nhất nên chưa dự kiến được.')).toBeInTheDocument()
+    const nextSteps = screen.getByRole('region', { name: 'Tăng cân và lần cân tới' })
+    // ADG tính theo ngày cân như backend: (100 − 342) ÷ 59 ngày.
+    expect(within(nextSteps).getByText('Tăng cân bình quân (ADG) · 60 ngày')).toBeInTheDocument()
+    expect(within(nextSteps).getByText('−4,10 kg/ngày')).toBeInTheDocument()
+    // Dòng phụ ghi đúng hai lần cân dùng để tính, không còn "6 lần cân".
+    expect(within(nextSteps).getByText('342 kg (01/10) → 100 kg (29/11) Giảm 242 kg trong 59 ngày')).toBeInTheDocument()
+    expect(within(projection).getByText('Tính theo ADG')).toBeInTheDocument()
+    expect(within(projection).getByText('−4,10 kg/ngày')).toBeInTheDocument()
+    expect(nextSteps).not.toHaveTextContent('kg/tháng')
+    expect(nextSteps).not.toHaveTextContent('≈')
+    expect(within(nextSteps).getByText('Cân không tăng nên không ước tính')).toBeInTheDocument()
+    const progress = screen.getByRole('region', { name: 'Tiến độ vỗ béo' })
+    // Bò demo mục tiêu 380 kg: 100 / 380 = 26%, không còn 0% khi bò sụt cân.
+    expect(within(progress).getByText('26%')).toBeInTheDocument()
+    expect(within(progress).getByText('100 / 380 kg')).toBeInTheDocument()
+    expect(within(progress).getByText('Giảm 242 kg so với 01/10')).toHaveClass('text-warn-fg')
+
+    // Biểu đồ: một điểm cho ngày 29/11 (lần cân cuối ngày), không vẽ 150 / 350 kg.
+    const chart = within(screen.getByRole('region', { name: 'Cân nặng theo thời gian' })).getByRole('img')
+    expect(chart.querySelectorAll('circle')).toHaveLength(3)
+    expect(within(chart).queryByText('150 kg')).not.toBeInTheDocument()
+
+    const history = screen.getByRole('region', { name: /^Lịch sử đo/ })
+    expect(within(history).getByRole('columnheader', { name: 'Thay đổi' })).toBeInTheDocument()
+    expect(within(history).queryByText(/ADG/)).not.toBeInTheDocument()
+    const row = (at: string) => within(history).getByRole('row', { name: new RegExp(at) })
+    expect(within(row('29/11/2026 16:43')).getByText('−250 kg')).toBeInTheDocument()
+    expect(within(row('29/11/2026 16:43')).getByText('so với 16:39')).toBeInTheDocument()
+    expect(within(row('29/11/2026 16:39')).getByText('+200 kg')).toBeInTheDocument()
+    expect(within(row('29/11/2026 16:37')).getByText('−202 kg')).toBeInTheDocument()
+    expect(within(row('29/11/2026 16:37')).getByText('so với 01/11')).toBeInTheDocument()
+    expect(within(row('01/11/2026 08:30')).getByText('+10 kg')).toBeInTheDocument()
+    expect(within(row('05/11/2026 09:00')).getAllByText('—').length).toBeGreaterThan(0)
+  })
+
+  it('D92: "Cân lúc nhập" hiện nguồn, không có Sửa / Xóa và không mở popup sửa', async () => {
+    const base = await growthApi.getProfile('BC-000203')
+    const rec = (id: number, measuredAt: string, weightKg: number, source: GrowthRecord['source']): GrowthRecord => ({
+      id, cattleCode: 'BC-000203', measuredAt, recordedAt: measuredAt, measuredBy: 1, measuredByName: 'Local Owner',
+      method: 'SCALE', basis: 'MEASURED', weightKg, status: 'VALID', corrected: false, version: 0, revisions: [], source,
+    })
+    const records = [rec(1, '2026-03-18T00:00', 200, 'HERD_ENTRY'), rec(2, '2026-11-29T18:12', 300, 'MANUAL')]
+    vi.spyOn(growthApi, 'getProfile').mockResolvedValue(buildProfile(base.cattle, records, '2026-11-29T19:00'))
+
+    renderAs('OWNER', <GrowthProfileTab cattleCode="BC-000203" />, '/?tab=growth')
+    const history = await screen.findByRole('region', { name: /^Lịch sử đo/ })
+    const entryRow = within(history).getByRole('row', { name: /18\/03\/2026/ })
+    expect(within(entryRow).getByText('Cân lúc nhập · thực tế')).toBeInTheDocument()
+    expect(within(entryRow).getByText('18/03/2026')).toBeInTheDocument()
+    expect(within(entryRow).getByText('Sửa qua phiếu nhập')).toBeInTheDocument()
+    expect(within(entryRow).queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument()
+    const manualRow = within(history).getByRole('row', { name: /29\/11\/2026/ })
+    expect(within(manualRow).getByRole('button', { name: 'Sửa' })).toBeInTheDocument()
+    // Biểu đồ có cả mốc cân lúc nhập (cũ hơn 120 ngày).
+    const chart = within(screen.getByRole('region', { name: 'Cân nặng theo thời gian' })).getByRole('img')
+    expect(chart.querySelectorAll('circle')).toHaveLength(2)
+  })
+
+  it('D92: mở thẳng popup sửa "Cân lúc nhập" qua URL thì báo sửa qua phiếu nhập', async () => {
+    const base = await growthApi.getProfile('BC-000203')
+    const entry: GrowthRecord = {
+      id: 1, cattleCode: 'BC-000203', measuredAt: '2026-03-18T00:00', recordedAt: '2026-03-18T00:00', measuredBy: 1, measuredByName: 'Local Owner',
+      method: 'SCALE', basis: 'MEASURED', weightKg: 200, status: 'VALID', corrected: false, version: 0, revisions: [], source: 'HERD_ENTRY',
+    }
+    vi.spyOn(growthApi, 'getProfile').mockResolvedValue(buildProfile(base.cattle, [entry], '2026-11-29T19:00'))
+
+    renderAs('MANAGER', <GrowthProfileTab cattleCode="BC-000203" />, '/?tab=growth&m=correct&r=1')
+    expect(await screen.findByText('Cân lúc nhập chỉ sửa hoặc xóa được qua phiếu nhập.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Sửa bản ghi cân' })).not.toBeInTheDocument()
   })
 
   it('Quản lý ghi nhận được lần cân mới và danh sách cập nhật', async () => {
@@ -242,7 +335,7 @@ describe('tab Tăng trưởng & BCS của hồ sơ bò', () => {
 
   it('bản kỹ thuật viên chỉ đọc', async () => {
     renderAs('TECHNICIAN', <GrowthTechnicianTab cattleCode="BC-000203" />)
-    expect(await screen.findByText('Cân nặng 3 tháng')).toBeInTheDocument()
+    expect(await screen.findByText('Cân nặng theo thời gian')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })

@@ -172,7 +172,7 @@ class CattleProfileServiceUnitTest {
     private static GrowthDtos.Summary summary(BigDecimal weight) {
         GrowthDtos.Record current = weight == null
             ? null
-            : new GrowthDtos.Record(1L, 1L, NOW, NOW, 31L, "An", "SCALE", weight, "MEASURED", null, null, null, null, "VALID", false, 0, null);
+            : new GrowthDtos.Record(1L, 1L, NOW, NOW, 31L, "An", "SCALE", weight, "MEASURED", null, null, null, null, "VALID", false, 0, "MANUAL", null);
         return new GrowthDtos.Summary(current, null, null, 90, null, null, null, weight == null ? 0 : 1, List.of(), null, null, null, null);
     }
 

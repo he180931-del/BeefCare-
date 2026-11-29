@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { createGrowthApi } from '../../../src/features/growth/api/growthApi'
 import { createGrowthDemoStore } from '../../../src/features/growth/data/growthDemoStore'
 import { GrowthLargeChangeError, GrowthValidationError, basisOf, tapeWeightKg } from '../../../src/features/growth/domain/growthRules'
-import { createGrowthBackend } from '../../../src/features/growth/api/growthBackend'
+import { createGrowthBackend, mapGrowthError, mapRecord } from '../../../src/features/growth/api/growthBackend'
+import { BackendError } from '../../../src/shared/api/backendClient'
 
 const transport = () => ({ get: vi.fn(), command: vi.fn(), farmPath: vi.fn() })
 const make = () => {
@@ -146,6 +147,15 @@ describe('chế độ backend', () => {
     const payload = t.command.mock.calls[0][1] as Record<string, unknown>
     expect(payload).toMatchObject({ method: 'SCALE', weightKg: 300 })
     expect(Object.hasOwn(payload, 'basis')).toBe(false)
+  })
+
+  it('D92: nhận nguồn bản ghi; "Cân lúc nhập" bị chặn sửa thì báo popup tiếng Việt', () => {
+    const raw = { id: 9, measuredAt: '2026-03-18T00:00:00Z', recordedAt: '2026-03-18T00:00:00Z', method: 'SCALE', weightKg: 200, basis: 'MEASURED', status: 'VALID', version: 0 }
+    expect(mapRecord({ ...raw, source: 'HERD_ENTRY' }, 'BC-000001').source).toBe('HERD_ENTRY')
+    expect(mapRecord(raw, 'BC-000001').source).toBe('MANUAL')
+    const error = mapGrowthError(new BackendError(422, { code: 'MSG-FE08-07' }))
+    expect(error).toBeInstanceOf(GrowthValidationError)
+    expect((error as GrowthValidationError).fields).toEqual({ form: 'Cân lúc nhập chỉ sửa hoặc xóa được qua phiếu nhập.' })
   })
 
   it('không đọc hay ghi mock', async () => {

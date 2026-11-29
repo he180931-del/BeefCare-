@@ -62,7 +62,7 @@ Cần trại ACTIVE, bò ACTIVE, không phải bê nháp (GBR-08, GBR-26).
 | Cân hiện tại | Cân VALID **MEASURED** mới nhất; nếu không có thì cân VALID ESTIMATED mới nhất; luôn hiện cơ sở | GBR-39 |
 | Cân theo thước dây | 88,4 × vòng ngực (m)² × dài thân (m), người dùng ghi đè được | GBR-39 |
 | ADG của một khoảng | (cân VALID cuối − cân VALID đầu trong khoảng) ÷ số ngày giữa hai lần; chỉ hiện khi hai lần cách nhau ≥ 14 ngày | GBR-39 |
-| ADG từng dòng lịch sử | kg/ngày so với lần cân VALID trước | SCR-30 |
+| Thay đổi từng dòng lịch sử (D91) | kg chênh lệch so với lần cân VALID trước (kể cả cùng ngày); không tính ADG từng dòng | SCR-30, D91 |
 | Dự kiến đạt cân xuất chuồng (bò FATTENING có cân mục tiêu) | Ngày cân VALID mới nhất + (cân mục tiêu − cân mới nhất) ÷ ADG 60 ngày; không hiện khi không có mục tiêu, không có 2 lần cân cách ≥ 14 ngày, hoặc ADG ≤ 0; ≥ mục tiêu → "Đạt cân mục tiêu" (REM-13) | GBR-107 |
 
 ---
@@ -81,6 +81,7 @@ Cần trại ACTIVE, bò ACTIVE, không phải bê nháp (GBR-08, GBR-26).
 | R-08-08 | Sau ghi / sửa / xóa: tính lại cân hiện tại, ADG, dự kiến xuất chuồng; giải quyết REM-01 (khi ghi); đánh giá lại REM-08, REM-13. | UC-01 POST-2, UC-03 POST-3 |
 | R-08-09 | Owner và Manager ghi / sửa / xóa (D41); Technician xem. | GBR-08 |
 | R-08-10 | Bò EXITED / VOIDED: không ghi mới (MSG-COM-13). Bò trên phiếu chết PENDING: không ghi mới (MSG-COM-17) nhưng vẫn sửa / xóa được bản ghi cũ. | GBR-26 |
+| R-08-11 | D92: "Cân lúc nhập" (nguồn `HERD_ENTRY`) do ghi sổ phiếu nhập tạo ra là lần cân đầu tiên của bò, tính như mọi bản ghi VALID (cân hiện tại, ADG, biểu đồ, tiến độ, điều kiện phối R-11-09a). Lịch sử đo ghi phương pháp "Cân lúc nhập · thực tế / ước tính" và thay Sửa / Xóa bằng "Sửa qua phiếu nhập"; API sửa / xóa trả MSG-FE08-07. Bản ghi đổi theo phiếu nhập (FE-06 R-06-12, R-06-14). | FE-06 R-06-02, D92 |
 
 ---
 
@@ -133,19 +134,20 @@ SCR-29 (danh sách đàn, ô tổng hợp, lọc) → mở SCR-30 của một co
 |---|---|---|---|
 | 1 | Record weight & BCS / Ghi cân & BCS | Owner, Manager | Mở popup |
 | 2 | Latest weight / Cân gần nhất | Tất cả | kg, ngày, cơ sở |
-| 3 | Tăng cân bình quân (ADG) | | kg/ngày theo kỳ 90 ngày; dòng phụ ghi số ngày và số lần cân thực tế ("Tính trên 40 ngày · 2 lần cân") hoặc lý do chưa tính được, không ghi cứng "90 ngày" |
-| 4 | Finishing projection / Dự kiến xuất chuồng | Bò FATTENING có cân mục tiêu | "Mục tiêu 450 kg · dự kiến dd/mm/yyyy (n ngày)", dòng "Tính theo" ghi ADG và số ngày thực tế trong kỳ 60 ngày / "Đạt cân mục tiêu" / "Chưa đủ số lần cân" |
+| 3 | Tăng cân bình quân (ADG) | | kg/ngày theo kỳ 90 ngày (bò Vỗ béo có cân mục tiêu: 60 ngày); nhãn ghi kỳ ("· 60 ngày"); D91: dòng phụ ghi đúng hai lần cân dùng để tính hai dòng "342 kg (01/10) → 99 kg (29/11)" / "Giảm 243 kg trong 59 ngày" hoặc lý do chưa tính được; số âm dùng dấu "−"; không quy đổi kg/tháng |
+| 4 | Finishing projection / Dự kiến xuất chuồng | Bò FATTENING có cân mục tiêu | "Mục tiêu 450 kg · dự kiến dd/mm/yyyy (n ngày)", ô "Tính theo ADG" chỉ ghi "−4,12 kg/ngày" trên một dòng (D91; căn cứ đã có ở #3) / "Đạt cân mục tiêu" / "Chưa đủ số lần cân" / D91: có ADG 60 ngày mà ≤ 0 thì "Cân không tăng trong 60 ngày gần nhất nên chưa dự kiến được." |
+| 4a | Tiến độ vỗ béo | Bò FATTENING có cân mục tiêu | D91: % = cân hiện tại ÷ cân mục tiêu (tối đa 100%), nhãn "cân mục tiêu"; dưới vòng "99 / 450 kg"; nhãn "Đã tăng n kg từ dd/mm" hoặc "Giảm n kg so với dd/mm" (màu cảnh báo) tính từ lần cân VALID đầu tiên |
 | 5 | Latest BCS / BCS gần nhất | | Giá trị / thang (ví dụ "3,0 / 5"; D52 bỏ "thang trại v1") |
 | 6 | Number of measurements / Số lần đo | | Số lần đo VALID (không đếm lần đã xóa), kèm "n đã sửa" |
-| 7 | Weight chart / Biểu đồ cân | | Cân VALID theo thời gian; đo và ước tính dùng ký hiệu khác nhau; không vẽ bản ghi loại trừ |
+| 7 | Weight chart / Biểu đồ cân | | Cân VALID theo thời gian; đo và ước tính dùng ký hiệu khác nhau; không vẽ bản ghi loại trừ; D91: vẽ mọi lần cân VALID (không cắt 120 ngày), mỗi ngày một điểm là lần cân cuối cùng trong ngày (cùng mốc ADG dùng) |
 | 8 | Measured at / Thời điểm đo | | dd/mm/yyyy HH:mm, sắp xếp được |
 | 9 | Weight, Method / Cân, Phương pháp | | kg; cân điện tử / thước dây (vòng ngực × dài) / ước lượng khác (chỉ bản ghi cũ), kèm cơ sở |
 | 10 | BCS | | — |
-| 11 | ADG | | kg/ngày so với lần cân VALID trước |
+| 11 | Change / Thay đổi (D91) | | "+n kg" / "−n kg" so với lần cân VALID trước, dòng phụ "so với HH:mm" (cùng ngày) hoặc "so với dd/mm"; lần cân đầu "Lần cân đầu"; lần chỉ chấm BCS "—" |
 | 12 | Measured by / Người đo | | Tên |
 | 13 | Status / Trạng thái | | VALID (kèm "Đã sửa"); dòng EXCLUDED không hiện trong bảng, chỉ thấy nhãn "Đã xóa" khi mở đúng bản ghi từ dòng thời gian |
 | 14 | Actions / Thao tác | Owner, Manager | Hai nút "Sửa" và "Xóa" (D43) |
-| 15 | Next weighing / Lần cân tới | | Hạn từ REM-01 |
+| 15 | Next weighing / Lần cân tới | | Hạn từ REM-01; bò Vỗ béo kèm "≈ n kg" = cân gần nhất + ADG 60 ngày × số ngày, chỉ khi ADG > 0 (D91: ADG ≤ 0 ghi "Cân không tăng nên không ước tính", ô ADG bỏ quy đổi kg/tháng) |
 
 ### Popup Ghi nhận cân
 
@@ -188,7 +190,7 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 | # | Thao tác | Vào | Ra | Lỗi | Route (code hiện có) |
 |---|---|---|---|---|---|
 | A1 | Danh sách tăng trưởng đàn | `q?, penId?, herdGroup?, lifeStage?, flag? (WEIGHING_OVERDUE\|LOW_ADG\|LOW_BCS, D74), windowDays (30\|90\|180), page, size, sort?` | `{tiles {weighingOverdue, adgBelowPenAverage, bcsBelow25, weighings30d}, items[{cattleId, displayCode, breed, sex, pen, latestWeight {kg, basis, date}, adg?, bcs?, status}], total}` | COM-03 | `GET /api/farms/{farmId}/growth` |
-| A2 | Tăng trưởng một con | `windowDays?` | `{latestWeight {kg, date, basis}, adg90, finishing {target?, projectedDate?, days?, reached, insufficient}, latestBcs {value, scale}, count, correctedCount, chart[{at, kg, basis}], history[{id, measuredAt, weightKg, method, girthCm?, lengthCm?, basis, bcs, adg?, measuredBy, status, corrected, version}], nextWeighingDue}` | COM-08 | `GET /api/farms/{farmId}/cattle/{cattleId}/growth` |
+| A2 | Tăng trưởng một con | `windowDays?` | `{latestWeight {kg, date, basis}, adg90, finishing {target?, projectedDate?, days?, reached, insufficient}, latestBcs {value, scale}, count, correctedCount, chart[{at, kg, basis}], history[{id, measuredAt, weightKg, method, girthCm?, lengthCm?, basis, bcs, adg?, measuredBy, status, corrected, version, source (MANUAL\|HERD_ENTRY, D92)}], nextWeighingDue}` | COM-08 | `GET /api/farms/{farmId}/cattle/{cattleId}/growth` |
 | A3 | Ghi | `measuredAt, measuredById?, method?, girthCm?, lengthCm?, weightKg?, bcs?, note?, confirmLargeChange?` + `Idempotency-Key` | Bản ghi | FE08-02, FE08-03, FE08-04 (cần `confirmLargeChange`), COM-07, COM-15, COM-13, COM-17, COM-02 | `POST /api/farms/{farmId}/cattle/{cattleId}/growth` |
 | A4 | Sửa / xóa | `action: CORRECT\|EXCLUDE, values?, reason? (ghi chú tùy chọn ≤ 500, D43), expectedVersion` + `Idempotency-Key` | Bản ghi | FE08-02, FE08-03, COM-07, COM-10, COM-05, COM-02 | `POST /api/farms/{farmId}/cattle/{cattleId}/growth/{id}/correction` |
 
@@ -204,6 +206,7 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 | MSG-FE08-04 | Hộp thoại xác nhận | Cân mới ({new} kg) chênh hơn 20 % so với lần cân trước ({last} kg ngày {date}). Vẫn lưu? |
 | MSG-FE08-05 | Toast thành công | Đã sửa bản ghi cân. Giá trị trước khi sửa vẫn được lưu trong lịch sử. |
 | MSG-FE08-06 | Toast thành công | Đã xóa lần đo {measured_at}. (D43) |
+| MSG-FE08-07 | Popup | Cân lúc nhập chỉ sửa hoặc xóa được qua phiếu nhập. (D92) |
 
 ---
 
@@ -233,6 +236,7 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 | TC-08-20 | Manager chọn Technician làm người đo | Lưu | Người đo = Technician, người ghi = Manager | I | UC-01 AF3 |
 | TC-08-21 | Bò trên phiếu chết PENDING | Ghi mới / xóa bản ghi cũ | MSG-COM-17 / được | I | R-08-10 |
 | TC-08-22 | Owner, trại ACTIVE, bò ACTIVE | Ghi cân & BCS, rồi sửa / xóa một bản ghi do Manager ghi | Thành công; người ghi = Owner; bản gốc giữ trong lịch sử sửa | H, I, E | R-08-09, D41 |
+| TC-08-23 | Bò mua 300 kg ngày nhập, sau 30 ngày cân 330 kg (D92) | Mở SCR-30 | Lịch sử có "Cân lúc nhập · thực tế" không có Sửa / Xóa; ADG = 1,00 kg/ngày tính từ cân lúc nhập; gọi API sửa bản ghi đó → MSG-FE08-07 | I, E | R-08-11 |
 
 ---
 
@@ -256,3 +260,5 @@ Tên popup "Ghi nhận cân", không có dòng mô tả dưới tên; các ô kh
 | 22/11/2026 | 28/10/2026 | D43: tách Sửa / Xóa (xóa = loại trừ mềm), ghi chú không bắt buộc, popup Xóa lần đo, MSG-FE08-06; popup Ghi nhận cân bỏ "Ước lượng khác" và ô cơ sở; ADG ghi số ngày thực tế | Tuấn |
 | 24/11/2026 | 28/10/2026 | D72: danh sách tăng trưởng và tab hồ sơ theo Bento (khối Cần cân lại / Cần chú ý / Đang nuôi; khối Cân gần nhất cạnh biểu đồ); lịch sử đo bỏ cột Trạng thái | Tuấn |
 | 24/11/2026 | 28/10/2026 | D74: tab lọc theo tình trạng ở danh sách tăng trưởng, nút "Xem" ở khối chỉ số; A1 thêm tham số `flag`; cột Tình trạng hiện đủ các cờ | Tuấn |
+| 29/11/2026 | Report 3 v1.2 | D91: ADG tính theo ngày cân như backend; ô ADG ghi kỳ và hai lần cân dùng để tính; "Tính theo ADG" một dòng; lịch sử đo đổi cột ADG thành Thay đổi (kg); không ước tính cân khi ADG ≤ 0; dự kiến xuất bán nói rõ "cân không tăng"; tiến độ vỗ béo = cân hiện tại ÷ mục tiêu; biểu đồ một điểm mỗi ngày | Tuấn |
+| 29/11/2026 | Report 3 v1.2 | D92: "Cân lúc nhập" là lần cân đầu tiên (R-08-11, MSG-FE08-07, TC-08-23); A2 `history[].source` | Tuấn |

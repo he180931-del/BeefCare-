@@ -119,6 +119,7 @@ class HerdEntryCorrectionServiceUnitTest {
     @Mock AuditService audit;
     @Mock EntryVoucherMapper mapper;
     @Mock EntityManager em;
+    @Mock GrowthAssessmentService growth;
 
     private HerdEntryCorrectionService service;
     private Farm farm;
@@ -140,7 +141,7 @@ class HerdEntryCorrectionServiceUnitTest {
         FarmClock clock = new FarmClock(Clock.fixed(NOW, ZoneOffset.UTC));
         service = new HerdEntryCorrectionService(vouchers, entries, cattleRepository, qrTags, assignments, declarations, partners, payments, access,
             new CattleGuardService(exits, cattleRepository, clock), probe, penAssignments, posting, lineValidator, catalog, reminders, revisions, audit,
-            mapper, clock);
+            mapper, clock, growth);
         ReflectionTestUtils.setField(service, "em", em);
         farm = new Farm();
         farm.setId(FARM_ID);

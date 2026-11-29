@@ -33,7 +33,8 @@ public class CattleEventProbe {
     @Transactional(readOnly = true)
     public List<Event> events(Long cattleId) {
         List<Event> events = new ArrayList<>();
-        add(events, "WEIGHT", "select g.checkDate from Growth g where g.cattle.id = :id", cattleId);
+        // D92: "Cân lúc nhập" do phiếu nhập sinh ra, không phải sự kiện chăm sóc – không chặn sửa / hủy phiếu nhập.
+        add(events, "WEIGHT", "select g.checkDate from Growth g where g.cattle.id = :id and g.source <> 'HERD_ENTRY'", cattleId);
         add(events, "HEALTH_CASE", "select h.openedDate from HealthCase h where h.cattle.id = :id", cattleId);
         add(events, "HEALTH_OBSERVATION", "select o.observedTime from HealthObservation o where o.healthCase.cattle.id = :id", cattleId);
         add(events, "TREATMENT", "select t.treatmentTime from Treatment t where t.healthCase.cattle.id = :id", cattleId);

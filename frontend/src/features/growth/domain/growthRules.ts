@@ -1,5 +1,5 @@
 import type { GrowthBasis, GrowthMethod, GrowthProjection, GrowthRecord } from '../types'
-import { addDays, dayFloat, fmtDate, fmtDayMonth } from './growthFormat'
+import { addDays, dayFloat, fmtDate, fmtDayMonth, fmtKg } from './growthFormat'
 
 export const BCS_SCALE = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]
 export const WEIGHT_MIN = 1
@@ -58,20 +58,27 @@ export function validWeights(records: GrowthRecord[]): WeightPoint[] {
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
 }
 
-/** GBR-39: ADG của một kỳ, chỉ hiện khi hai lần cân cách nhau từ 14 ngày. */
+/** Số ngày giữa hai mốc, chỉ theo ngày cân (bỏ giờ) như backend (GBR-39, D91). */
+const daysBetween = (fromIso: string, toIso: string) => Math.round(dayFloat(toIso.slice(0, 10)) - dayFloat(fromIso.slice(0, 10)))
+
+/**
+ * GBR-39: ADG của một kỳ = (cân cuối − cân đầu trong kỳ) ÷ số ngày giữa hai ngày cân; chỉ hiện khi hai lần cách nhau
+ * từ 14 ngày. Kỳ và số ngày tính theo ngày (không theo giờ) để cùng số với backend (D91).
+ */
 export function adgForWindow(weights: WeightPoint[], windowDays: number, now: string): number | undefined {
-  const from = dayFloat(now) - windowDays
-  const inWindow = weights.filter((w) => dayFloat(w.at) >= from && w.at <= now)
+  const today = now.slice(0, 10)
+  const from = addDays(today, -windowDays)
+  const inWindow = weights.filter((w) => w.at.slice(0, 10) >= from && w.at.slice(0, 10) <= today)
   if (inWindow.length < 2) return undefined
   const first = inWindow[0]
   const last = inWindow[inWindow.length - 1]
-  const days = dayFloat(last.at) - dayFloat(first.at)
+  const days = daysBetween(first.at, last.at)
   if (days < MIN_ADG_GAP_DAYS) return undefined
   return (last.kg - first.kg) / days
 }
 
-/** Căn cứ thật của một ADG kỳ: lần cân đầu/cuối trong kỳ, số ngày giữa chúng và số lần cân. */
-export interface AdgBasis { from: string; to: string; days: number; count: number }
+/** Căn cứ thật của một ADG kỳ: lần cân đầu / cuối trong kỳ (ngày, kg), số ngày giữa chúng và số lần cân. */
+export interface AdgBasis { from: string; to: string; fromKg: number; toKg: number; days: number; count: number }
 
 /**
  * Các lần cân hợp lệ mà ADG kỳ `windowDays` thực sự dùng (theo ngày cân, như backend), để hiển thị
@@ -81,15 +88,25 @@ export function adgBasis(weights: WeightPoint[], windowDays: number, today: stri
   const from = addDays(today, -windowDays)
   const inWindow = weights.filter((w) => w.at.slice(0, 10) >= from && w.at.slice(0, 10) <= today)
   if (inWindow.length === 0) return undefined
-  const first = inWindow[0].at.slice(0, 10)
-  const last = inWindow[inWindow.length - 1].at.slice(0, 10)
-  return { from: first, to: last, days: Math.round(dayFloat(last) - dayFloat(first)), count: inWindow.length }
+  const first = inWindow[0]
+  const last = inWindow[inWindow.length - 1]
+  return {
+    from: first.at.slice(0, 10), to: last.at.slice(0, 10), fromKg: first.kg, toKg: last.kg,
+    days: daysBetween(first.at, last.at), count: inWindow.length,
+  }
 }
 
-/** Dòng giải thích dưới số ADG: ADG thật tính trên bao nhiêu ngày, hoặc vì sao chưa có. */
+/**
+ * Dòng giải thích dưới số ADG (D91): ghi đúng hai lần cân mà công thức dùng (đầu và cuối kỳ) cùng phần tăng / giảm,
+ * để người xem tự kiểm được phép chia; hoặc vì sao chưa có ADG.
+ */
 export function adgBasisText(adg: number | undefined, basis: AdgBasis | undefined, windowDays: number): string {
   if (adg !== undefined && basis && basis.count >= 2) {
-    return `Tính trên ${basis.days} ngày · ${basis.count} lần cân (${fmtDayMonth(basis.from)} → ${fmtDayMonth(basis.to)})`
+    const change = round(basis.toKg - basis.fromKg, 1)
+    const trend = change === 0 ? 'Không đổi' : `${change > 0 ? 'Tăng' : 'Giảm'} ${fmtKg(Math.abs(change))} kg`
+    // Hai dòng cố định (ngắt dòng bằng ký tự xuống dòng): hai lần cân, rồi phần tăng / giảm – tránh chữ tự ngắt giữa cụm
+    // trong thẻ hẹp. Nơi hiển thị dùng `whitespace-pre-line`.
+    return `${fmtKg(basis.fromKg)} kg (${fmtDayMonth(basis.from)}) → ${fmtKg(basis.toKg)} kg (${fmtDayMonth(basis.to)})\n${trend} trong ${basis.days} ngày`
   }
   if (basis && basis.count >= 2 && basis.days < MIN_ADG_GAP_DAYS) {
     return `${basis.count} lần cân chỉ cách ${basis.days} ngày · cần từ ${MIN_ADG_GAP_DAYS} ngày`
@@ -97,16 +114,26 @@ export function adgBasisText(adg: number | undefined, basis: AdgBasis | undefine
   return `Cần ≥ 2 lần cân cách nhau từ ${MIN_ADG_GAP_DAYS} ngày trong ${windowDays} ngày gần nhất`
 }
 
-/** ADG của từng dòng so với lần cân hợp lệ ngay trước đó. */
-export function rowAdgMap(weights: WeightPoint[]): Record<number, number | undefined> {
-  const out: Record<number, number | undefined> = {}
+/** Chênh lệch của một lần cân so với lần cân hợp lệ ngay trước nó (cột "Thay đổi" của lịch sử đo, D91). */
+export interface WeightChange { deltaKg: number; previousAt: string }
+
+/**
+ * D91: lịch sử đo ghi chênh lệch kg so với lần cân hợp lệ trước (kể cả cùng ngày) thay cho ADG từng dòng — ADG chỉ
+ * có ý nghĩa trên một kỳ ≥ 14 ngày nên chỉ còn ở ô tổng. Lần cân đầu tiên không có mục.
+ */
+export function rowChangeMap(weights: WeightPoint[]): Record<number, WeightChange> {
+  const out: Record<number, WeightChange> = {}
   weights.forEach((w, i) => {
-    if (i === 0) return (out[w.id] = undefined)
+    if (i === 0) return
     const prev = weights[i - 1]
-    const days = dayFloat(w.at) - dayFloat(prev.at)
-    out[w.id] = days >= MIN_ADG_GAP_DAYS ? (w.kg - prev.kg) / days : undefined
+    out[w.id] = { deltaKg: round(w.kg - prev.kg, 1), previousAt: prev.at }
   })
   return out
+}
+
+/** D91: biểu đồ vẽ một điểm mỗi ngày — lần cân cuối cùng trong ngày, cùng mốc mà ADG dùng làm cân cuối kỳ. */
+export function lastWeighingPerDay(weights: WeightPoint[]): WeightPoint[] {
+  return weights.filter((w, i) => i === weights.length - 1 || weights[i + 1].at.slice(0, 10) !== w.at.slice(0, 10))
 }
 
 /** MSG-FE08-04: lệch hơn 20% so với lần cân hợp lệ gần nhất trong 30 ngày trước đó. */
@@ -137,28 +164,43 @@ export interface FinishingProgress {
   currentBasis: GrowthBasis
   targetKg: number
   gainedKg: number
-  plannedKg: number
   since: string
 }
 
 /**
- * Tiến độ chặng vỗ béo (Figma Tab 17): phần đã tăng từ lần cân hợp lệ đầu tiên ÷ (cân mục tiêu − cân đầu tiên).
- * Cân hiện tại là lần cân hợp lệ gần nhất — cùng mốc mà dự kiến xuất bán (GBR-107) dùng.
+ * Tiến độ vỗ béo (D91): cân hiện tại ÷ cân mục tiêu, tối đa 100% – khớp với số "cân hiện tại / mục tiêu" hiện ngay
+ * dưới vòng. Trước đây tính theo chặng từ lần cân đầu nên bò sụt cân luôn về 0% dù vẫn có cân.
+ * Cân hiện tại là lần cân hợp lệ gần nhất — cùng mốc mà dự kiến xuất bán (GBR-107) dùng; phần tăng / giảm tính
+ * từ lần cân hợp lệ đầu tiên.
  */
 export function finishingProgress(records: GrowthRecord[], targetKg: number): FinishingProgress | undefined {
   const weights = validWeights(records)
   const first = weights[0]
   const last = weights[weights.length - 1]
   if (!first || !last) return undefined
-  const plannedKg = targetKg - first.kg
-  const gainedKg = round(last.kg - first.kg, 1)
-  const percent = plannedKg <= 0 || last.kg >= targetKg ? 100 : Math.min(100, Math.max(0, Math.round((gainedKg / plannedKg) * 100)))
-  return { percent, currentKg: last.kg, currentAt: last.at, currentBasis: last.basis, targetKg, gainedKg, plannedKg: Math.max(0, round(plannedKg, 1)), since: first.at }
+  const percent = last.kg >= targetKg ? 100 : Math.round((last.kg / targetKg) * 100)
+  return { percent, currentKg: last.kg, currentAt: last.at, currentBasis: last.basis, targetKg, gainedKg: round(last.kg - first.kg, 1), since: first.at }
 }
 
-/** Cân ước tính vào ngày cân tới nếu giữ ADG 60 ngày (Figma Tab 17 "Cân tới"): cân gần nhất + ADG × số ngày. */
+/** ADG đã tính được nhưng không dương: bò đứng cân hoặc sụt cân trong kỳ. */
+export const isNotGaining = (adg: number | undefined) => adg !== undefined && adg <= 0
+
+/**
+ * Câu giải thích khi chưa có ngày dự kiến xuất bán (GBR-107). Backend trả cùng trạng thái INSUFFICIENT_WEIGHTS cho
+ * cả hai trường hợp, nên phân biệt bằng ADG 60 ngày: đã có ADG mà ≤ 0 là cân không tăng, không phải thiếu lần cân (D91).
+ */
+export function projectionMessage(projection: GrowthProjection): string {
+  if (projection.state === 'REACHED') return 'Đã đạt cân xuất bán mục tiêu.'
+  if (isNotGaining(projection.adg60)) return 'Cân không tăng trong 60 ngày gần nhất nên chưa dự kiến được.'
+  return 'Chưa đủ số lần cân hợp lệ để dự kiến.'
+}
+
+/**
+ * Cân ước tính vào ngày cân tới nếu giữ ADG 60 ngày (Figma Tab 17 "Cân tới"): cân gần nhất + ADG × số ngày.
+ * Không ước tính khi ADG ≤ 0 – ngoại suy sụt cân cho ra số vô nghĩa, có thể âm (D91).
+ */
 export function weightAtNextWeighing(currentKg: number, currentAt: string, nextWeighingDate: string | undefined, adg60: number | undefined): number | undefined {
-  if (adg60 === undefined || !nextWeighingDate) return undefined
+  if (adg60 === undefined || adg60 <= 0 || !nextWeighingDate) return undefined
   const days = Math.max(0, Math.round(dayFloat(nextWeighingDate) - dayFloat(currentAt.slice(0, 10))))
   return round(currentKg + adg60 * days, 1)
 }

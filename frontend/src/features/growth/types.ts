@@ -2,6 +2,8 @@
 export type GrowthMethod = 'SCALE' | 'TAPE' | 'ESTIMATE'
 export type GrowthBasis = 'MEASURED' | 'ESTIMATED'
 export type GrowthRecordStatus = 'VALID' | 'EXCLUDED' | 'VOIDED'
+/** D92: MANUAL – ghi ở tab Tăng trưởng; HERD_ENTRY – "Cân lúc nhập" do phiếu nhập sinh ra, chỉ sửa / hủy qua phiếu nhập. */
+export type GrowthRecordSource = 'MANUAL' | 'HERD_ENTRY'
 export type HerdGroup = 'CALVES' | 'FATTENING' | 'BREEDING_BULLS' | 'BREEDING_FEMALES' | 'YOUNG_STOCK' | 'OTHER'
 export type LifeStage = 'UNWEANED_CALF' | 'WEANED_CALF' | 'YOUNG_STOCK' | 'ADULT'
 export type GrowthWindow = 30 | 90 | 180
@@ -49,6 +51,7 @@ export interface GrowthRecord {
   corrected: boolean
   version: number
   revisions: GrowthRevision[]
+  source?: GrowthRecordSource
 }
 
 export interface GrowthMember { id: number; name: string }
@@ -130,7 +133,8 @@ export interface GrowthChartPoint { at: string; kg: number; basis: GrowthBasis }
 export interface GrowthProfile {
   cattle: GrowthCattle
   records: GrowthRecord[] // mới nhất trước, gồm bản ghi đã loại trừ
-  rowAdg: Record<number, number | undefined>
+  /** D91: chênh lệch kg của từng lần cân so với lần cân hợp lệ trước (lần đầu không có mục). */
+  rowChange: Record<number, { deltaKg: number; previousAt: string }>
   latest?: { kg: number; basis: GrowthBasis; at: string }
   adg90?: number
   latestBcs?: number
