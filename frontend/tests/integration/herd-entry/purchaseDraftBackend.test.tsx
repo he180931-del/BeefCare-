@@ -107,9 +107,9 @@ describe('purchase entry page in backend mode', () => {
     await user.type(amount, '85000')
     await user.selectOptions(dialog.querySelector('#entry-cow-barn') as HTMLSelectElement, 'B1')
     const selectWith = (option: string) => within(dialog).getAllByRole('combobox').find((select) => within(select).queryByRole('option', { name: option }))!
-    // Stage ranges come from the farm parameters served by life-stage-proposal, not fixed 6/12/24 months.
-    await within(dialog).findByRole('option', { name: 'Bò tơ (11–19 tháng)' })
-    await user.selectOptions(selectWith('Bò tơ (11–19 tháng)'), 'YOUNG_STOCK')
+    // Stage options show the name only; the proposal uses the farm parameters served by life-stage-proposal.
+    await within(dialog).findByRole('option', { name: 'Bò tơ' })
+    await user.selectOptions(selectWith('Bò tơ'), 'YOUNG_STOCK')
     await user.selectOptions(selectWith('Vỗ béo · Vỗ béo'), '31')
     await user.click(within(dialog).getByRole('button', { name: 'Thêm con' }))
     const file = new File(['pdf'], 'purchase.pdf', { type: 'application/pdf' })
