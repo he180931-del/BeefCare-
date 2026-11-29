@@ -32,7 +32,7 @@ const LABEL: Record<string, string> = {
   sireBreed: 'Giống tinh / đực giống', sireBreedId: 'Giống tinh / đực giống', semenCode: 'Mã ống tinh / lô tinh', semenSupplier: 'Nhà cung cấp tinh',
   performerName: 'Người thực hiện', observerName: 'Người quan sát', examinerName: 'Người khám', attendantName: 'Người đỡ đẻ', result: 'Kết quả',
   estimatedMonths: 'Số tháng mang thai', details: 'Chi tiết', description: 'Mô tả', note: 'Ghi chú', reason: 'Lý do', type: 'Loại cập nhật',
-  healthCaseId: 'Ca sức khỏe liên kết', calves: 'Kết quả bê', earTag: 'Mã thẻ tai / QR', weight: 'Cân sơ sinh', penId: 'Chuồng ban đầu', sex: 'Giới tính',
+  healthCaseId: 'Ca sức khỏe liên kết', calves: 'Kết quả bê', earTag: 'Số thẻ tai', weight: 'Cân sơ sinh', penId: 'Chuồng ban đầu', sex: 'Giới tính',
   purpose: 'Mục đích nuôi', registration: 'Hình thức đăng ký', outcome: 'Kết quả', breed: 'Giống', course: 'Kiểu đẻ', damCondition: 'Tình trạng bò mẹ',
 }
 

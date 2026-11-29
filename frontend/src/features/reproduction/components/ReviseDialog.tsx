@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Field, inputCls, Modal, ModalButton, ModalFooter, Note, NoticeDialog, Select, Table, Td, Textarea, Th } from '../../../shared/ui'
 import { METHOD_TEXT, formatDate, formatDateTime } from '../domain/reproductionRules'
 import type { CalfOutcome, CalvingRecord, ReproductionEvent, ReproductionFemale } from '../types'
-import { CHECK_METHOD_OPTIONS, COURSE_OPTIONS, DAM_CONDITION_OPTIONS, DateTimeInput, MemberSelect, PersonInput, RESULT_OPTIONS, RadioRow, UPDATE_TYPE_OPTIONS, FieldMessage, parseDecimalText } from './reproductionFields'
+import { CHECK_METHOD_OPTIONS, DateTimeInput, MemberSelect, PersonInput, RECORD_RESULT_OPTIONS, RESULT_OPTIONS, RadioRow, UPDATE_TYPE_OPTIONS, FieldMessage, parseDecimalText } from './reproductionFields'
 import { useReproductionOptions } from './reproductionOptions'
 
 export type RevisedRecord = { kind: 'event'; event: ReproductionEvent } | { kind: 'calving'; calving: CalvingRecord }
@@ -27,8 +27,6 @@ interface Row { key: string; label: string; current: string; init: string; contr
 
 const labelOf = (options: Array<[string, string]>, value: string | undefined) => options.find(([key]) => key === value)?.[1] ?? (value || '—')
 const METHOD_OPTIONS = Object.entries(METHOD_TEXT)
-const BASIS_OPTIONS: Array<[string, string]> = [['', 'Chưa chọn'], ['MEASURED', 'Cân thực tế'], ['ESTIMATED', 'Ước tính']]
-const PLACENTA_OPTIONS: Array<[string, string]> = [['false', 'Không'], ['true', 'Có']]
 
 function rowsFor(cur: Current, profile: ReproductionFemale, cases: Array<{ id: string; label: string }>): Row[] {
   if (cur.kind === 'calf') {
@@ -38,8 +36,7 @@ function rowsFor(cur: Current, profile: ReproductionFemale, cases: Array<{ id: s
       { key: 'sex', label: 'Giới tính', current: labelOf([['MALE', 'Đực'], ['FEMALE', 'Cái'], ['UNKNOWN', 'Không rõ']], calf.sex), init: calf.sex, control: 'select', disabled: registered,
         options: calf.outcome === 'STILLBORN' ? [['MALE', 'Đực'], ['FEMALE', 'Cái'], ['UNKNOWN', 'Không rõ']] : [['MALE', 'Đực'], ['FEMALE', 'Cái']] },
       { key: 'weightKg', label: 'Cân sơ sinh', current: calf.weightKg == null ? '—' : `${calf.weightKg} kg`, init: calf.weightKg == null ? '' : String(calf.weightKg), control: 'number', disabled: registered },
-      { key: 'weightBasis', label: 'Cơ sở cân', current: labelOf(BASIS_OPTIONS, calf.weightBasis ?? ''), init: calf.weightBasis ?? '', control: 'select', options: BASIS_OPTIONS, disabled: registered },
-      { key: 'earTag', label: 'Mã thẻ tai / QR', current: calf.earTag || '—', init: calf.earTag ?? '', control: 'text', disabled: registered },
+      { key: 'earTag', label: 'Số thẻ tai', current: calf.earTag || '—', init: calf.earTag ?? '', control: 'text', disabled: registered },
     ]
   }
   if (cur.kind === 'calving') {
@@ -47,9 +44,6 @@ function rowsFor(cur: Current, profile: ReproductionFemale, cases: Array<{ id: s
     return [
       { key: 'birthAt', label: 'Thời điểm đẻ', current: formatDateTime(c.birthAt), init: c.birthAt, control: 'datetime' },
       { key: 'attendant', label: 'Người đỡ đẻ', current: c.attendant || '—', init: c.attendant ?? '', control: 'person' },
-      { key: 'course', label: 'Kiểu đẻ', current: labelOf(COURSE_OPTIONS, c.course), init: c.course, control: 'select', options: COURSE_OPTIONS },
-      { key: 'damCondition', label: 'Tình trạng bò mẹ sau đẻ', current: labelOf(DAM_CONDITION_OPTIONS, c.damCondition), init: c.damCondition, control: 'select', options: DAM_CONDITION_OPTIONS },
-      { key: 'retainedPlacenta', label: 'Sót nhau (quá 12 giờ)', current: c.retainedPlacenta ? 'Có' : 'Không', init: String(c.retainedPlacenta), control: 'select', options: PLACENTA_OPTIONS },
     ]
   }
   const e = cur.event
@@ -76,7 +70,7 @@ function rowsFor(cur: Current, profile: ReproductionFemale, cases: Array<{ id: s
     const breedings = profile.events.filter((item) => item.type === 'BREEDING' && item.status === 'VALID')
     const breedingOptions: Array<[string, string]> = [['', 'Không liên kết'], ...breedings.map((item): [string, string] => [item.id, `${formatDate(item.occurredAt)} · ${item.method === 'ARTIFICIAL_INSEMINATION' ? 'TTNT' : 'Tự nhiên'}${item.semenCode ? ` · ${item.semenCode}` : ''}`])]
     return [
-      { key: 'result', label: 'Kết quả', current: labelOf(RESULT_OPTIONS, e.result), init: e.result ?? 'PREGNANT', control: 'select', options: RESULT_OPTIONS },
+      { key: 'result', label: 'Kết quả', current: labelOf(RESULT_OPTIONS, e.result), init: e.result === 'NOT_PREGNANT' ? 'NOT_PREGNANT' : 'PREGNANT', control: 'select', options: RECORD_RESULT_OPTIONS },
       { key: 'occurredAt', label: 'Thời điểm khám', current: formatDateTime(e.occurredAt), init: e.occurredAt, control: 'datetime' },
       { key: 'method', label: 'Phương pháp', current: labelOf(CHECK_METHOD_OPTIONS, e.method), init: e.method ?? 'ULTRASOUND', control: 'select', options: CHECK_METHOD_OPTIONS },
       { key: 'examiner', label: 'Người khám', current: e.examiner || '—', init: e.examiner ?? '', control: 'person' },
@@ -94,7 +88,8 @@ function rowsFor(cur: Current, profile: ReproductionFemale, cases: Array<{ id: s
 
 function patchFor(cur: Current, get: (key: string) => string): Partial<ReproductionEvent> | Partial<CalvingRecord> {
   if (cur.kind === 'calving') {
-    return { birthAt: get('birthAt'), attendant: get('attendant'), course: get('course') as CalvingRecord['course'], damCondition: get('damCondition') as CalvingRecord['damCondition'], retainedPlacenta: get('retainedPlacenta') === 'true' }
+    // D95: chỉ còn sửa thời điểm đẻ và người đỡ đẻ.
+    return { birthAt: get('birthAt'), attendant: get('attendant') }
   }
   if (cur.kind === 'calf') return {}
   const type = cur.event.type
@@ -219,7 +214,8 @@ export default function ReviseDialog({ target, profile, onClose, onCorrectEvent,
       } else if (current.kind === 'calf') {
         const calves = current.calving.calves.map((calf) => calf.id !== current.calf.id ? calf : {
           ...calf, sex: get('sex') as CalfOutcome['sex'], weightKg: weight,
-          weightBasis: (get('weightBasis') || null) as CalfOutcome['weightBasis'], earTag: get('earTag').trim() || null,
+          // D95: không chọn cơ sở cân – đổi cân sơ sinh thì là cân thực tế, không đổi thì giữ cơ sở cũ.
+          weightBasis: weight === calf.weightKg ? calf.weightBasis : weight == null ? null : 'MEASURED', earTag: get('earTag').trim() || null,
         })
         await onCorrectCalving(current.calving.id, { calves }, text)
       } else if (current.kind === 'calving') {

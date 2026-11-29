@@ -31,6 +31,8 @@ function MoreMenu({ onPick, shown = [] }: { onPick: (action: ReproductionAction)
   // Không lặp thao tác đã có nút riêng (ví dụ Ghi khám thai khi bò có khai báo mang thai – D82).
   const items = ([['RECORD_PREGNANCY_CHECK', 'Ghi khám thai'], ['RECORD_CALVING', 'Ghi sự kiện đẻ (không theo dõi thai kỳ)']] as Array<[ReproductionAction, string]>)
     .filter(([action]) => !shown.includes(action))
+  // Mọi thao tác đã có nút riêng thì không còn gì để chọn: ẩn hẳn nút "Thêm" thay vì mở menu rỗng.
+  if (items.length === 0) return null
   return (
     <div className="relative">
       <Button variant="onDark" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>Thêm<Icon name="chevron-down" size={16} /></Button>

@@ -35,6 +35,11 @@ import vn.edu.fpt.beefcare.service.dto.ReproductionDtos;
 public class ReproductionCommandService {
     static final Set<String> SOURCES = Set.of("DIRECT_OBSERVATION", "FARM_NOTEBOOK", "EXTERNAL_REPORT");
     static final Set<String> BREEDING_METHODS = Set.of("NATURAL", "AI");
+    /** Phương pháp thụ tinh nhân tạo (lưu dạng mã ngắn). */
+    private static final String METHOD_AI = "AI";
+    /** Nguồn đực giống: bò đực trong trại / ngoài trại (kể cả tinh mua). */
+    private static final String SIRE_INTERNAL = "INTERNAL";
+    private static final String SIRE_EXTERNAL = "EXTERNAL";
     static final Set<String> CHECK_RESULTS = Set.of("PREGNANT", "NOT_PREGNANT", "INCONCLUSIVE");
     /** D67: OBSERVATION = xác nhận có thai bằng quan sát (không lên giống lại sau phối), cho trại không siêu âm. */
     static final Set<String> CHECK_METHODS = Set.of("ULTRASOUND", "RECTAL", "OBSERVATION", "OTHER");
@@ -123,8 +128,13 @@ public class ReproductionCommandService {
 
         ReproductionEvent event = newEvent(ctx, cattle, "BREEDING", at, req.dataSource());
         event.setResult("BRED");
-        event.setMethod(breedingMethod(req.method()));
-        setSire(farmId, cattle, event, req.sireSource(), req.sireCattleId(), req.sireBreedId(), req.sireBreed(), req.semenCode(), req.semenSupplier());
+        String method = breedingMethod(req.method());
+        event.setMethod(method);
+        boolean insemination = METHOD_AI.equals(method);
+        // D95: thụ tinh nhân tạo không chọn nguồn đực giống – luôn là tinh từ ngoài trại, bắt buộc giống tinh; mã tinh và
+        // nhà cung cấp chỉ có ở thụ tinh nhân tạo.
+        setSire(farmId, cattle, event, insemination ? SIRE_EXTERNAL : req.sireSource(), req.sireCattleId(), req.sireBreedId(), req.sireBreed(),
+            insemination ? req.semenCode() : null, insemination ? req.semenSupplier() : null);
         setPerformer(farmId, event, req.performerId(), req.performerName());
         event.setDescription(optional(req.note(), "note", 500));
         event.setLinkedEvent(linked);
@@ -410,6 +420,7 @@ public class ReproductionCommandService {
                     if (req.semenSupplier() != null) event.setSupplier(optional(req.semenSupplier(), "semenSupplier", 100));
                 }
                 if (req.method() != null) event.setMethod(breedingMethod(req.method()));
+                assertSireMatchesMethod(event);
                 if (req.performerId() != null || req.performerName() != null) setPerformer(farmId, event, req.performerId(), req.performerName());
                 if (req.note() != null) event.setDescription(optional(req.note(), "note", 500));
                 event.setLinkedEvent(linked);
@@ -833,15 +844,29 @@ public class ReproductionCommandService {
         return DomainException.unprocessable(MessageCodes.FE11_10, "event", event, "time", formatTime(time), "at", time, "field", field);
     }
 
+    /**
+     * D95: sau khi sửa lần phối, thụ tinh nhân tạo không được gắn bò đực trong trại; phối tự nhiên không giữ mã tinh và
+     * nhà cung cấp tinh.
+     */
+    private static void assertSireMatchesMethod(ReproductionEvent event) {
+        if (METHOD_AI.equals(event.getMethod()) && SIRE_INTERNAL.equals(event.getSireSource())) {
+            throw DomainException.invalid("sireSource");
+        }
+        if (!METHOD_AI.equals(event.getMethod())) {
+            event.setSemenBatch(null);
+            event.setSupplier(null);
+        }
+    }
+
     /** R-11-01 → MSG-FE11-04 for a farm sire that is not another ACTIVE male of this farm. */
     private void setSire(Long farmId, Cattle cow, ReproductionEvent event, String sireSource, Long sireCattleId, Long sireBreedId, String sireBreed,
                          String semenCode, String semenSupplier) {
         String source = normalize(sireSource);
         if (source.isEmpty()) throw DomainException.required("sireSource");
-        if ("ON_FARM".equals(source) || "FARM".equals(source)) source = "INTERNAL";
-        if (!Set.of("INTERNAL", "EXTERNAL").contains(source)) throw DomainException.invalid("sireSource");
+        if ("ON_FARM".equals(source) || "FARM".equals(source)) source = SIRE_INTERNAL;
+        if (!Set.of(SIRE_INTERNAL, SIRE_EXTERNAL).contains(source)) throw DomainException.invalid("sireSource");
         event.setSireSource(source);
-        if ("INTERNAL".equals(source)) {
+        if (SIRE_INTERNAL.equals(source)) {
             if (sireCattleId == null) throw DomainException.required("sireCattleId");
             Cattle sire = em.createQuery("select c from Cattle c where c.id=:id and c.farm.id=:farm", Cattle.class)
                 .setParameter("id", sireCattleId).setParameter("farm", farmId).getResultStream().findFirst().orElse(null);
@@ -896,7 +921,8 @@ public class ReproductionCommandService {
             if (basis != null && !basis.isBlank()) throw DomainException.unprocessable(MessageCodes.FE12_07, "field", field, "calf", i < 0 ? null : i);
             calf.setBirthWeight(null); calf.setWeightBasis(null); calf.setWeightUnit(null); return;
         }
-        String b = normalize(basis);
+        // D95: không còn chọn cơ sở cân – cân sơ sinh không kèm cơ sở là cân thực tế.
+        String b = basis == null || basis.isBlank() ? "MEASURED" : normalize(basis);
         if (weight.compareTo(BigDecimal.ONE) < 0 || weight.compareTo(BigDecimal.valueOf(80)) > 0 || weight.stripTrailingZeros().scale() > 1 || !Set.of("MEASURED", "ESTIMATED").contains(b))
             throw DomainException.unprocessable(MessageCodes.FE12_07, "field", field, "calf", i < 0 ? null : i);
         calf.setBirthWeight(weight); calf.setWeightBasis(b); calf.setWeightUnit("KG");

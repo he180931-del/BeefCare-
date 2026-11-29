@@ -17,10 +17,12 @@ import vn.edu.fpt.beefcare.ServiceIntegrationTest;
 import vn.edu.fpt.beefcare.domain.AppUser;
 import vn.edu.fpt.beefcare.domain.Breed;
 import vn.edu.fpt.beefcare.domain.CalfOutcome;
+import vn.edu.fpt.beefcare.domain.CalvingEvent;
 import vn.edu.fpt.beefcare.domain.Cattle;
 import vn.edu.fpt.beefcare.domain.Farm;
 import vn.edu.fpt.beefcare.domain.FarmParameterVersion;
 import vn.edu.fpt.beefcare.domain.PregnancyEpisode;
+import vn.edu.fpt.beefcare.domain.ReproductionEvent;
 import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.enumeration.LifeStage;
 import vn.edu.fpt.beefcare.domain.enumeration.PurposeType;
@@ -70,6 +72,55 @@ class ReproductionWorkflowIT extends DomainTestSupport {
 
     private ReproductionDtos.EstrusCommand estrus(Integer version, Instant at) {
         return new ReproductionDtos.EstrusCommand(version, at, null, null, List.of("STANDING"), "note", null, null);
+    }
+
+    // ------------------------------------------------------------ D95
+
+    @Test
+    void d95_inseminationNeedsNoSireSourceButRequiresASemenBreed() {
+        actAs(manager);
+        var noBreed = new ReproductionDtos.BreedingCommand(cow.getVersion(), daysAgo(5), null, "ARTIFICIAL_INSEMINATION", null, null, null, null,
+            "ST-2", null, null, null, null, null, null);
+        assertThatThrownBy(() -> reproduction.recordBreeding(farm.getId(), cow.getId(), key(), noBreed)).isInstanceOf(DomainException.class);
+
+        var saved = reproduction.recordBreeding(farm.getId(), cow.getId(), key(), new ReproductionDtos.BreedingCommand(cow.getVersion(), daysAgo(5),
+            null, "ARTIFICIAL_INSEMINATION", null, null, breed.getId(), null, "ST-2", "Semen Co", null, "Dẫn tinh viên", null, null, null));
+        ReproductionEvent event = em.find(ReproductionEvent.class, saved.eventId());
+        assertThat(event.getMethod()).isEqualTo("AI");
+        assertThat(event.getSireSource()).isEqualTo("EXTERNAL");
+        assertThat(event.getSireBreed()).isEqualTo(breed);
+        assertThat(event.getSemenBatch()).isEqualTo("ST-2");
+        assertThat(event.getSupplier()).isEqualTo("Semen Co");
+    }
+
+    @Test
+    void d95_naturalServiceFromAnOutsideBullKeepsNoSemenData() {
+        actAs(manager);
+        var saved = reproduction.recordBreeding(farm.getId(), cow.getId(), key(), new ReproductionDtos.BreedingCommand(cow.getVersion(), daysAgo(5),
+            null, "NATURAL_SERVICE", "EXTERNAL", null, breed.getId(), null, "ST-3", "Semen Co", null, "Chủ trại", null, null, null));
+        ReproductionEvent event = em.find(ReproductionEvent.class, saved.eventId());
+        assertThat(event.getMethod()).isEqualTo("NATURAL");
+        assertThat(event.getSireSource()).isEqualTo("EXTERNAL");
+        assertThat(event.getSemenBatch()).isNull();
+        assertThat(event.getSupplier()).isNull();
+    }
+
+    @Test
+    void d95_aCalvingNeedsNoDeliveryDetailsAndTheBirthWeightIsMeasured() {
+        actAs(manager);
+        ReproductionDtos.CalvingResult calving = reproduction.recordCalving(farm.getId(), key(), new ReproductionDtos.CalvingCommand(
+            cow.getId(), cow.getVersion(), null, null, true, daysAgo(1), null, null, "Chủ trại", null, null, null,
+            List.of(new ReproductionDtos.CalfCommand("LIVE", "FEMALE", new BigDecimal("30"), null, null, pen(farm, "P" + next(), 10).getId(), breed.getId(), "DRAFT", null))));
+        em.flush();
+        em.clear();
+
+        CalfOutcome calf = em.find(CalfOutcome.class, calving.calves().get(0).calfId());
+        assertThat(calf.getBirthWeight()).isEqualByComparingTo("30");
+        assertThat(calf.getWeightBasis()).isEqualTo("MEASURED");
+        CalvingEvent event = calf.getCalving();
+        assertThat(event.getCourse()).isNull();
+        assertThat(event.getDamCondition()).isNull();
+        assertThat(event.getRetainedPlacenta()).isFalse();
     }
 
     @Test
