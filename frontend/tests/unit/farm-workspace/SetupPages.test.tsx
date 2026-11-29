@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { pageLoader, readCurrentFarmId } from '../../../src/app/session/currentFarm'
@@ -125,11 +125,57 @@ describe('Register Farm', () => {
     expect(screen.getByLabelText('Người liên hệ')).not.toHaveAttribute('aria-invalid')
 
     await user.type(screen.getByLabelText('Tên trại *'), 'Trại Thung Mây')
-    await user.selectOptions(screen.getByLabelText('Tỉnh/Thành *'), 'Phú Thọ')
-    await user.type(screen.getByLabelText('Xã/Phường *'), 'Xã Minh Đài')
+    await user.type(screen.getByLabelText('Tỉnh/Thành *'), 'phu tho')
+    await user.click(await screen.findByRole('option', { name: 'Phú Thọ' }))
+    await user.type(screen.getByLabelText('Xã/Phường *'), 'minh dai')
+    await user.click(await screen.findByRole('option', { name: 'Xã Minh Đài' }))
+    expect(screen.getByLabelText('Xã/Phường *')).toHaveValue('Xã Minh Đài')
     await user.selectOptions(screen.getByLabelText('Quy mô dự kiến'), '150_300')
     await user.click(screen.getByRole('button', { name: /Tạo trại và tiếp tục/ }))
     expect(await screen.findByText('Trang gói dịch vụ')).toBeInTheDocument()
+  })
+})
+
+describe('Register Farm: gợi ý Tỉnh/Thành và Xã/Phường', () => {
+  it('gợi ý xã/phường theo tỉnh đã chọn, chuẩn hóa tên tỉnh gõ không dấu và xóa xã khi đổi sang tỉnh khác', async () => {
+    const user = userEvent.setup()
+    renderAt('owner', '/dang-ky-trai', '/dang-ky-trai', <FarmRegistrationPage />)
+    const province = await screen.findByLabelText('Tỉnh/Thành *')
+    const commune = screen.getByLabelText('Xã/Phường *')
+    // Chưa chọn tỉnh: bấm vào ô chỉ báo cần chọn tỉnh trước, chưa có gợi ý nào.
+    await user.click(commune)
+    expect(await screen.findByText('Chọn tỉnh/thành trước để có gợi ý xã/phường')).toBeInTheDocument()
+    expect(within(screen.getByRole('listbox')).queryAllByRole('option')).toHaveLength(0)
+
+    // Gõ tên không dấu rồi rời ô → tên chuẩn; xã/phường gợi ý đúng tỉnh đó.
+    await user.type(province, 'ha noi')
+    await user.tab()
+    expect(province).toHaveValue('Hà Nội')
+    await user.type(commune, 'ba dinh')
+    await user.click(await screen.findByRole('option', { name: 'Phường Ba Đình' }))
+    expect(commune).toHaveValue('Phường Ba Đình')
+
+    // Đổi sang tỉnh khác: "Phường Ba Đình" không thuộc Phú Thọ nên bị xóa; chọn lại cùng tỉnh thì giữ.
+    await user.clear(province)
+    await user.type(province, 'phu tho')
+    await user.click(await screen.findByRole('option', { name: 'Phú Thọ' }))
+    expect(commune).toHaveValue('')
+    await user.type(commune, 'minh dai')
+    await user.click(await screen.findByRole('option', { name: 'Xã Minh Đài' }))
+    await user.click(province)
+    await user.click(await screen.findByRole('option', { name: 'Phú Thọ' }))
+    expect(commune).toHaveValue('Xã Minh Đài')
+  })
+
+  it('chữ gõ tay không có trong danh sách không được lấy: ô trống lại và form báo bắt buộc', async () => {
+    const user = userEvent.setup()
+    renderAt('owner', '/dang-ky-trai', '/dang-ky-trai', <FarmRegistrationPage />)
+    await user.type(await screen.findByLabelText('Tên trại *'), 'Trại Thung Mây')
+    await user.type(screen.getByLabelText('Tỉnh/Thành *'), 'Bình Dương')
+    await user.click(screen.getByRole('button', { name: /Tạo trại và tiếp tục/ }))
+    expect(screen.getByLabelText('Tỉnh/Thành *')).toHaveValue('')
+    expect(await screen.findByText('Tỉnh/Thành là bắt buộc.')).toBeInTheDocument()
+    expect(screen.getByText('Xã/Phường là bắt buộc.')).toBeInTheDocument()
   })
 })
 
