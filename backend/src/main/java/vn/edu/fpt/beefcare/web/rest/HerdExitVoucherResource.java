@@ -48,9 +48,10 @@ public class HerdExitVoucherResource {
         @RequestParam(required = false) List<ExitVoucherStatus> status,
         @RequestParam(required = false) ExitType type,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+        @RequestParam(defaultValue = "false") boolean all
     ) {
-        return service.list(farmId, status, type, from, to);
+        return service.list(farmId, status, type, from, to, all);
     }
 
     @GetMapping("/selectable-cattle")

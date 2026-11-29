@@ -6593,6 +6593,14 @@
             "type" : "string",
             "format" : "date"
           }
+        }, {
+          "name" : "all",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
         } ],
         "responses" : {
           "200" : {

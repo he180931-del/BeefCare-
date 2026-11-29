@@ -636,6 +636,22 @@ class HerdExitVoucherServiceUnitTest {
     }
 
     @Test
+    void allTimeDropsThePreviousQuarterDefaultSoAnOldVoucherStillOwingIsListed() {
+        listed(7L, ExitType.SALE, ExitVoucherStatus.CONFIRMED, LocalDate.of(2025, 3, 2), 20_000_000L, 5_000_000L, 1);
+        when(vouchers.findAllUpTo(FARM_ID, TODAY)).thenReturn(listedVouchers);
+        when(lines.findAllByVoucherIdInAndStatusNot(anyCollection(), eq(ExitLineStatus.REMOVED))).thenReturn(allLines);
+        when(queries.pensOfVouchers(anyCollection())).thenReturn(Map.of());
+
+        ExitVoucherDTO.ListResult result = service.list(FARM_ID, null, null, null, null, true);
+
+        assertThat(result.from()).isNull();
+        assertThat(result.to()).isEqualTo(TODAY);
+        assertThat(result.vouchers()).extracting(ExitVoucherDTO.Row::id).containsExactly(7L);
+        assertThat(result.tiles().toCollect()).isEqualTo(15_000_000L);
+        verify(vouchers, never()).findAllInPeriod(any(), any(), any());
+    }
+
+    @Test
     void tcAnnt130203StatusAndTypeFiltersNarrowTheRows() {
         typicalQuarter();
 

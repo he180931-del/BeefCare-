@@ -177,15 +177,24 @@ public class HerdExitVoucherService {
     /** SCR-41: summary tiles, status counts and rows for the period (default: previous quarter start to today). */
     @Transactional(readOnly = true)
     public ListResult list(Long farmId, Collection<ExitVoucherStatus> statuses, ExitType type, LocalDate from, LocalDate to) {
+        return list(farmId, statuses, type, from, to, false);
+    }
+
+    /**
+     * SCR-41 with "Tất cả thời gian": {@code allTime} drops the lower bound (an empty {@code from} then means no
+     * start instead of the previous-quarter default), so an old voucher that still owes is not hidden.
+     * The result's {@code from} is null when there is no lower bound.
+     */
+    @Transactional(readOnly = true)
+    public ListResult list(Long farmId, Collection<ExitVoucherStatus> statuses, ExitType type, LocalDate from, LocalDate to, boolean allTime) {
         access.require(farmId, FarmAction.VIEW_EXIT_VOUCHERS);
         LocalDate today = clock.today();
         LocalDate end = to == null ? today : to;
-        LocalDate start = from == null ? previousQuarterStart(today) : from;
-        if (start.isAfter(end)) {
+        LocalDate start = from != null ? from : allTime ? null : previousQuarterStart(today);
+        if (start != null && start.isAfter(end)) {
             throw DomainException.badRequest(MessageCodes.COM_11);
         }
-        List<HerdExitVoucher> inPeriod = vouchers
-            .findAllInPeriod(farmId, start, end)
+        List<HerdExitVoucher> inPeriod = (start == null ? vouchers.findAllUpTo(farmId, end) : vouchers.findAllInPeriod(farmId, start, end))
             .stream()
             .filter(v -> type == null || reportType(v) == type)
             .toList();

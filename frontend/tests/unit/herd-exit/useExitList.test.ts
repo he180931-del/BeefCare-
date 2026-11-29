@@ -17,8 +17,17 @@ describe('SCR-41 period', () => {
     expect(previousQuarterStart('2026-11-25')).toBe('2026-07-01')
     expect(previousQuarterStart('2026-02-10')).toBe('2025-10-01')
     expect(exitPeriodPresets('2026-11-25').map((item) => [item.value, item.from, item.to])).toEqual([
-      ['quarter', '2026-10-01', '2026-11-25'], ['previous-quarter', '2026-07-01', '2026-11-25'], ['year', '2026-01-01', '2026-11-25'],
+      ['quarter', '2026-10-01', '2026-11-25'], ['year', '2026-01-01', '2026-11-25'], ['all', '', '2026-11-25'],
     ])
+  })
+
+  it('"Tất cả thời gian" keeps an old voucher that the default period hides', () => {
+    const old: HerdExit = { id: 'PX-2025-0007', date: '2025-03-02', type: 'Bán', status: 'Đã xuất', count: 1, total: 80, due: 30 }
+    expect(localExitListResult([old, ...rows], {}, '2026-11-25').vouchers.map((row) => row.id)).not.toContain('PX-2025-0007')
+    const all = localExitListResult([old, ...rows], { all: true }, '2026-11-25')
+    expect([all.from, all.to]).toEqual(['', '2026-11-25'])
+    expect(all.vouchers.map((row) => row.id)).toContain('PX-2025-0007')
+    expect(all.tiles.toCollect).toBe(50)
   })
 
   it('local list filters by the whole period and type; revenue counts only Sale / Cull', () => {
