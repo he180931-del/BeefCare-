@@ -51,7 +51,8 @@ export function InviteDialog({ farmId, farmName, timeZone, active, onClose, onSe
             <Button size="lg" onClick={() => setDiscarding(false)}>{DISCARD_PROMPT.keep}</Button>
             <Button size="lg" variant="danger" onClick={discard}>{DISCARD_PROMPT.discard}</Button>
           </> : <>
-            <Button size="lg" disabled={saving} onClick={close}>Hủy</Button>
+            {/* Hủy là chủ động không mời nữa: đóng ngay. X, Esc và click nền vẫn hỏi lại khi đã nhập (MSG-COM-14). */}
+            <Button size="lg" disabled={saving} onClick={discard}>Hủy</Button>
             {alternative && <Button size="lg" disabled={saving} onClick={() => setAlternative(null)}>Quay lại</Button>}
             {alternative?.kind === 'reactivate'
               ? <Button size="lg" variant="primary" disabled={saving || !active} onClick={() => setReactivating(alternative.member)}>Kích hoạt lại</Button>
