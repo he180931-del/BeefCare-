@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.fpt.beefcare.ServiceIntegrationTest;
 import vn.edu.fpt.beefcare.domain.Cattle;
+import vn.edu.fpt.beefcare.domain.FarmParameterVersion;
 import vn.edu.fpt.beefcare.domain.CattleQrTag;
 import vn.edu.fpt.beefcare.domain.HerdEntry;
 import vn.edu.fpt.beefcare.domain.PenAssignment;
@@ -22,6 +23,7 @@ import vn.edu.fpt.beefcare.domain.enumeration.DeclarationStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.EntryLineStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.EntryVoucherStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.HerdStatus;
+import vn.edu.fpt.beefcare.domain.enumeration.LifeStage;
 import vn.edu.fpt.beefcare.domain.enumeration.PaymentState;
 import vn.edu.fpt.beefcare.domain.enumeration.PurposeType;
 import vn.edu.fpt.beefcare.domain.enumeration.QrTagStatus;
@@ -404,12 +406,49 @@ class HerdEntryPostingServiceTest extends HerdEntryTestBase {
 
     @Test
     void lifeStageIsProposedFromTheAgeAtEntry() {
-        assertThat(EntryLineValidator.proposeLifeStage(TODAY.minusMonths(3), TODAY)).isEqualTo(vn.edu.fpt.beefcare.domain.enumeration.LifeStage.UNWEANED_CALF);
-        assertThat(EntryLineValidator.proposeLifeStage(TODAY.minusMonths(8), TODAY)).isEqualTo(vn.edu.fpt.beefcare.domain.enumeration.LifeStage.WEANED_CALF);
-        assertThat(EntryLineValidator.proposeLifeStage(TODAY.minusMonths(18), TODAY)).isEqualTo(vn.edu.fpt.beefcare.domain.enumeration.LifeStage.YOUNG_STOCK);
-        assertThat(EntryLineValidator.proposeLifeStage(TODAY.minusMonths(40), TODAY)).isEqualTo(vn.edu.fpt.beefcare.domain.enumeration.LifeStage.ADULT);
-        assertThat(EntryLineValidator.proposeLifeStage(null, TODAY)).isNull();
-        assertThat(vouchers.proposeLifeStage(null, 30, TODAY)).containsEntry("lifeStage", vn.edu.fpt.beefcare.domain.enumeration.LifeStage.ADULT);
+        LifeStageAgeService.LifeStageAges ages = LifeStageAgeService.LifeStageAges.DEFAULT;
+        assertThat(EntryLineValidator.proposeLifeStage(TODAY.minusMonths(3), TODAY, ages)).isEqualTo(LifeStage.UNWEANED_CALF);
+        assertThat(EntryLineValidator.proposeLifeStage(TODAY.minusMonths(8), TODAY, ages)).isEqualTo(LifeStage.WEANED_CALF);
+        assertThat(EntryLineValidator.proposeLifeStage(TODAY.minusMonths(18), TODAY, ages)).isEqualTo(LifeStage.YOUNG_STOCK);
+        assertThat(EntryLineValidator.proposeLifeStage(TODAY.minusMonths(40), TODAY, ages)).isEqualTo(LifeStage.ADULT);
+        assertThat(EntryLineValidator.proposeLifeStage(null, TODAY, ages)).isNull();
+        // no parameter version yet: the starter ages 6 / 12 / 24 months apply
+        assertThat(vouchers.proposeLifeStage(farm.getId(), null, 30, TODAY))
+            .containsEntry("lifeStage", LifeStage.ADULT)
+            .containsEntry("weaningAgeMonths", 6)
+            .containsEntry("youngStockAgeMonths", 12)
+            .containsEntry("adultAgeMonths", 24);
+    }
+
+    @Test
+    void lifeStageProposalFollowsTheFarmParameterVersionEffectiveOnTheEntryDate() {
+        stageAgesVersion(1, TODAY.minusDays(10), 4, 10, 20);
+        stageAgesVersion(2, TODAY.plusDays(5), 8, 14, 30);
+
+        // 5 months: weaned under the farm's 4-month weaning age (starter ages would say unweaned)
+        assertThat(vouchers.proposeLifeStage(farm.getId(), null, 5, TODAY))
+            .containsEntry("lifeStage", LifeStage.WEANED_CALF)
+            .containsEntry("weaningAgeMonths", 4)
+            .containsEntry("youngStockAgeMonths", 10)
+            .containsEntry("adultAgeMonths", 20);
+        assertThat(vouchers.proposeLifeStage(farm.getId(), null, 22, TODAY)).containsEntry("lifeStage", LifeStage.ADULT);
+        // an entry dated after version 2 takes effect uses version 2
+        assertThat(vouchers.proposeLifeStage(farm.getId(), null, 22, TODAY.plusDays(5)))
+            .containsEntry("lifeStage", LifeStage.YOUNG_STOCK)
+            .containsEntry("adultAgeMonths", 30);
+    }
+
+    private void stageAgesVersion(int versionNo, LocalDate effectiveFrom, int weaning, int young, int adult) {
+        FarmParameterVersion version = new FarmParameterVersion();
+        version.setFarm(farm);
+        version.setVersionNo(versionNo);
+        version.setGestationLengthDays(283);
+        version.setParameterValues("{\"WEANING_AGE_MONTHS\":" + weaning + ",\"YOUNG_STOCK_AGE_MONTHS\":" + young + ",\"ADULT_AGE_MONTHS\":" + adult + "}");
+        version.setEffectiveFrom(effectiveFrom);
+        version.setChangedBy(owner);
+        version.setCreatedAt(Instant.now());
+        em.persist(version);
+        em.flush();
     }
 
     @Test

@@ -14,6 +14,7 @@ import { useEntryNewCommands } from '../hooks/useEntryNewCommands'
 import { dmy, money } from '../../../shared/lib/format'
 import { GhostSelect } from '../components/parts'
 import RowEditModal from '../components/RowEditModal'
+import { entryLifeStageLabel } from '../domain/entryLifeStage'
 import CalfDeathModal from '../components/CalfDeathModal'
 import ExcelModal from '../components/ExcelModal'
 import AddSellerModal from '../components/AddSellerModal'
@@ -91,7 +92,6 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
   const draft = draftRow?.draft
   const kind = draftRow?.type ?? (params.get('kind') === 'calf' ? KIND_CALF : KIND_BUY)
   const isBuy = kind === KIND_BUY
-  const { vaccines, breeds, purposes } = useEntryCatalogues({ editingIndex, isBuy })
   const { commitEntryExcel, discardHerdEntryDraft, downloadEntryImportTemplate, entryExcelBackendEnabled, markCalfDiedBeforeRegistration, previewEntryExcel, getEntry } = useEntryNewCommands()
   // All receiving pens come from the farm endpoint. Do not reserve or remove
   // a hard-coded A3: farms may name their pens differently and purchase entry
@@ -118,6 +118,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
   const { sourceId, setSourceId, date, setDate, quarantine, setQuarantine, plate, setPlate, receiver, setReceiver, note, setNote,
     cows, setCows, pricing, setPricing, calves, setCalves, freight, setFreight, paid, setPaid, method, setMethod, due, setDue,
     printQr, setPrintQr, patchCow, patchCalf, purchase, pensAfter: barnAfter, overflow, calfPen: calfBarn, calvesSummary } = editor
+  const { vaccines, breeds, purposes, stageAges, stageAgesError } = useEntryCatalogues({ editingIndex, isBuy, entryDate: date })
   // Payment belongs to the entry voucher (not an individual cattle row). Keep
   // the editor behind an explicit CTA so the payment action is discoverable.
   const [paymentModalOpen, setPaymentModalOpen] = useState(false)
@@ -415,7 +416,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                       <tr key={i}>
                         <Td className={TH}>{i + 1}</Td>
                         <Td className={TH}>{c.tag || <span className="text-muted">Gắn sau</span>}</Td>
-                        <Td className={TH}>{`${c.breed || '—'} · ${c.sex} · ${c.stage}`}</Td>
+                        <Td className={TH}>{`${c.breed || '—'} · ${c.sex} · ${entryLifeStageLabel(c.stage)}`}</Td>
                         <Td className={`${TH} whitespace-nowrap`}>{c.dob ? `~${ageOf(c.dob, date)} th` : c.ageMonths != null ? `~${c.ageMonths} th` : '—'}</Td>
                         <Td className={`${TH} whitespace-nowrap`}>{`${money(c.weight)} kg${c.estimated ? ' UT' : ''}`}</Td>
                         <Td className={TH}>
@@ -631,6 +632,8 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
           vaccines={vaccines ?? []}
           breeds={breeds ?? []}
           purposes={purposes ?? undefined}
+          stageAges={stageAges}
+          stageAgesFailed={Boolean(stageAgesError)}
           others={adding ? cows : cows.filter((_, idx) => idx !== editing)}
           onSave={(next) => { if (adding) setCows(current => [...current,{...next,pricing}]); else patchCow(editing, { ...next, pricing }); setPriceResetNotice(false); closeModal() }}
           onRemove={() => removeCow(editing)}

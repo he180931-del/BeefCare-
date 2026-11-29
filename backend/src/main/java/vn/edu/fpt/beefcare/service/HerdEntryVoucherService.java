@@ -49,6 +49,7 @@ public class HerdEntryVoucherService {
     private final EntryVoucherRules rules;
     private final EntryVoucherMapper mapper;
     private final PenOccupancyService occupancy;
+    private final LifeStageAgeService stageAges;
     private final FarmClock clock;
 
     public HerdEntryVoucherService(
@@ -63,6 +64,7 @@ public class HerdEntryVoucherService {
         EntryVoucherRules rules,
         EntryVoucherMapper mapper,
         PenOccupancyService occupancy,
+        LifeStageAgeService stageAges,
         FarmClock clock
     ) {
         this.voucherRepository = voucherRepository;
@@ -76,6 +78,7 @@ public class HerdEntryVoucherService {
         this.rules = rules;
         this.mapper = mapper;
         this.occupancy = occupancy;
+        this.stageAges = stageAges;
         this.clock = clock;
     }
 
@@ -278,9 +281,15 @@ public class HerdEntryVoucherService {
         return new EntryDtos.Checks(v.getId(), v.getCode(), errors.isEmpty(), lines.size(), weight, estimated, occ, lineChecks, errors, warnings);
     }
 
-    /** Proposed life stage for the "Voucher Cattle Line" form (GBR-25). */
-    public Map<String, Object> proposeLifeStage(LocalDate birthDate, Integer ageMonths, LocalDate entryDate) {
+    /**
+     * Proposed life stage for the "Voucher Cattle Line" form (GBR-25), with the stage ages of the farm parameter
+     * version effective on the entry date so the form can re-propose locally while the birth month changes.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> proposeLifeStage(Long farmId, LocalDate birthDate, Integer ageMonths, LocalDate entryDate) {
+        access.require(farmId, FarmAction.VIEW_ENTRY_VOUCHERS);
         LocalDate entry = entryDate == null ? clock.today() : entryDate;
+        LifeStageAgeService.LifeStageAges ages = stageAges.effective(farmId, entry);
         LocalDate birth = birthDate;
         if (birth == null && ageMonths != null) {
             birth = entry.minusMonths(ageMonths).withDayOfMonth(1);
@@ -288,7 +297,10 @@ public class HerdEntryVoucherService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("birthDate", birth);
         out.put("ageMonths", EntryLineValidator.ageMonths(birth, entry));
-        out.put("lifeStage", EntryLineValidator.proposeLifeStage(birth, entry));
+        out.put("lifeStage", EntryLineValidator.proposeLifeStage(birth, entry, ages));
+        out.put("weaningAgeMonths", ages.weaningAgeMonths());
+        out.put("youngStockAgeMonths", ages.youngStockAgeMonths());
+        out.put("adultAgeMonths", ages.adultAgeMonths());
         return out;
     }
 

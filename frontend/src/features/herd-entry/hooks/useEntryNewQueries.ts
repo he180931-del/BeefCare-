@@ -1,7 +1,7 @@
 import type { EntryCalf, HerdEntry } from '../types'
 import type { Pen } from '../../pen-management'
 import { useQuery } from '../../../shared/hooks/useQuery'
-import { getEntryDraftState, herdEntryApi, listEntryBreeds, listEntryPens, listEntryPurposes, listEntrySellers, listEntryVaccines, listPendingEntryCalves, newEntryDefaults } from '../api'
+import { getEntryDraftState, getEntryLifeStageAges, herdEntryApi, listEntryBreeds, listEntryPens, listEntryPurposes, listEntrySellers, listEntryVaccines, listPendingEntryCalves, newEntryDefaults } from '../api'
 
 export function useEntryNewQueries({ draftId, editingIndex, isBuy }: { draftId?: string; editingIndex?: number; isBuy?: boolean }) {
   const { data } = useQuery<HerdEntry[]>(() => herdEntryApi.list(), [])
@@ -14,10 +14,12 @@ export function useEntryNewQueries({ draftId, editingIndex, isBuy }: { draftId?:
   return { data, detailedDraft, draftError, canonicalPens, pendingCalves, sellers, vaccines, breeds, getEntryDraftState, newEntryDefaults }
 }
 
-export function useEntryCatalogues({ editingIndex, isBuy }: { editingIndex: number; isBuy: boolean }) {
+export function useEntryCatalogues({ editingIndex, isBuy, entryDate }: { editingIndex: number; isBuy: boolean; entryDate: string }) {
   const { data: vaccines } = useQuery(() => editingIndex >= 0 ? listEntryVaccines() : Promise.resolve([]), [editingIndex])
   const { data: breeds } = useQuery(() => (editingIndex >= 0 || !isBuy) ? listEntryBreeds() : Promise.resolve([]), [editingIndex, isBuy])
   const { data: purposes } = useQuery(() => editingIndex >= 0 ? listEntryPurposes() : Promise.resolve([]), [editingIndex])
+  // Stage ages of the parameter version effective on the entry date (FE-18 "Giai đoạn sống"); null while loading or failed.
+  const { data: stageAges, error: stageAgesError } = useQuery(() => editingIndex >= 0 && entryDate ? getEntryLifeStageAges(entryDate) : Promise.resolve(null), [editingIndex, entryDate])
   // null is loading/failed backend data; undefined is the explicit legacy demo boundary.
-  return { vaccines, breeds, purposes: purposes === null ? [] : purposes }
+  return { vaccines, breeds, purposes: purposes === null ? [] : purposes, stageAges, stageAgesError }
 }

@@ -136,18 +136,30 @@ describe('UC-FE03-01 / D25', () => {
     expect(api.inviteMember.mock.calls[2][2].idempotencyKey).not.toEqual(api.inviteMember.mock.calls[0][2].idempotencyKey)
   })
 
-  it('asks before discarding entered fields and does not send on cancel', async () => {
+  it('asks before discarding entered fields when closing with X and does not send', async () => {
     open()
     const user = userEvent.setup()
     const dialog = await screen.findByRole('dialog', { name: 'Mời thành viên' })
     await user.type(within(dialog).getByLabelText('Email người nhận *'), 'new@example.test')
-    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Đóng' }))
     expect(within(dialog).getByText('Bỏ thông tin đã nhập?')).toBeInTheDocument() // MSG-COM-14
     await user.click(await within(dialog).findByRole('button', { name: 'Tiếp tục nhập' }))
     expect(within(dialog).getByLabelText('Email người nhận *')).toHaveValue('new@example.test')
-    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Đóng' }))
     await user.click(await within(dialog).findByRole('button', { name: 'Bỏ' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(api.inviteMember).not.toHaveBeenCalled()
+  })
+
+  it('closes at once on Hủy without asking, even with entered fields, and does not send', async () => {
+    open()
+    const user = userEvent.setup()
+    const dialog = await screen.findByRole('dialog', { name: 'Mời thành viên' })
+    await user.type(within(dialog).getByLabelText('Email người nhận *'), 'new@example.test')
+    await user.click(within(dialog).getByRole('button', { name: 'Quản lý' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByText('Bỏ thông tin đã nhập?')).not.toBeInTheDocument()
     expect(api.inviteMember).not.toHaveBeenCalled()
   })
 })
