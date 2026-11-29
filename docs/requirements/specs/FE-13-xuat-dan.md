@@ -133,7 +133,7 @@ SCR-76 → **Ghi thu tiền** (khi còn phải thu) → popup dùng chung → MS
 |---|---|---|---|
 | 1 | Create exit voucher / Tạo phiếu xuất | Nút (Owner) | Mở SCR-42 |
 | 2 | Status tabs | Tab có số | Tất cả, Nháp, Chờ xác nhận, Đã xác nhận, Đã hủy / Đã bỏ |
-| 3 | Period / Khoảng | Khoảng ngày xuất | Mặc định từ đầu quý trước đến hôm nay |
+| 3 | Period / Khoảng | Khoảng ngày xuất | Mặc định từ đầu quý trước đến hôm nay. Kỳ nhanh: Quý này, Năm nay, Tất cả thời gian (`all=true`, không giới hạn ngày bắt đầu, để không sót phiếu cũ còn phải thu), Mặc định (yêu cầu An 29/11/2026) |
 | 4 | Exit type / Loại xuất | Dropdown | Tất cả, Bán, Loại thải, Chết, Khác |
 | 5 | Ô: Cattle exited / Bò đã xuất | Số | Số con trên phiếu CONFIRMED trong kỳ, theo loại |
 | 6 | Ô: Sales revenue / Doanh thu bán | Tiền | Tổng phải thu của phiếu Bán, Loại thải CONFIRMED |

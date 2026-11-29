@@ -704,6 +704,8 @@ test('exit list sends period and type, and keeps server tiles and status counts 
   assert.deepEqual([page.vouchers[0].weightKg, page.vouchers[0].weightEstimated, page.vouchers[0].pens], [1380, true, ['B1', 'B2']])
   await api.listPage({ from: '2026-01-01', to: '2026-11-25', type: 'Loại thải' })
   assert.equal(paths[1], '/api/farms/9/exit-vouchers?from=2026-01-01&to=2026-11-25&type=CULL')
+  await api.listPage({ from: '', to: '', type: '', all: true })
+  assert.equal(paths[2], '/api/farms/9/exit-vouchers?all=true')
 })
 
 test('exit detail maps weight basis, unknown sex, actors and history time (SCR-76)', () => {
