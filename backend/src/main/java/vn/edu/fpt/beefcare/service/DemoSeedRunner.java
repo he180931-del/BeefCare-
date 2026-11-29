@@ -9,14 +9,18 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.context.ApplicationContext;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-/** One-shot deployable runner. Disabled unless DEMO_SEED_ENABLED=true. */
+/**
+ * One-shot deployable runner. Disabled unless DEMO_SEED_ENABLED=true. It runs after every other runner, so the owner
+ * account an account seeder creates already exists, and exiting after the run does not close the context under them.
+ */
 @Component
 @Profile("!test")
 @ConditionalOnProperty(name = "beefcare.demo-seed.enabled", havingValue = "true")
-@Order(0)
+@Order(Ordered.LOWEST_PRECEDENCE)
 public class DemoSeedRunner implements ApplicationRunner {
     private static final Logger LOG = LoggerFactory.getLogger(DemoSeedRunner.class);
     private final ScenarioSeedService seed;

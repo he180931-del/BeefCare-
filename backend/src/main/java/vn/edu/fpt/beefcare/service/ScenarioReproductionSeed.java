@@ -18,9 +18,11 @@ class ScenarioReproductionSeed {
     private final AuditService audit;
     private final ReproductionReminderService reminders;
     private final EntryReminderService entryReminders;
+    private final CodeSequenceService codes;
 
     ScenarioReproductionSeed(EntityManager em, FarmClock clock, AuditService audit, ReproductionReminderService reminders,
-                             EntryReminderService entryReminders) {
+                             EntryReminderService entryReminders, CodeSequenceService codes) {
+        this.codes = codes;
         this.em = em;
         this.clock = clock;
         this.audit = audit;
@@ -75,7 +77,7 @@ class ScenarioReproductionSeed {
         update.setDetails("Theo dõi thai bình thường");
         em.persist(update);
         em.flush();
-        audit.log(farm, owner, "PREGNANCY_UPDATE_RECORD", "PregnancyUpdate", update.getId(), Map.of("episodeId", episode.getId(), "type", "OBSERVATION", "seed", true));
+        audit.log(farm, owner, "PREGNANCY_UPDATE_RECORD", "PregnancyUpdate", update.getId(), Map.of("episodeId", episode.getId(), "type", "OBSERVATION"));
         return episode;
     }
 
@@ -120,7 +122,7 @@ class ScenarioReproductionSeed {
             reminders.pregnancyCheckRecorded(dam, event, null);
         }
         audit.log(farm, owner, "REPRODUCTION_" + type + "_RECORD", "ReproductionEvent", event.getId(),
-            Map.of("cattleId", dam.getId(), "occurredAt", occurredAt.toString(), "seed", true));
+            Map.of("cattleId", dam.getId(), "occurredAt", occurredAt.toString()));
         return event;
     }
 
@@ -143,7 +145,7 @@ class ScenarioReproductionSeed {
         episode.setCloseReason("CALVED");
         episode.setClosedDate(date);
         reminders.calvingRecorded(dam, birth.getId(), at);
-        Pen pen = em.createQuery("select p from Pen p where p.farm=:farm and p.code='DEMO-CALF'", Pen.class).setParameter("farm", farm).getSingleResult();
+        Pen pen = em.createQuery("select p from Pen p where p.farm=:farm and p.code='BE-01'", Pen.class).setParameter("farm", farm).getSingleResult();
         ProductionPurpose purpose = em.createQuery("select p from ProductionPurpose p where p.farm=:farm and p.purposeType=:type", ProductionPurpose.class)
             .setParameter("farm", farm).setParameter("type", PurposeType.UNDECIDED).setMaxResults(1).getSingleResult();
         Sex sex = index == 149 ? Sex.FEMALE : Sex.MALE;
@@ -156,7 +158,7 @@ class ScenarioReproductionSeed {
         outcome.setWeightUnit("KG");
         outcome.setWeightBasis("MEASURED");
         outcome.setRegistrationState("REGISTERED");
-        outcome.setTagCode(String.format("DEMO-TAG-%04d", index));
+        outcome.setTagCode(ScenarioNames.earTag(index));
         outcome.setBreed(dam.getBreed());
         outcome.setProposedPen(pen);
         outcome.setProposedPurpose(purpose);
@@ -164,7 +166,7 @@ class ScenarioReproductionSeed {
         Cattle calf = new Cattle();
         calf.setFarm(farm);
         calf.setCreatedBy(owner);
-        calf.setDisplayCode(String.format("DEMO-C-%04d", index));
+        calf.setDisplayCode(ScenarioNames.cattle(index));
         calf.setEarTagNumber(outcome.getTagCode());
         calf.setSex(sex);
         calf.setBirthDate(date);
@@ -183,7 +185,7 @@ class ScenarioReproductionSeed {
         outcome.setRegisteredCattle(calf);
         HerdEntryVoucher voucher = new HerdEntryVoucher();
         voucher.setFarm(farm);
-        voucher.setCode("PN-DEMO-BORN-" + index);
+        voucher.setCode(ScenarioNames.entryCode(codes, farm, date));
         voucher.setEntryType(EntryType.FARM_BORN);
         voucher.setEntryDate(date);
         voucher.setStatus(EntryVoucherStatus.POSTED);
@@ -234,12 +236,12 @@ class ScenarioReproductionSeed {
         assignment.setSource(AssignmentSource.HERD_ENTRY);
         assignment.setMovedBy(owner);
         assignment.setRecordedAt(asOf);
-        assignment.setReason("Farm-born registration");
+        assignment.setReason("Xếp chuồng bê mới sinh");
         em.persist(assignment);
         CattleQrTag tag = new CattleQrTag();
         tag.setFarm(farm);
         tag.setCattle(calf);
-        tag.setTagCode(String.format("DEMO-QR-%04d", index));
+        tag.setTagCode(ScenarioNames.qrTag(farm, index));
         tag.setStatus(QrTagStatus.ACTIVE);
         tag.setIssuedBy(owner);
         tag.setIssuedAt(asOf);
@@ -250,12 +252,12 @@ class ScenarioReproductionSeed {
             calfCount = 2;
         }
         em.flush();
-        audit.log(farm, owner, "CALVING_RECORD", "CalvingEvent", birth.getId(), Map.of("damId", dam.getId(), "calfCount", calfCount, "seed", true));
-        audit.log(farm, owner, "ENTRY_POST", "HerdEntryVoucher", voucher.getId(), Map.of("calfId", calf.getId(), "seed", true));
+        audit.log(farm, owner, "CALVING_RECORD", "CalvingEvent", birth.getId(), Map.of("damId", dam.getId(), "calfCount", calfCount));
+        audit.log(farm, owner, "ENTRY_POST", "HerdEntryVoucher", voucher.getId(), Map.of("calfId", calf.getId()));
     }
 
     private void addPendingTwin(Farm farm, Cattle dam, CalvingEvent birth, ProductionPurpose purpose) {
-        Pen pendingPen = em.createQuery("select p from Pen p where p.farm=:farm and p.code='DEMO-YOUNG'", Pen.class)
+        Pen pendingPen = em.createQuery("select p from Pen p where p.farm=:farm and p.code='BT-01'", Pen.class)
             .setParameter("farm", farm).getSingleResult();
         CalfOutcome pending = new CalfOutcome();
         pending.setCalving(birth);
@@ -266,7 +268,7 @@ class ScenarioReproductionSeed {
         pending.setWeightUnit("KG");
         pending.setWeightBasis("MEASURED");
         pending.setRegistrationState("PENDING_CONFIRMATION");
-        pending.setTagCode("DEMO-PENDING-0064");
+        pending.setTagCode(ScenarioNames.earTag(ScenarioNames.ACTIVE_HERD + ScenarioNames.EXIT_HISTORY + 1));
         pending.setBreed(dam.getBreed());
         pending.setProposedPen(pendingPen);
         pending.setProposedPurpose(purpose);
@@ -278,7 +280,7 @@ class ScenarioReproductionSeed {
     void validate(Farm farm) {
         long linked = em.createQuery("""
             select count(e) from HerdEntry e
-            where e.farm=:farm and e.cattle.displayCode in ('DEMO-C-0148','DEMO-C-0149','DEMO-C-0150')
+            where e.farm=:farm and e.cattle.displayCode in ('BC-000148','BC-000149','BC-000150')
               and e.source=:source and e.voucher.entryType=:type and e.calfOutcome.registeredCattle=e.cattle
               and e.cattle.dam=e.calfOutcome.calving.dam
               and e.cattle.sire=e.calfOutcome.calving.episode.linkedBreeding.sire and e.entryDate=e.cattle.birthDate
@@ -290,7 +292,7 @@ class ScenarioReproductionSeed {
         long validEpisodes = em.createQuery("""
             select count(distinct p.cattle.id) from PregnancyEpisode p
             where p.cattle.farm=:farm and p.cattle.displayCode in
-              ('DEMO-C-0063','DEMO-C-0064','DEMO-C-0065','DEMO-C-0066','DEMO-C-0067','DEMO-C-0068')
+              ('BC-000063','BC-000064','BC-000065','BC-000066','BC-000067','BC-000068')
               and p.confirmingCheck.result='PREGNANT' and p.confirmingCheck.linkedEvent=p.linkedBreeding
               and p.linkedBreeding.type='BREEDING' and p.confirmingCheck.eventTime>p.linkedBreeding.eventTime
               and p.expectedBasis='CONFIRMED'
@@ -301,7 +303,7 @@ class ScenarioReproductionSeed {
         }
         long calvings = em.createQuery("""
             select count(distinct c.dam.id) from CalvingEvent c
-            where c.dam.farm=:farm and c.dam.displayCode in ('DEMO-C-0064','DEMO-C-0065','DEMO-C-0066')
+            where c.dam.farm=:farm and c.dam.displayCode in ('BC-000064','BC-000065','BC-000066')
               and c.episode.cattle=c.dam and c.episode.status='CALVED' and c.birthTime>c.episode.confirmingCheck.eventTime
             """, Long.class)
             .setParameter("farm", farm).getSingleResult();
@@ -310,7 +312,7 @@ class ScenarioReproductionSeed {
         }
         long negative = em.createQuery("""
             select count(e) from ReproductionEvent e
-            where e.cattle.farm=:farm and e.cattle.displayCode='DEMO-C-0069'
+            where e.cattle.farm=:farm and e.cattle.displayCode='BC-000069'
               and e.type='PREGNANCY_CHECK' and e.result='NOT_PREGNANT'
               and e.linkedEvent.type='BREEDING' and e.eventTime>e.linkedEvent.eventTime
             """, Long.class)
@@ -322,6 +324,6 @@ class ScenarioReproductionSeed {
 
     private Cattle animal(Farm farm, int index) {
         return em.createQuery("select c from Cattle c where c.farm=:farm and c.displayCode=:code", Cattle.class)
-            .setParameter("farm", farm).setParameter("code", String.format("DEMO-C-%04d", index)).getSingleResult();
+            .setParameter("farm", farm).setParameter("code", ScenarioNames.cattle(index)).getSingleResult();
     }
 }

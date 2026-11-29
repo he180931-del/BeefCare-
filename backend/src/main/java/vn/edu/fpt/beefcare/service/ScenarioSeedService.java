@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.fpt.beefcare.domain.*;
@@ -24,6 +25,7 @@ import vn.edu.fpt.beefcare.domain.enumeration.*;
 public class ScenarioSeedService {
     public static final String SCENARIO_KEY = "BEEFCARE_REVIEW_DEMO";
     public static final int VERSION = 1;
+    static final String DEMO_FARM = "Trang trại bò Ba Vì";
     private static final ZoneId DEMO_ZONE = FarmTimeZones.OFFSET;
 
     private final EntityManager em;
@@ -31,22 +33,37 @@ public class ScenarioSeedService {
     private final StarterCatalogueService starters;
     private final ScenarioReproductionSeed reproduction;
     private final ScenarioExitHistorySeed exitHistory;
+    private static final String COMPLETED_MESSAGE =
+        "Population, growth, vaccination, health, reproduction, confirmed exit history, FE-23 feed history and voucher payments.";
     private final ScenarioFeedSeed feed;
+    private final ScenarioPaymentSeed payments;
+    private final ScenarioAccountSeed accounts;
+    private final ScenarioExtraFarmsSeed extraFarms;
     private final String asOfOverride;
     private final String ownerEmail;
+    private final String accountPassword;
+    private final CodeSequenceService codes;
+    private final ScenarioSubscriptionSeed subscriptions;
 
     public ScenarioSeedService(EntityManager em, FarmClock clock, StarterCatalogueService starters, ScenarioReproductionSeed reproduction,
-                               ScenarioExitHistorySeed exitHistory,
+                               ScenarioExitHistorySeed exitHistory, PasswordEncoder encoder, CodeSequenceService codes, ScenarioSubscriptionSeed subscriptions,
                                @Value("${beefcare.demo-seed.as-of:}") String asOfOverride,
-                               @Value("${beefcare.demo-seed.owner-email:owner@beefcare.test}") String ownerEmail) {
+                               @Value("${beefcare.demo-seed.owner-email:" + ScenarioAccountSeed.OWNER_EMAIL + "}") String ownerEmail,
+                               @Value("${beefcare.demo-seed.account-password:}") String accountPassword) {
         this.em = em;
         this.clock = clock;
         this.starters = starters;
         this.reproduction = reproduction;
         this.exitHistory = exitHistory;
-        this.feed = new ScenarioFeedSeed(em);
+        this.codes = codes;
+        this.subscriptions = subscriptions;
+        this.feed = new ScenarioFeedSeed(em, codes);
+        this.payments = new ScenarioPaymentSeed(em);
+        this.accounts = new ScenarioAccountSeed(em, encoder);
+        this.extraFarms = new ScenarioExtraFarmsSeed(em, starters, clock, codes);
         this.asOfOverride = asOfOverride;
         this.ownerEmail = ownerEmail;
+        this.accountPassword = accountPassword == null ? "" : accountPassword;
     }
 
     public Instant asOf() {
@@ -90,17 +107,27 @@ public class ScenarioSeedService {
         if (previous != null && "FOUNDATION".equals(previous.getStatus())) {
             throw new IllegalStateException("Legacy FOUNDATION cannot be upgraded automatically: posted purchase entries require reconciliation; no rows changed");
         }
+        // Named accounts (Owner, Managers, Technicians, CS, PM, SA) with the shared password given at run time.
+        if ("APPLY".equals(normalized) && !accountPassword.isEmpty()) {
+            Instant accountsAt = previous == null ? asOf : previous.getAsOf();
+            accounts.ensureAccounts(accountPassword, accountsAt);
+            // The named Owner is also Manager of one other farm and Technician of another.
+            extraFarms.ensure(ScenarioAccountSeed.OWNER_EMAIL, accountsAt);
+        }
         if ("APPLY".equals(normalized) && previous != null && ("REPRODUCTION".equals(previous.getStatus()) || "EXIT_HISTORY".equals(previous.getStatus()) || "FEED_HISTORY".equals(previous.getStatus()))) {
             if (asOfOverride != null && !asOfOverride.isBlank() && !asOf.equals(previous.getAsOf())) throw new IllegalStateException("Scenario as-of differs; reset is unsupported");
             Farm existing = em.find(Farm.class, Long.valueOf(previous.getFarmIds()));
             if (existing == null) throw new IllegalStateException("Scenario farm missing");
+            accounts.ensureMemberships(existing, previous.getAsOf(), clock);
+            if (!accountPassword.isEmpty()) subscriptions.ensure(previous.getAsOf(), ScenarioAccountSeed.PM_EMAIL);
             validatePopulation(existing);
             reproduction.validate(existing);
             if ("REPRODUCTION".equals(previous.getStatus())) {
                 exitHistory.create(existing, owner(), previous.getAsOf());
                 feed.create(existing, owner(), previous.getAsOf(), clock);
+                payments.ensure(existing, owner(), previous.getAsOf(), clock);
                 previous.setStatus("FEED_HISTORY");
-                previous.setMessage("Population, growth, vaccination, health, reproduction, confirmed exit history and FE-23 feed history.");
+                previous.setMessage(COMPLETED_MESSAGE);
                 previous.setCompletedAt(clock.now());
                 em.flush();
                 return new SeedResult("APPLIED", previous.getAsOf(), previous.getId(), previous.getMessage());
@@ -108,13 +135,21 @@ public class ScenarioSeedService {
             exitHistory.validate(existing);
             if ("EXIT_HISTORY".equals(previous.getStatus())) {
                 feed.create(existing, owner(), previous.getAsOf(), clock);
+                payments.ensure(existing, owner(), previous.getAsOf(), clock);
                 previous.setStatus("FEED_HISTORY");
-                previous.setMessage("Population, growth, vaccination, health, reproduction, confirmed exit history and FE-23 feed history.");
+                previous.setMessage(COMPLETED_MESSAGE);
                 previous.setCompletedAt(clock.now());
                 em.flush();
                 return new SeedResult("APPLIED", previous.getAsOf(), previous.getId(), previous.getMessage());
             }
             feed.validate(existing, previous.getAsOf(), clock);
+            // A FEED_HISTORY ledger seeded before payments existed gets them once; afterwards APPLY is a no-op.
+            if (payments.ensure(existing, owner(), previous.getAsOf(), clock)) {
+                previous.setMessage(COMPLETED_MESSAGE);
+                previous.setCompletedAt(clock.now());
+                em.flush();
+                return new SeedResult("APPLIED", previous.getAsOf(), previous.getId(), previous.getMessage());
+            }
             return new SeedResult("NOOP", previous.getAsOf(), previous.getId(), "Scenario validated.");
         }
         if ("VALIDATE".equals(normalized)) {
@@ -127,19 +162,22 @@ public class ScenarioSeedService {
             if ("REPRODUCTION".equals(previous.getStatus())) {
                 exitHistory.create(existingFarm, owner(), previous.getAsOf());
                 feed.create(existingFarm, owner(), previous.getAsOf(), clock);
+                payments.ensure(existingFarm, owner(), previous.getAsOf(), clock);
                 previous.setStatus("FEED_HISTORY");
-                previous.setMessage("Population, growth, vaccination, health, reproduction, confirmed exit history and FE-23 feed history.");
+                previous.setMessage(COMPLETED_MESSAGE);
                 previous.setCompletedAt(clock.now());
                 em.flush();
             } else {
                 exitHistory.validate(existingFarm);
                 if ("EXIT_HISTORY".equals(previous.getStatus())) {
                     feed.create(existingFarm, owner(), previous.getAsOf(), clock);
+                    payments.ensure(existingFarm, owner(), previous.getAsOf(), clock);
                     previous.setStatus("FEED_HISTORY");
-                    previous.setMessage("Population, growth, vaccination, health, reproduction, confirmed exit history and FE-23 feed history.");
+                    previous.setMessage(COMPLETED_MESSAGE);
                     previous.setCompletedAt(clock.now());
                 } else {
                     feed.validate(existingFarm, previous.getAsOf(), clock);
+                    if (payments.ensure(existingFarm, owner(), previous.getAsOf(), clock)) previous.setMessage(COMPLETED_MESSAGE);
                 }
             }
             return new SeedResult("VALIDATED", previous.getAsOf(), previous.getId(), "Demo population validation passed.");
@@ -153,6 +191,7 @@ public class ScenarioSeedService {
         AppUser owner = owner();
         if (previous != null) throw new IllegalStateException("Incomplete scenario ledger requires investigation");
         Farm farm = ensureFarm(owner, asOf);
+        accounts.ensureMemberships(farm, asOf, clock);
         ensurePens(farm, owner, asOf);
         ensurePopulation(farm, owner, asOf);
         reproduction.create(farm, owner, asOf);
@@ -161,8 +200,13 @@ public class ScenarioSeedService {
         ensureHealth(farm, owner, asOf);
         exitHistory.create(farm, owner, asOf);
         feed.create(farm, owner, asOf, clock);
+        payments.ensure(farm, owner, asOf, clock);
+        if (!accountPassword.isEmpty()) subscriptions.ensure(asOf, ScenarioAccountSeed.PM_EMAIL);
+        // Cattle and QR codes are fixed by the scenario; the application's next ones follow them (BC-000163, QR-<farm>-000151).
+        ScenarioNames.sequenceAtLeast(em, farm, vn.edu.fpt.beefcare.domain.enumeration.CodeType.CATTLE, 0, ScenarioNames.ACTIVE_HERD + ScenarioNames.EXIT_HISTORY);
+        ScenarioNames.sequenceAtLeast(em, farm, vn.edu.fpt.beefcare.domain.enumeration.CodeType.QR_TAG, 0, ScenarioNames.ACTIVE_HERD);
         run.setFarmIds(String.valueOf(farm.getId()));
-        run.setMessage("Population, growth, vaccination, health, reproduction, confirmed exit history and FE-23 feed history.");
+        run.setMessage(COMPLETED_MESSAGE);
         em.persist(run);
         em.flush();
         validatePopulation(farm);
@@ -176,18 +220,19 @@ public class ScenarioSeedService {
     private AppUser owner() {
         return em.createQuery("select a from AppUser a where lower(a.email)=:email", AppUser.class)
             .setParameter("email", ownerEmail.trim().toLowerCase(Locale.ROOT)).getResultStream().findFirst()
-            .orElseThrow(() -> new IllegalStateException("Demo seed owner account does not exist: " + ownerEmail));
+            .orElseThrow(() -> new IllegalStateException("Demo seed owner account does not exist: " + ownerEmail
+                + " (set DEMO_SEED_ACCOUNT_PASSWORD to create the scenario accounts, or DEMO_SEED_OWNER_EMAIL to an existing account)"));
     }
 
     private Farm ensureFarm(AppUser owner, Instant asOf) {
         Farm farm = em.createQuery("select f from Farm f where f.name=:name", Farm.class)
-            .setParameter("name", "BeefCare Review Demo Farm").getResultStream().findFirst().orElse(null);
+            .setParameter("name", DEMO_FARM).getResultStream().findFirst().orElse(null);
         if (farm != null) throw new IllegalStateException("Farm name exists without a scenario ledger; refusing to adopt it");
         if (farm == null) {
             farm = new Farm();
-            farm.setName("BeefCare Review Demo Farm");
+            farm.setName(DEMO_FARM);
             farm.setLocation("Ba Vì, Hà Nội");
-            farm.setContact("demo@beefcare.local");
+            farm.setContact(owner.getPhone() == null ? owner.getEmail() : owner.getPhone());
             farm.setContactPerson(owner.getFullName());
             farm.setContactPhone(owner.getPhone());
             farm.setProvince("Hà Nội");
@@ -195,7 +240,7 @@ public class ScenarioSeedService {
             farm.setServiceStatus("ACTIVE");
             farm.setTimeZone(FarmTimeZones.DEFAULT);
             farm.setExpectedHerdSize("150");
-            farm.setOperatingNotes("Scenario seed BEEFCARE_REVIEW_DEMO v1. Source data is synthetic and owned by the demo seed.");
+            farm.setOperatingNotes("Trại vỗ béo và nuôi bò cái sinh sản, 5 chuồng. Cho ăn 2 cữ: 6 giờ 30 và 15 giờ 30.");
             em.persist(farm);
             em.flush();
             starters.create(farm, owner, java.util.Set.of("LAISIND", "ZEBU-D", "BRAHMAN-D"));
@@ -211,32 +256,32 @@ public class ScenarioSeedService {
         if (!member) {
             FarmMembership membership = new FarmMembership();
             membership.setFarm(farm); membership.setUser(owner); membership.setRole("OWNER"); membership.setStatus("ACTIVE");
-            membership.setEffectiveDate(clock.toFarmDate(asOf)); membership.setJoinedAt(asOf); membership.setChangeReason("Demo seed");
+            membership.setEffectiveDate(clock.toFarmDate(asOf)); membership.setJoinedAt(asOf);
             em.persist(membership);
         }
         return finalFarm;
     }
 
     private void ensurePens(Farm farm, AppUser owner, Instant asOf) {
-        List<String> codes = List.of("DEMO-FAT-A", "DEMO-FAT-B", "DEMO-BREED-A", "DEMO-CALF", "DEMO-YOUNG");
         int[] capacities = {40, 40, 45, 20, 20};
-        for (int i = 0; i < codes.size(); i++) {
-            String code = codes.get(i);
+        for (int i = 0; i < ScenarioNames.PENS.size(); i++) {
+            String code = ScenarioNames.PENS.get(i);
             if (em.createQuery("select count(p) from Pen p where p.farm.id=:farm and p.code=:code", Long.class)
                 .setParameter("farm", farm.getId()).setParameter("code", code).getSingleResult() > 0) continue;
-            Pen pen = new Pen(); pen.setFarm(farm); pen.setCode(code); pen.setName(code.replace("DEMO-", "Demo "));
-            pen.setCapacity(capacities[i]); pen.setStatus(ActiveStatus.ACTIVE); pen.setStatusEffectiveDate(clock.toFarmDate(asOf));
-            pen.setDescription("Scenario seed pen"); pen.setCreatedBy(owner); pen.setCreatedAt(asOf); pen.setUpdatedAt(asOf); em.persist(pen);
+            Pen pen = new Pen(); pen.setFarm(farm); pen.setCode(code); pen.setName(ScenarioNames.penName(code));
+            pen.setCapacity(capacities[i]); pen.setStatus(ActiveStatus.ACTIVE); pen.setStatusEffectiveDate(clock.toFarmDate(asOf).minusDays(400));
+            pen.setDescription(ScenarioNames.penName(code)); pen.setCreatedBy(owner); pen.setCreatedAt(asOf); pen.setUpdatedAt(asOf); em.persist(pen);
         }
         em.flush();
     }
 
     private void ensurePopulation(Farm farm, AppUser owner, Instant asOf) {
-        long existing = em.createQuery("select count(c) from Cattle c where c.farm.id=:farm and c.displayCode like 'DEMO-C-%'", Long.class)
+        long existing = em.createQuery("select count(c) from Cattle c where c.farm.id=:farm and " + ScenarioNames.activeHerd("c"), Long.class)
             .setParameter("farm", farm.getId()).getSingleResult();
         if (existing != 0) throw new IllegalStateException("Unexpected pre-existing scenario cattle");
-        List<Pen> pens = em.createQuery("select p from Pen p where p.farm.id=:farm and p.code in :codes order by p.code", Pen.class)
-            .setParameter("farm", farm.getId()).setParameter("codes", List.of("DEMO-BREED-A", "DEMO-CALF", "DEMO-FAT-A", "DEMO-FAT-B", "DEMO-YOUNG")).getResultList();
+        java.util.Map<String, Pen> pens = new java.util.HashMap<>();
+        em.createQuery("select p from Pen p where p.farm.id=:farm and p.code in :codes", Pen.class)
+            .setParameter("farm", farm.getId()).setParameter("codes", ScenarioNames.PENS).getResultList().forEach(p -> pens.put(p.getCode(), p));
         List<Breed> breeds = em.createQuery("select b from Breed b where b.farm.id=:farm and b.available=true order by b.id", Breed.class)
             .setParameter("farm", farm.getId()).getResultList();
         ProductionPurpose fattening = purpose(farm, PurposeType.FATTENING);
@@ -244,18 +289,21 @@ public class ScenarioSeedService {
         ProductionPurpose sire = purpose(farm, PurposeType.SIRE);
         ProductionPurpose undecided = purpose(farm, PurposeType.UNDECIDED);
         LocalDate today = clock.toFarmDate(asOf);
-        HerdEntryVoucher voucher = em.createQuery("select v from HerdEntryVoucher v where v.farm.id=:farm and v.code='PN-DEMO-0001'", HerdEntryVoucher.class)
-            .setParameter("farm", farm.getId()).getResultStream().findFirst().orElse(null);
-        if (voucher == null) {
-            voucher = new HerdEntryVoucher(); voucher.setFarm(farm); voucher.setCode("PN-DEMO-0001"); voucher.setEntryType(EntryType.PURCHASE);
-            voucher.setEntryDate(today.minusDays(70)); voucher.setPricingBasis(PricingBasis.PER_HEAD); voucher.setStatus(EntryVoucherStatus.POSTED);
-            voucher.setCreatedBy(owner); voucher.setPostedBy(owner); voucher.setCreatedAt(asOf); voucher.setUpdatedAt(asOf); voucher.setPostedAt(asOf);
-            voucher.setQuarantineCertNo("DEMO-QC-2026-001"); voucher.setNote("Synthetic review population"); em.persist(voucher); em.flush();
-        }
-        HerdEntryVoucher breedingVoucher = new HerdEntryVoucher(); breedingVoucher.setFarm(farm); breedingVoucher.setCode("PN-DEMO-0002"); breedingVoucher.setEntryType(EntryType.PURCHASE);
-        breedingVoucher.setEntryDate(today.minusDays(400)); breedingVoucher.setPricingBasis(PricingBasis.PER_HEAD); breedingVoucher.setStatus(EntryVoucherStatus.POSTED);
+        // A posted PURCHASE voucher needs a seller (PostgreSQL ck_entry_purchase_seller; H2 does not run that check).
+        TradingPartner seller = livestockSeller(farm, owner, asOf);
+        // Codes come from the farm's sequences in date order: the breeding stock bought 400 days ago, then the fattening lot.
+        HerdEntryVoucher breedingVoucher = new HerdEntryVoucher(); breedingVoucher.setFarm(farm); breedingVoucher.setEntryType(EntryType.PURCHASE); breedingVoucher.setSeller(seller);
+        breedingVoucher.setEntryDate(today.minusDays(400)); breedingVoucher.setCode(ScenarioNames.entryCode(codes, farm, breedingVoucher.getEntryDate()));
+        breedingVoucher.setPricingBasis(PricingBasis.PER_HEAD); breedingVoucher.setStatus(EntryVoucherStatus.POSTED);
         breedingVoucher.setCreatedBy(owner); breedingVoucher.setPostedBy(owner); breedingVoucher.setCreatedAt(asOf); breedingVoucher.setUpdatedAt(asOf); breedingVoucher.setPostedAt(asOf);
-        breedingVoucher.setNote("Synthetic breeding stock"); em.persist(breedingVoucher); em.flush();
+        breedingVoucher.setQuarantineCertNo("KD-HN-" + breedingVoucher.getEntryDate().getYear() + "-0412"); breedingVoucher.setVehiclePlate("29C-418.62");
+        breedingVoucher.setNote("Bò cái sinh sản và bò đực giống, nhập một lô"); em.persist(breedingVoucher); em.flush();
+        HerdEntryVoucher voucher = new HerdEntryVoucher(); voucher.setFarm(farm); voucher.setEntryType(EntryType.PURCHASE); voucher.setSeller(seller);
+        voucher.setEntryDate(today.minusDays(70)); voucher.setCode(ScenarioNames.entryCode(codes, farm, voucher.getEntryDate()));
+        voucher.setPricingBasis(PricingBasis.PER_HEAD); voucher.setStatus(EntryVoucherStatus.POSTED);
+        voucher.setCreatedBy(owner); voucher.setPostedBy(owner); voucher.setCreatedAt(asOf); voucher.setUpdatedAt(asOf); voucher.setPostedAt(asOf);
+        voucher.setQuarantineCertNo("KD-HN-" + voucher.getEntryDate().getYear() + "-1187"); voucher.setVehiclePlate("29H-073.15");
+        voucher.setNote("Lô bò vỗ béo, bò tơ và bê"); em.persist(voucher); em.flush();
         long lineAmount = 0, breedingAmount = 0;
         for (int i = (int) existing + 1; i <= 147; i++) {
             boolean fat = i <= 60, female = i > 60 && i <= 105, bull = i > 105 && i <= 115, young = i > 115 && i <= 130;
@@ -264,12 +312,13 @@ public class ScenarioSeedService {
             LifeStage stage = fat || female || bull ? LifeStage.ADULT : young ? LifeStage.YOUNG_STOCK : (i % 2 == 0 ? LifeStage.WEANED_CALF : LifeStage.UNWEANED_CALF);
             Sex sex = female ? Sex.FEMALE : Sex.MALE;
             int ageMonths = stage == LifeStage.ADULT ? 30 + (i % 36) : stage == LifeStage.YOUNG_STOCK ? 13 + (i % 10) : stage == LifeStage.WEANED_CALF ? 6 + (i % 5) : 3 + (i % 3);
-            Pen pen = pens.get(female ? 0 : stage == LifeStage.UNWEANED_CALF || stage == LifeStage.WEANED_CALF ? 1 : stage == LifeStage.YOUNG_STOCK ? 4 : (i % 2 == 0 ? 2 : 3));
-            String displayCode = String.format("DEMO-C-%04d", i);
+            Pen pen = pens.get(female ? ScenarioNames.PEN_BREEDING : stage == LifeStage.UNWEANED_CALF || stage == LifeStage.WEANED_CALF ? ScenarioNames.PEN_CALVES
+                : stage == LifeStage.YOUNG_STOCK ? ScenarioNames.PEN_YOUNG : (i % 2 == 0 ? ScenarioNames.PEN_FATTENING_A : ScenarioNames.PEN_FATTENING_B));
+            String displayCode = ScenarioNames.cattle(i);
             if (em.createQuery("select count(c) from Cattle c where c.farm.id=:farm and c.displayCode=:code", Long.class)
                 .setParameter("farm", farm.getId()).setParameter("code", displayCode).getSingleResult() > 0) continue;
             Cattle cattle = new Cattle(); cattle.setFarm(farm); cattle.setCreatedBy(owner); cattle.setDisplayCode(displayCode);
-            cattle.setEarTagNumber(String.format("DEMO-TAG-%04d", i)); cattle.setSex(sex);
+            cattle.setEarTagNumber(ScenarioNames.earTag(i)); cattle.setSex(sex);
             cattle.setBirthDate(today.minusMonths(ageMonths)); cattle.setBirthDateAccuracy(BirthDateAccuracy.ESTIMATED); cattle.setLifeStage(stage);
             cattle.setHerdStatus(HerdStatus.ACTIVE); cattle.setBreed(breeds.get(i % breeds.size())); cattle.setPurpose(purpose); cattle.setDeclaredParity(female ? i % 4 : 0);
             cattle.setCreatedAt(asOf); cattle.setUpdatedAt(asOf); em.persist(cattle); em.flush();
@@ -283,11 +332,18 @@ public class ScenarioSeedService {
             initial.setMeasuredBy(owner); initial.setMethod("OTHER"); initial.setWeightType("ESTIMATED"); initial.setWeightKg(entry.getEntryWeightKg());
             initial.setStatus("VALID"); initial.setSource(Growth.SOURCE_HERD_ENTRY); initial.setHerdEntry(entry); em.persist(initial);
             PenAssignment assignment = new PenAssignment(); assignment.setFarm(farm); assignment.setCattle(cattle); assignment.setPen(pen); assignment.setFromDate(selectedVoucher.getEntryDate());
-            assignment.setSource(AssignmentSource.HERD_ENTRY); assignment.setMovedBy(owner); assignment.setRecordedAt(asOf); assignment.setReason("Initial placement from scenario entry"); em.persist(assignment);
-            CattleQrTag tag = new CattleQrTag(); tag.setFarm(farm); tag.setCattle(cattle); tag.setTagCode(String.format("DEMO-QR-%04d", i)); tag.setStatus(QrTagStatus.ACTIVE); tag.setIssuedBy(owner); tag.setIssuedAt(asOf); tag.setNote("Scenario seed"); em.persist(tag);
+            assignment.setSource(AssignmentSource.HERD_ENTRY); assignment.setMovedBy(owner); assignment.setRecordedAt(asOf); assignment.setReason("Xếp chuồng khi nhập trại"); em.persist(assignment);
+            CattleQrTag tag = new CattleQrTag(); tag.setFarm(farm); tag.setCattle(cattle); tag.setTagCode(ScenarioNames.qrTag(farm, i)); tag.setStatus(QrTagStatus.ACTIVE); tag.setIssuedBy(owner); tag.setIssuedAt(asOf); em.persist(tag);
             if (female || bull) breedingAmount += entry.getLineAmount(); else lineAmount += entry.getLineAmount();
         }
         voucher.setCattleAmount(lineAmount); voucher.setAmountPaid(0L); breedingVoucher.setCattleAmount(breedingAmount); breedingVoucher.setAmountPaid(0L); em.flush();
+    }
+
+    private TradingPartner livestockSeller(Farm farm, AppUser owner, Instant at) {
+        TradingPartner seller = new TradingPartner(); seller.setFarm(farm); seller.setName(ScenarioNames.LIVESTOCK_SELLER); seller.setSeller(true);
+        seller.setContactPhone("0243 3864 215"); seller.setAddress("Ba Vì, Hà Nội");
+        seller.setStatus(ActiveStatus.ACTIVE); seller.setCreatedBy(owner); seller.setCreatedAt(at); seller.setUpdatedAt(at); em.persist(seller); em.flush();
+        return seller;
     }
 
     private ProductionPurpose purpose(Farm farm, PurposeType type) {
@@ -297,17 +353,20 @@ public class ScenarioSeedService {
 
     private void ensureGrowth(Farm farm, AppUser owner, Instant asOf) {
         LocalDate today = clock.toFarmDate(asOf);
-        List<Cattle> cattle = em.createQuery("select c from Cattle c where c.farm.id=:farm and c.displayCode like 'DEMO-C-%' order by c.displayCode", Cattle.class)
+        List<Cattle> cattle = em.createQuery("select c from Cattle c where c.farm.id=:farm and " + ScenarioNames.activeHerd("c") + " order by c.displayCode", Cattle.class)
             .setParameter("farm", farm.getId()).getResultList();
         for (Cattle animal : cattle) {
             long count = em.createQuery("select count(g) from Growth g where g.cattle.id=:cattle and g.status in ('VALID','CORRECTED')", Long.class)
                 .setParameter("cattle", animal.getId()).getSingleResult();
             if (count != 1) throw new IllegalStateException("Unexpected growth history before assessments");
-            int index = Integer.parseInt(animal.getDisplayCode().substring(7));
+            int index = Integer.parseInt(animal.getDisplayCode().substring(3));
             HerdEntry source = em.createQuery("select e from HerdEntry e where e.cattle.id=:id", HerdEntry.class).setParameter("id", animal.getId()).getSingleResult();
             BigDecimal base = source.getEntryWeightKg();
+            // Weighed 60, 20 and 2 days before as-of. RPT-07 needs a weight within 7 days of the period end (weightAt), and
+            // the 30-day dashboard gain needs two weights in the period at least 14 days apart, so both have data on review day.
+            long[] daysBefore = {60L, 20L, 2L};
             for (int measurement = 0; measurement < 3; measurement++) {
-                LocalDate date = today.minusDays(60L - measurement * 25L);
+                LocalDate date = today.minusDays(daysBefore[measurement]);
                 if (source.getSource() == EntrySource.FARM_BORN) {
                     long ageDays = java.time.temporal.ChronoUnit.DAYS.between(source.getEntryDate(), today);
                     date = source.getEntryDate().plusDays(ageDays * (measurement + 1) / 4);
@@ -322,24 +381,25 @@ public class ScenarioSeedService {
                     : BigDecimal.valueOf((measurement + 1) * (animal.getLifeStage() == LifeStage.UNWEANED_CALF ? 7 : animal.getLifeStage() == LifeStage.WEANED_CALF ? 9 : 12));
                 growth.setWeightKg(base.add(gain));
                 growth.setBcsScore(BigDecimal.valueOf(2.5 + ((index + measurement) % 4) * 0.5)); growth.setStatus("VALID");
-                growth.setNote("Scenario seed growth assessment"); em.persist(growth);
+                growth.setNote(measurement == 2 ? "Cân định kỳ cuối tháng" : "Cân định kỳ"); em.persist(growth);
             }
         }
         em.flush();
     }
 
     private void ensureVaccinations(Farm farm, AppUser owner, Instant asOf) {
-        long schedules = em.createQuery("select count(s) from VaccinationSchedule s where s.farm.id=:farm and s.scheduleName like 'DEMO-%'", Long.class)
+        long schedules = em.createQuery("select count(s) from VaccinationSchedule s where s.farm.id=:farm", Long.class)
             .setParameter("farm", farm.getId()).getSingleResult();
         if (schedules >= 4) return;
         List<Vaccine> vaccines = em.createQuery("select v from Vaccine v where v.farm.id=:farm and v.available=true order by v.id", Vaccine.class)
             .setParameter("farm", farm.getId()).getResultList();
-        List<Cattle> cattle = em.createQuery("select c from Cattle c where c.farm.id=:farm and c.displayCode like 'DEMO-C-%' order by c.id", Cattle.class)
+        List<Cattle> cattle = em.createQuery("select c from Cattle c where c.farm.id=:farm and " + ScenarioNames.activeHerd("c") + " order by c.id", Cattle.class)
             .setParameter("farm", farm.getId()).getResultList();
         LocalDate today = clock.toFarmDate(asOf);
+        String[] rounds = {"đợt 1", "đợt 2", "đợt 3", "đợt 4"};
         for (int scheduleNo = (int) schedules; scheduleNo < 4; scheduleNo++) {
             VaccinationSchedule schedule = new VaccinationSchedule(); schedule.setFarm(farm); schedule.setVaccine(vaccines.get(scheduleNo % vaccines.size()));
-            schedule.setScheduleName("DEMO-VAX-" + (scheduleNo + 1)); schedule.setTargetGroup("INDIVIDUALS");
+            schedule.setScheduleName("Tiêm " + schedule.getVaccine().getName() + " " + rounds[scheduleNo] + " năm " + today.getYear()); schedule.setTargetGroup("INDIVIDUALS");
             schedule.setFirstDueDate(scheduleNo == 0 ? today.minusDays(30) : scheduleNo == 1 ? today.minusDays(3) : scheduleNo == 2 ? today : today.plusDays(7)); schedule.setDoseCount(1); schedule.setIntervalDays(365); schedule.setStatus("ACTIVE");
             List<Long> targetIds = new ArrayList<>();
             for (int index = scheduleNo; index < cattle.size(); index += 4) targetIds.add(cattle.get(index).getId());
@@ -350,12 +410,14 @@ public class ScenarioSeedService {
                     .setParameter("schedule", schedule.getId()).setParameter("cattle", animal.getId()).getSingleResult() > 0) continue;
                 LocalDate due = schedule.getFirstDueDate();
                 if (due.isBefore(animal.getBirthDate())) due = animal.getBirthDate();
-                String status = scheduleNo == 0 && (index / 4) % 4 != 0 ? "DONE" : "PLANNED";
+                // The two past-due schedules are mostly given; one dose in eight stays overdue, so "Needs attention today"
+                // shows a handful of overdue doses (about ten) instead of one row for a third of the herd.
+                String status = scheduleNo <= 1 && (index / 4) % 8 != 0 ? "DONE" : "PLANNED";
                 ScheduledDose dose = new ScheduledDose(); dose.setSchedule(schedule); dose.setCattle(animal); dose.setDoseNo(1); dose.setDueDate(due); dose.setStatus(status); em.persist(dose); em.flush();
                 if ("DONE".equals(status)) {
                     Vaccination vaccination = new Vaccination(); vaccination.setCattle(animal); vaccination.setVaccine(schedule.getVaccine()); vaccination.setVaccinationDate(due);
                     vaccination.setAdministeredAt(due.atStartOfDay(FarmTimeZones.OFFSET).toInstant()); vaccination.setEntryTime(vaccination.getAdministeredAt()); vaccination.setSource("ON_FARM");
-                    vaccination.setVaccinator(owner.getFullName()); vaccination.setDose("1 dose"); vaccination.setRoute("INTRAMUSCULAR"); vaccination.setBatchNo("DEMO-BATCH-" + (scheduleNo + 1)); vaccination.setStatus("VALID");
+                    vaccination.setVaccinator(owner.getFullName()); vaccination.setDose("2 ml/con"); vaccination.setRoute("INTRAMUSCULAR"); vaccination.setBatchNo(String.format("LO%02d%02d-%d", due.getMonthValue(), due.getYear() % 100, scheduleNo + 1)); vaccination.setStatus("VALID");
                     vaccination.setWithdrawalDays(0); vaccination.setWithdrawalEndDate(null); vaccination.setVaccineNameSnapshot(schedule.getVaccine().getName());
                     em.persist(vaccination); dose.setVaccination(vaccination); vaccination.setScheduledDose(dose);
                 }
@@ -366,13 +428,13 @@ public class ScenarioSeedService {
 
     private void ensureHealth(Farm farm, AppUser owner, Instant asOf) {
         LocalDate today = clock.toFarmDate(asOf);
-        Medicine medicine = new Medicine(); medicine.setFarm(farm); medicine.setCode("DEMO-MED-01");
-        medicine.setName("Thuốc điều trị mẫu"); medicine.setWithdrawalInfo("14"); medicine.setWithdrawalDays(14); medicine.setAvailable(true); em.persist(medicine);
-        List<Cattle> animals = em.createQuery("select c from Cattle c where c.farm.id=:farm and c.displayCode like 'DEMO-C-%' order by c.displayCode", Cattle.class)
+        Medicine medicine = new Medicine(); medicine.setFarm(farm); medicine.setCode("TH-10");
+        medicine.setName("Oxytetracyclin 20% LA"); medicine.setWithdrawalInfo("14"); medicine.setWithdrawalDays(14); medicine.setAvailable(true); em.persist(medicine);
+        List<Cattle> animals = em.createQuery("select c from Cattle c where c.farm.id=:farm and " + ScenarioNames.activeHerd("c") + " order by c.displayCode", Cattle.class)
             .setParameter("farm", farm.getId()).setMaxResults(12).getResultList();
         for (int i = 0; i < animals.size(); i++) {
             LocalDate opened = today.minusDays(i < 4 ? 40 : i < 8 ? 25 : 3);
-            HealthCase hc = new HealthCase(); hc.setCattle(animals.get(i)); hc.setCaseCode(String.format("HC-DEMO-%04d", i + 1));
+            HealthCase hc = new HealthCase(); hc.setCattle(animals.get(i)); hc.setCaseCode(ScenarioNames.healthCaseCode(codes, farm));
             hc.setOpenedDate(opened); hc.setSeverity("MILD"); hc.setSuspectedDiagnosis("Rối loạn tiêu hóa"); hc.setIsSuspectedContagious(false);
             hc.setStatus(i < 4 ? "CLOSED" : i < 8 ? "CHRONIC" : "OPEN");
             if (i < 4) { hc.setOutcome("RECOVERED"); hc.setClosedDate(opened.plusDays(10)); hc.setClosedAt(opened.plusDays(10).atStartOfDay(DEMO_ZONE).toInstant()); hc.setClosedBy(owner); }
@@ -395,10 +457,11 @@ public class ScenarioSeedService {
     }
 
     private void validatePopulation(Farm farm) {
-        long active = em.createQuery("select count(c) from Cattle c where c.farm.id=:farm and c.herdStatus=:status and c.displayCode like 'DEMO-C-%'", Long.class)
-            .setParameter("farm", farm.getId()).setParameter("status", HerdStatus.ACTIVE).getSingleResult();
-        if (active != 150) throw new IllegalStateException("Demo population validation failed: expected 150 ACTIVE cattle, got " + active);
-        long growth = em.createQuery("select count(g) from Growth g join g.cattle c where c.farm.id=:farm and c.displayCode like 'DEMO-C-%' and g.status in ('VALID','CORRECTED')", Long.class)
+        // The scenario herd is recognised by its fixed codes, whatever has happened to it in the application since.
+        long herd = em.createQuery("select count(c) from Cattle c where c.farm.id=:farm and " + ScenarioNames.activeHerd("c"), Long.class)
+            .setParameter("farm", farm.getId()).getSingleResult();
+        if (herd != ScenarioNames.ACTIVE_HERD) throw new IllegalStateException("Demo population validation failed: expected 150 herd cattle, got " + herd);
+        long growth = em.createQuery("select count(g) from Growth g join g.cattle c where c.farm.id=:farm and " + ScenarioNames.activeHerd("c") + " and g.status in ('VALID','CORRECTED')", Long.class)
             .setParameter("farm", farm.getId()).getSingleResult();
         if (growth < 600) throw new IllegalStateException("Demo population validation failed: expected at least 600 valid growth assessments, got " + growth);
         long invalidDates = em.createQuery("select count(g) from Growth g join HerdEntry e on e.cattle.id=g.cattle.id where e.farm.id=:farm and (g.checkDate < e.entryDate or g.checkDate < g.cattle.birthDate)", Long.class).setParameter("farm", farm.getId()).getSingleResult();
@@ -406,14 +469,14 @@ public class ScenarioSeedService {
         long overcrowded = em.createQuery("select count(p) from Pen p where p.farm.id=:farm and (select count(a) from PenAssignment a where a.pen.id=p.id and a.toDate is null) > p.capacity", Long.class).setParameter("farm", farm.getId()).getSingleResult();
         if (overcrowded != 0) throw new IllegalStateException("Scenario pen capacity exceeded");
         long cases = em.createQuery("select count(h) from HealthCase h where h.cattle.farm.id=:farm", Long.class).setParameter("farm", farm.getId()).getSingleResult();
-        if (cases != 12) throw new IllegalStateException("Expected 12 health cases");
-        long schedules = em.createQuery("select count(s) from VaccinationSchedule s where s.farm.id=:farm and s.scheduleName like 'DEMO-%'", Long.class)
+        if (cases < 12) throw new IllegalStateException("Expected at least 12 health cases");
+        long schedules = em.createQuery("select count(s) from VaccinationSchedule s where s.farm.id=:farm", Long.class)
             .setParameter("farm", farm.getId()).getSingleResult();
         if (schedules < 4) throw new IllegalStateException("Demo population validation failed: expected four vaccination schedules, got " + schedules);
-        long doses = em.createQuery("select count(d) from ScheduledDose d join d.schedule s where s.farm.id=:farm and s.scheduleName like 'DEMO-%'", Long.class)
+        long doses = em.createQuery("select count(d) from ScheduledDose d join d.schedule s where s.farm.id=:farm", Long.class)
             .setParameter("farm", farm.getId()).getSingleResult();
         if (doses < 100) throw new IllegalStateException("Demo population validation failed: expected at least 100 scheduled doses, got " + doses);
-        long records = em.createQuery("select count(v) from Vaccination v join v.cattle c where c.farm.id=:farm and c.displayCode like 'DEMO-C-%' and v.status='VALID'", Long.class)
+        long records = em.createQuery("select count(v) from Vaccination v join v.cattle c where c.farm.id=:farm and " + ScenarioNames.activeHerd("c") + " and v.status='VALID'", Long.class)
             .setParameter("farm", farm.getId()).getSingleResult();
         if (records < 20) throw new IllegalStateException("Demo population validation failed: expected at least 20 vaccination records, got " + records);
     }

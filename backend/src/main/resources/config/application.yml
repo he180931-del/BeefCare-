@@ -39,7 +39,9 @@ beefcare:
     as-of: ${DEMO_SEED_AS_OF:}
     reset: ${DEMO_SEED_RESET:false}
     environment: ${DEMO_SEED_ENVIRONMENT:}
-    owner-email: ${DEMO_SEED_OWNER_EMAIL:owner@beefcare.test}
+    owner-email: ${DEMO_SEED_OWNER_EMAIL:nguyenvanhung@gmail.com}
+    # Shared password of the named scenario accounts; set only for the one-shot run, never committed.
+    account-password: ${DEMO_SEED_ACCOUNT_PASSWORD:}
     exit-after-run: ${DEMO_SEED_EXIT_AFTER_RUN:false}
   security:
     session:
