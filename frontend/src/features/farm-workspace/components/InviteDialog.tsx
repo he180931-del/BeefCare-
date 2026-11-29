@@ -36,7 +36,7 @@ export function InviteDialog({ farmId, farmName, timeZone, active, onClose, onSe
         <Field label="Quyền của vai trò">
           {role
             ? <div className="max-h-48 overflow-y-auto rounded-lg bg-page p-3"><PermissionChecklist role={role} /></div>
-            : <p className="m-0 flex items-center gap-2 text-[13px] text-ink"><input type="checkbox" disabled aria-hidden="true" className="size-3.5" />Chọn vai trò để xem các quyền cố định.</p>}
+            : <p className="m-0 flex items-center gap-2 text-[13px] text-ink"><Icon name="circle-check" size={16} className="text-subtle" />Chọn vai trò để xem các quyền cố định.</p>}
         </Field>
         <Field label="Hết hạn sau" id="invite-validity">
           <Select className="[&_select]:!bg-white" id="invite-validity" value={validityDays} disabled={saving} onChange={(event) => { setValidityDays(Number(event.target.value) as 3 | 7 | 14); setAlternative(null) }}>
@@ -51,7 +51,8 @@ export function InviteDialog({ farmId, farmName, timeZone, active, onClose, onSe
             <Button size="lg" onClick={() => setDiscarding(false)}>{DISCARD_PROMPT.keep}</Button>
             <Button size="lg" variant="danger" onClick={discard}>{DISCARD_PROMPT.discard}</Button>
           </> : <>
-            <Button size="lg" disabled={saving} onClick={close}>Hủy</Button>
+            {/* Hủy là chủ động không mời nữa: đóng ngay. X, Esc và click nền vẫn hỏi lại khi đã nhập (MSG-COM-14). */}
+            <Button size="lg" disabled={saving} onClick={discard}>Hủy</Button>
             {alternative && <Button size="lg" disabled={saving} onClick={() => setAlternative(null)}>Quay lại</Button>}
             {alternative?.kind === 'reactivate'
               ? <Button size="lg" variant="primary" disabled={saving || !active} onClick={() => setReactivating(alternative.member)}>Kích hoạt lại</Button>
