@@ -39,6 +39,26 @@ class FarmDashboardServiceUnitTest {
     }
 
     @Test
+    void needsAttentionRowsShowTheCurrentPenOfTheirCattle() {
+        vn.edu.fpt.beefcare.domain.Pen pen = new vn.edu.fpt.beefcare.domain.Pen();
+        pen.setCode("DEMO-FAT-A");
+        vn.edu.fpt.beefcare.domain.PenAssignment assignment = new vn.edu.fpt.beefcare.domain.PenAssignment();
+        assignment.setPen(pen);
+        Map<String, Object> dose = Map.of("type", "OVERDUE_VACCINATION", "cattleId", 7L, "cattleCode", "DEMO-C-0007");
+        Map<String, Object> unplaced = Map.of("type", "OVERDUE_VACCINATION", "cattleId", 8L, "cattleCode", "DEMO-C-0008");
+        Map<String, Object> noCattle = Map.of("calfOutcomeId", 3L);
+        java.util.HashMap<String, Object> finishing = new java.util.HashMap<>(Map.of("cattleId", 7L));
+        finishing.put("pen", "DEMO-FAT-B");
+
+        List<Map<String, Object>> rows = FarmDashboardService.withCurrentPen(List.of(dose, unplaced, noCattle, finishing), Map.of(7L, assignment));
+
+        assertThat(rows.get(0)).containsEntry("pen", "DEMO-FAT-A").containsEntry("cattleCode", "DEMO-C-0007");
+        assertThat(rows.get(1)).doesNotContainKey("pen");
+        assertThat(rows.get(2)).isSameAs(noCattle);
+        assertThat(rows.get(3)).containsEntry("pen", "DEMO-FAT-B");
+    }
+
+    @Test
     void tc1504WeanedCalfTakesPriorityOverSirePurpose() {
         Cattle bull = new Cattle();
         bull.setSex(Sex.MALE);
