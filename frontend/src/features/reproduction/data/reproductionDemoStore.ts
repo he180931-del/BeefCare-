@@ -48,7 +48,7 @@ const requiredReason = (reason: string) => {
 
 const calculateExpectedDate = expectedCalvingDate
 const RESULT_TEXT = { PREGNANT: 'Có thai', NOT_PREGNANT: 'Không có thai', INCONCLUSIVE: 'Chưa xác định' } as const
-const CHECK_METHOD_TEXT: Record<string, string> = { ULTRASOUND: 'Siêu âm', RECTAL: 'Khám trực tràng', OBSERVATION: 'Quan sát – không lên giống lại', OTHER: 'Khác' }
+const CHECK_METHOD_TEXT: Record<string, string> = { ULTRASOUND: 'Siêu âm', RECTAL: 'Khám trực tràng', OBSERVATION: 'Quan sát lên giống', OTHER: 'Khác' }
 const UPDATE_TEXT = { OBSERVATION: 'Theo dõi', COMPLICATION: 'Biến chứng', LOSS: 'Sẩy thai' } as const
 /** "Có thai · Siêu âm · BS Trần Văn Bình" */
 const checkDetails = (event: ReproductionEvent) => [event.result ? RESULT_TEXT[event.result] : null, event.method ? CHECK_METHOD_TEXT[event.method] ?? event.method : null, event.examiner].filter(Boolean).join(' · ')
@@ -334,7 +334,7 @@ export function createReproductionDemoStore(
       const calving: CalvingRecord = {
         id, birthAt: command.birthAt, recordedAt: now, recorder: 'Trần Quốc Long', attendant: command.attendant,
         dataSource: command.dataSource ?? 'DIRECT_OBSERVATION', pregnancyId: command.pregnancyId ?? null,
-        course: command.course, damCondition: command.damCondition, retainedPlacenta: command.retainedPlacenta,
+        course: command.course, damCondition: command.damCondition, retainedPlacenta: command.retainedPlacenta ?? false,
         calves, status: 'VALID', version: 1,
       }
       profile.calvings.unshift(calving)

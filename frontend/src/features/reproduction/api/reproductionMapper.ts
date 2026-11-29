@@ -29,7 +29,7 @@ export const text = (value: unknown): string | undefined => (typeof value === 's
 const SIGN_LABEL = Object.fromEntries(Object.entries(SIGN_CODE).map(([label, code]) => [code, label])) as Record<string, string>
 const METHOD_IN: Record<string, string> = { NATURAL: 'NATURAL_SERVICE', AI: 'ARTIFICIAL_INSEMINATION' }
 const RESULT_TEXT: Record<string, string> = { PREGNANT: 'Có thai', NOT_PREGNANT: 'Không có thai', INCONCLUSIVE: 'Chưa xác định' }
-const CHECK_METHOD_TEXT: Record<string, string> = { ULTRASOUND: 'Siêu âm', RECTAL: 'Khám trực tràng', OBSERVATION: 'Quan sát – không lên giống lại', OTHER: 'Khác' }
+const CHECK_METHOD_TEXT: Record<string, string> = { ULTRASOUND: 'Siêu âm', RECTAL: 'Khám trực tràng', OBSERVATION: 'Quan sát lên giống', OTHER: 'Khác' }
 const UPDATE_TEXT: Record<string, string> = { OBSERVATION: 'Theo dõi', COMPLICATION: 'Biến chứng', LOSS: 'Sẩy thai' }
 const STATUSES: ReproductiveStatus[] = ['AWAITING_BREEDING', 'IN_ESTRUS', 'BRED', 'PREGNANT', 'POST_CALVING']
 /** "Việc tiếp theo" của A1 (mã) → nhãn cột SCR-38. */
@@ -84,8 +84,9 @@ export function mapCalving(raw: unknown, recorded: { recordedAt: string; recorde
   return {
     id: uid('calving', c.calvingId), birthAt: toFarmLocal(c.at), recordedAt: recorded?.recordedAt ?? '', recorder: recorded?.recorder ?? '',
     attendant: personName(c.attendant) || undefined, dataSource: source(c.source), pregnancyId: num(c.episodeId) === undefined ? null : uid('episode', c.episodeId),
-    course: c.course === 'ASSISTED' || c.course === 'CAESAREAN' ? c.course : 'NORMAL',
-    damCondition: c.damCondition === 'NEEDS_MONITORING' ? 'MONITORING' : c.damCondition === 'CRITICAL' ? 'CRITICAL' : 'GOOD',
+    // D95: lần đẻ ghi mới không có kiểu đẻ / tình trạng bò mẹ – để trống, không tự gán "Bình thường" / "Tốt".
+    course: c.course === 'NORMAL' || c.course === 'ASSISTED' || c.course === 'CAESAREAN' ? c.course : undefined,
+    damCondition: c.damCondition === 'NEEDS_MONITORING' ? 'MONITORING' : c.damCondition === 'CRITICAL' || c.damCondition === 'GOOD' ? c.damCondition : undefined,
     retainedPlacenta: c.retainedPlacenta === true, calves: asRows(c.calves).map((calf) => mapCalf(calf)),
     status: c.status === 'VOIDED' ? 'VOIDED' : 'VALID', corrected: c.corrected === true, version: num(c.version) ?? 0,
   }

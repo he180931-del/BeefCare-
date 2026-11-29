@@ -578,7 +578,8 @@ class ReproductionResourceTest extends HerdEntryTestBase {
 
     @Test
     void tc12_12_13_birthWeightAndSexAreChecked() throws Exception {
-        for (Map<String, Object> bad : List.of(calf("birthWeightKg", 0.5), calf("birthWeightKg", 80.1), calf("weightBasis", null))) {
+        // D95: cân sơ sinh không kèm cơ sở cân được nhận (là cân thực tế); chỉ cân ngoài 1 – 80 kg bị từ chối.
+        for (Map<String, Object> bad : List.of(calf("birthWeightKg", 0.5), calf("birthWeightKg", 80.1))) {
             post_("/calvings", manager, calvingBody(at(0, 6, 0), List.of(calf(), bad)))
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("MSG-FE12-07"))
                 .andExpect(jsonPath("$.params.field").value("calves[1].birthWeightKg"));
@@ -586,6 +587,11 @@ class ReproductionResourceTest extends HerdEntryTestBase {
         post_("/calvings", manager, calvingBody(at(0, 6, 0), List.of(calf("sex", "UNKNOWN"))))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.params.field").value("calves[0].sex"));
         post_("/calvings", manager, calvingBody(at(0, 6, 0), List.of(calf("outcome", "STILLBORN", "sex", "UNKNOWN", "penId", null)))).andExpect(status().isCreated());
+    }
+
+    @Test
+    void d95_aBirthWeightWithoutABasisIsAMeasuredWeight() throws Exception {
+        post_("/calvings", manager, calvingBody(at(0, 6, 0), List.of(calf("weightBasis", null)))).andExpect(status().isCreated());
     }
 
     @Test

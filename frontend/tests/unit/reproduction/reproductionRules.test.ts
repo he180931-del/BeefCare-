@@ -73,9 +73,12 @@ describe('reproduction rules', () => {
     const cow = REPRODUCTION_DEMO.find((row) => row.cattleCode === 'BC-000142')!
     expect(validateReproductionCommand({ type: 'ESTRUS', occurredAt: '2026-11-02T08:00' }, { today: '2026-11-01T12:00', profile: cow }))
       .toContain('Thời điểm sự kiện không được ở tương lai.')
-    expect(validateReproductionCommand({
-      type: 'BREEDING', occurredAt: '2026-10-21T09:00', method: 'ARTIFICIAL_INSEMINATION', sireSource: 'EXTERNAL',
-    }, { today: '2026-11-01T12:00', profile: cow })).toContain('Nhập giống bò đực hoặc giống tinh ngoài trại.')
+    const breeding = (patch: object) => validateReproductionCommand({ type: 'BREEDING', occurredAt: '2026-10-21T09:00', ...patch } as never, { today: '2026-11-01T12:00', profile: cow })
+    // D95: thụ tinh nhân tạo bắt buộc giống tinh, không xét nguồn đực giống.
+    expect(breeding({ method: 'ARTIFICIAL_INSEMINATION', sireSource: 'FARM' })).toContain('Chọn giống tinh.')
+    expect(breeding({ method: 'ARTIFICIAL_INSEMINATION', sireSource: 'FARM' })).not.toContain('Chọn bò đực giống trong trại.')
+    expect(breeding({ method: 'NATURAL_SERVICE', sireSource: 'FARM' })).toContain('Chọn bò đực giống trong trại.')
+    expect(breeding({ method: 'NATURAL_SERVICE', sireSource: 'EXTERNAL' })).toContain('Chọn giống đực giống.')
   })
 
   it('validates live calf fields and prevents duplicate ear tags', () => {

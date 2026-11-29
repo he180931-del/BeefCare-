@@ -1300,3 +1300,17 @@ API A1 (`GET /growth`): thêm `scopeCount`, `weighingIntervalDays`, `averageAdg`
 5. **Ngày đo thay Thời điểm đo:** không chọn giờ phút, mặc định hôm nay. Đo hôm nay thì tự lấy giờ hiện tại; chọn ngày trước đó thì lấy đầu ngày (không biết giờ thật). Popup sửa giữ nguyên thời điểm cũ khi không đổi ngày. Lịch sử đo hiện giờ khi có; lần đo chỉ có ngày (00:00) chỉ hiện ngày; cột "Thay đổi" so với lần trước cùng ngày ghi giờ khi có, không có giờ thì ghi "lần trước cùng ngày".
 
 API A3 / A4 `Measurement`: bỏ `method`, `heartGirthCm`, `bodyLengthCm` (backend bỏ qua nếu client cũ vẫn gửi). Không đổi DB; cột `heart_girth_cm`, `body_length_cm` giữ cho bản ghi cũ.
+### D95 — FE-11 / FE-12: popup Ghi phối giống và Ghi khám thai gọn, ẩn / hiện theo lựa chọn (29/11/2026)
+
+1. **Phối tự nhiên:** hiện "Nguồn đực giống" (mặc định Trong trại). Trong trại → "Đực giống trong trại *" (bò đực ACTIVE của trại). Ngoài trại → "Giống đực giống *". Không hiện mã tinh, nhà cung cấp; backend không lưu hai trường này cho phối tự nhiên.
+2. **Thụ tinh nhân tạo:** không hiện nguồn đực giống – backend luôn lưu `EXTERNAL` (tinh từ ngoài trại), bỏ qua `sireSource` / `sireCattleId` client gửi. Hiện "Giống tinh *" (bắt buộc), "Mã ống tinh / lô tinh", "Nhà cung cấp tinh".
+3. Tách nhãn "Giống tinh / đực giống" thành hai ô riêng theo phương pháp; chỉ gửi các trường đang hiện.
+4. **Người thực hiện:** ô chọn thành viên, mặc định tài khoản đang đăng nhập; mục "Khác (nhập tên)" mở ô nhập tên người ngoài.
+5. **Sửa lần phối:** thụ tinh nhân tạo không được gắn bò đực trong trại (`sireSource` không hợp lệ); đổi sang phối tự nhiên thì bỏ mã tinh và nhà cung cấp.
+6. **Ghi chú** ở popup Ghi phối giống và Ghi khám thai đồng bộ với các popup khác: ô nhiều dòng, "Tối đa 500 ký tự", trải hết chiều ngang.
+7. **Nút "Thêm"** ở tab Sinh sản ẩn khi mọi thao tác trong menu (Ghi khám thai, Ghi sự kiện đẻ) đã có nút riêng – không mở menu rỗng.
+8. **Popup Ghi khám thai (FE-12):** kết quả chỉ còn Có thai / Không có thai (bỏ "Chưa xác định"; bản ghi cũ vẫn đọc được, popup Sửa không cho chọn lại); phương pháp `OBSERVATION` đổi nhãn thành "Quan sát lên giống"; người khám là ô chọn như Người thực hiện; bỏ ô "Cơ sở ngày dự kiến đẻ" (cơ sở đã ở dòng phụ của Ngày dự kiến đẻ); số tháng chửa và ngày dự kiến đẻ chỉ hiện khi Có thai.
+9. **Ô chọn người** (Người thực hiện, Người khám, Người đỡ đẻ) chỉ hiện tên thành viên, không kèm chức vụ.
+10. **Trang Ghi sự kiện đẻ (FE-12 SCR-40):** bỏ "Sót nhau", "Kiểu đẻ", "Tình trạng bò mẹ sau đẻ" và "Cơ sở cân" của bê; người đỡ đẻ là ô chọn mặc định tài khoản đang dùng. Ô "Mã thẻ tai / QR" đổi nhãn thành "Số thẻ tai", bỏ chú thích dưới ô. Bố cục: khối thông tin một hàng 4 ô (Bò mẹ · Thai liên kết · Thời điểm đẻ · Người đỡ đẻ); mỗi bê hàng 1 Kết quả · Giới tính · Cân sơ sinh · Hình thức đăng ký, hàng 2 (bê sống) Mã thẻ · Chuồng · Giống · Mục đích. Cân sơ sinh không kèm cơ sở là cân thực tế (backend mặc định `MEASURED`). Lần đẻ mới để trống kiểu đẻ / tình trạng bò mẹ (migration mới `20261129000200` bỏ NOT NULL, không gán sẵn "Bình thường" / "Tốt"); sót nhau lưu `false`. Popup Sửa lần đẻ (tab Sinh sản và dòng thời gian) chỉ còn sửa thời điểm đẻ, người đỡ đẻ; sửa cân bê thì cơ sở là cân thực tế. Bản ghi cũ giữ nguyên các giá trị đã có.
+
+API A4 giữ nguyên trường; chỉ đổi quy tắc bắt buộc theo phương pháp. Không đổi DB.

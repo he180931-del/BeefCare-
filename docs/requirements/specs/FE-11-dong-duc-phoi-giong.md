@@ -67,11 +67,12 @@
 | Thời điểm phối | Ngày giờ | Có | Không tương lai; không trước lần động dục liên kết | Popup |
 | Nguồn dữ liệu | Enum | — | Quan sát trực tiếp (mặc định) / Sổ trại / Báo cáo bên ngoài | Popup |
 | Phương pháp | Enum | Có | `NATURAL` (Phối tự nhiên) / `AI` (Thụ tinh nhân tạo) | Popup |
-| Nguồn đực giống | Enum | Có | `INTERNAL` (Trong trại) / `EXTERNAL` (Bên ngoài) | Popup |
-| Đực giống trong trại | Bò | Có khi INTERNAL | Bò **đực**, ACTIVE, **khác con**, cùng trại | GBR-48 |
-| Giống đực / giống tinh | Chuỗi hoặc giống | Có khi EXTERNAL | — | Popup |
-| Mã cọng / lô tinh | Chuỗi | Không | ≤ 50 (AI) | Popup |
-| Nhà cung cấp tinh | Chuỗi | Không | ≤ 100 (AI) | Popup |
+| Nguồn đực giống | Enum | Có khi NATURAL | `INTERNAL` (Trong trại) / `EXTERNAL` (Bên ngoài). D95: AI không chọn – luôn `EXTERNAL` | Popup, D95 |
+| Đực giống trong trại | Bò | Có khi NATURAL + INTERNAL | Bò **đực**, ACTIVE, **khác con**, cùng trại | GBR-48 |
+| Giống đực giống | Chuỗi hoặc giống | Có khi NATURAL + EXTERNAL | — | Popup, D95 |
+| Giống tinh | Chuỗi hoặc giống | Có khi AI | — | Popup, D95 |
+| Mã cọng / lô tinh | Chuỗi | Không | ≤ 50; chỉ AI (phối tự nhiên không lưu) | Popup, D95 |
+| Nhà cung cấp tinh | Chuỗi | Không | ≤ 100; chỉ AI (phối tự nhiên không lưu) | Popup, D95 |
 | Người thực hiện | Thành viên hoặc tên ngoài (dẫn tinh viên) | Không | Tên ngoài ≤ 100 | Popup |
 | Động dục liên kết | Tham chiếu | Không | Động dục VALID của bò trong 72 giờ gần nhất | Popup, GBR-50 |
 | Ngày đẻ dự kiến (tạm tính) | Suy ra | — | Thời điểm phối + thời gian mang thai (tham số, mặc định 283 ngày) | GBR-53 |
@@ -147,7 +148,7 @@ E1 thiếu thời điểm → MSG-COM-06 · E2 → MSG-COM-07 / 15 · E3 bò EXI
 
 ### UC-FE11-03 Ghi phối giống
 1. Popup: bò cái (tiêu đề có số lần phối trong chu kỳ), điều kiện phối, động dục liên kết đề xuất.
-2. Nhập thời điểm phối, nguồn dữ liệu, phương pháp, nguồn đực giống.
+2. Nhập thời điểm phối, phương pháp. D95: Phối tự nhiên → chọn nguồn đực giống (Trong trại → đực giống trong trại; Ngoài trại → giống đực giống). Thụ tinh nhân tạo → giống tinh (bắt buộc), mã tinh, nhà cung cấp.
 3. Trong trại → chọn bò đực; Bên ngoài / AI → giống, mã cọng tinh, nhà cung cấp.
 4. Người thực hiện, ghi chú; hệ thống hiện ngày đẻ tạm tính.
 5. **Lưu phối giống** → kiểm R-11-01, R-11-04, R-11-05 → lưu → Đã phối, REM-03 → MSG-FE11-02.
@@ -223,14 +224,15 @@ SCR-38 → bấm dòng → SCR-39 của bò cái.
 | 4 | Bred at / Thời điểm phối | Ngày giờ | * | Không tương lai, không trước động dục liên kết | — | MSG-COM-06, MSG-COM-07, MSG-FE11-10 |
 | 5 | Data source / Nguồn dữ liệu | Radio (thu gọn) | — | Quan sát trực tiếp / Sổ trại / Báo cáo bên ngoài | Quan sát trực tiếp | — |
 | 6 | Method / Phương pháp | Radio | * | Phối tự nhiên / Thụ tinh nhân tạo | — | MSG-COM-06 |
-| 7 | Sire source / Nguồn đực giống | Radio | * | Trong trại / Bên ngoài | — | MSG-COM-06 |
-| 8 | Farm sire / Đực giống trong trại | Dropdown | * khi Trong trại | Bò đực ACTIVE của trại | — | MSG-COM-06, MSG-FE11-04 |
-| 9 | Sire breed / semen breed / Giống đực / giống tinh | Ô chữ hoặc giống | * khi Bên ngoài | — | — | MSG-COM-06 |
-| 10 | Semen straw / batch code / Mã cọng / lô tinh | Ô chữ | — | ≤ 50 (AI) | — | MSG-COM-10 |
-| 11 | Semen supplier / Nhà cung cấp tinh | Ô chữ | — | ≤ 100 (AI) | — | MSG-COM-10 |
-| 12 | Performed by / Người thực hiện | Dropdown hoặc chữ | — | Thành viên hoặc tên ngoài ≤ 100 | — | MSG-COM-10 |
+| 7 | Sire source / Nguồn đực giống | Radio | * | D95: chỉ hiện khi Phối tự nhiên; Trong trại / Ngoài trại | Trong trại | MSG-COM-06 |
+| 8 | Farm sire / Đực giống trong trại | Dropdown | * | Chỉ hiện khi Phối tự nhiên + Trong trại; bò đực ACTIVE của trại | — | MSG-COM-06, MSG-FE11-04 |
+| 9a | Sire breed / Giống đực giống | Dropdown giống | * | D95: chỉ hiện khi Phối tự nhiên + Ngoài trại (tách khỏi "Giống tinh") | — | MSG-COM-06 |
+| 9b | Semen breed / Giống tinh | Dropdown giống | * | D95: chỉ hiện khi Thụ tinh nhân tạo | — | MSG-COM-06 |
+| 10 | Semen straw / batch code / Mã cọng / lô tinh | Ô chữ | — | Chỉ hiện khi Thụ tinh nhân tạo; ≤ 50 | — | MSG-COM-10 |
+| 11 | Semen supplier / Nhà cung cấp tinh | Ô chữ | — | Chỉ hiện khi Thụ tinh nhân tạo; ≤ 100 | — | MSG-COM-10 |
+| 12 | Performed by / Người thực hiện | Dropdown | — | D95: chọn thành viên; mục "Khác (nhập tên)" mở ô nhập tên người ngoài ≤ 100 | Tài khoản đang đăng nhập | MSG-COM-10 |
 | 13 | Expected calving date (tentative) / Ngày đẻ dự kiến (tạm tính) | Chỉ đọc | — | Thời điểm phối + thời gian mang thai | — | MSG-FE11-08 khi thiếu tham số |
-| 14 | Note / Ghi chú | Ô chữ dài | — | ≤ 500 | — | MSG-COM-10 |
+| 14 | Note / Ghi chú | Ô chữ dài (nhiều dòng, D95) | — | ≤ 500, ghi "Tối đa 500 ký tự" | — | MSG-COM-10 |
 | 15 | Cancel / Save breeding | Nút | — | — | — | MSG-FE11-05, MSG-COM-13, MSG-COM-02; thành công MSG-FE11-02 |
 
 ### Popup Sửa / Hủy động dục hoặc phối giống
@@ -334,3 +336,4 @@ SCR-38 → bấm dòng → SCR-39 của bò cái.
 | 24/11/2026 | 28/10/2026 | D70: bỏ trường "Nguồn dữ liệu" (Quan sát trực tiếp / Sổ trại / Báo cáo ngoài) khỏi các popup ghi / sửa, màn Ghi đẻ và cột của dòng thời gian; mọi bản ghi lưu Quan sát trực tiếp; API giữ `dataSource` tùy chọn | Tuấn |
 | 24/11/2026 | 28/10/2026 | D71: SCR-38 theo Bento (Việc cần làm / Cần chú ý / Đang mang thai, một khối danh sách); popup Xóa báo thẳng khi có bản ghi phụ thuộc; popup ghi bỏ ô Bò cái chỉ đọc | Tuấn |
 | 26/11/2026 | 28/10/2026 | D79: SCR-39 – chỉ số sinh sản và lịch sử chỉnh sửa gập sẵn; lịch sử sinh bê chỉ lứa gần nhất; dòng thời gian sinh sản 5 sự kiện mới nhất | Tuấn |
+| 29/11/2026 | Report 3 v1.2 | D95: popup Ghi phối giống ẩn / hiện theo phương pháp – Phối tự nhiên mới chọn nguồn đực giống; Thụ tinh nhân tạo bắt buộc Giống tinh, hiện mã tinh, nhà cung cấp; Người thực hiện là ô chọn; Ghi chú nhiều dòng; ẩn nút "Thêm" khi menu rỗng | Tuấn |
