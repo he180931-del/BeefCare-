@@ -61,6 +61,7 @@ class HerdEntryVoucherServiceUnitTest {
     @Mock EntryVoucherRules rules;
     @Mock EntryVoucherMapper mapper;
     @Mock PenOccupancyService occupancy;
+    @Mock LifeStageAgeService stageAges;
 
     private HerdEntryVoucherService service;
     private Farm farm;
@@ -71,7 +72,7 @@ class HerdEntryVoucherServiceUnitTest {
 
     @BeforeEach
     void setUp() {
-        service = new HerdEntryVoucherService(vouchers, entries, partners, access, codes, audit, partnerService, lineValidator, rules, mapper, occupancy,
+        service = new HerdEntryVoucherService(vouchers, entries, partners, access, codes, audit, partnerService, lineValidator, rules, mapper, occupancy, stageAges,
             new FarmClock(Clock.fixed(Instant.parse("2026-11-27T03:00:00Z"), ZoneOffset.UTC)));
         farm = new Farm();
         farm.setId(FARM_ID);

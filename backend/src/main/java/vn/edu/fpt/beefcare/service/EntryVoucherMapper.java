@@ -42,17 +42,20 @@ public class EntryVoucherMapper {
     private final PenAssignmentRepository assignmentRepository;
     private final VoucherPaymentRepository paymentRepository;
     private final DomainMessages messages;
+    private final LifeStageAgeService stageAges;
 
     public EntryVoucherMapper(
         HerdEntryRepository entryRepository,
         PenAssignmentRepository assignmentRepository,
         VoucherPaymentRepository paymentRepository,
-        DomainMessages messages
+        DomainMessages messages,
+        LifeStageAgeService stageAges
     ) {
         this.entryRepository = entryRepository;
         this.assignmentRepository = assignmentRepository;
         this.paymentRepository = paymentRepository;
         this.messages = messages;
+        this.stageAges = stageAges;
     }
 
     public EntryDtos.Notice notice(String code, Object... kv) {
@@ -73,7 +76,8 @@ public class EntryVoucherMapper {
     @Transactional(readOnly = true)
     public EntryDtos.Voucher voucher(HerdEntryVoucher v, boolean detail) {
         List<HerdEntry> lines = entryRepository.findAllByVoucherIdOrderByLineNoAsc(v.getId());
-        List<EntryDtos.Line> lineDtos = detail ? lines.stream().map(l -> line(v, l, true)).toList() : List.of();
+        LifeStageAgeService.LifeStageAges ages = detail ? stageAges.effective(v.getFarm().getId(), v.getEntryDate()) : null;
+        List<EntryDtos.Line> lineDtos = detail ? lines.stream().map(l -> line(v, l, true, ages)).toList() : List.of();
         List<VoucherPaymentDTO> payments = detail
             ? paymentRepository.findAllByEntryVoucherIdOrderByPaymentDateAscIdAsc(v.getId()).stream().map(VoucherPaymentDTO::from).toList()
             : List.of();
@@ -171,6 +175,11 @@ public class EntryVoucherMapper {
 
     @Transactional(readOnly = true)
     public EntryDtos.Line line(HerdEntryVoucher v, HerdEntry l, boolean withCurrent) {
+        return line(v, l, withCurrent, stageAges.effective(v.getFarm().getId(), l.getEntryDate()));
+    }
+
+    /** {@code ages}: stage ages effective on the entry date, loaded once per voucher by the caller. */
+    private EntryDtos.Line line(HerdEntryVoucher v, HerdEntry l, boolean withCurrent, LifeStageAgeService.LifeStageAges ages) {
         EntryLineRequest data = EntryVoucherRules.dataOf(l);
         Cattle cattle = l.getCattle();
         LocalDate birth = cattle != null ? cattle.getBirthDate() : data.birthDate();
@@ -238,7 +247,7 @@ public class EntryVoucherMapper {
             l.getInitialPen().getCode(),
             l.getQuarantineUntil(),
             age,
-            EntryLineValidator.proposeLifeStage(birth, l.getEntryDate()),
+            EntryLineValidator.proposeLifeStage(birth, l.getEntryDate(), ages),
             l.isCorrected(),
             l.getCalfOutcome() == null ? null : l.getCalfOutcome().getId(),
             damId,

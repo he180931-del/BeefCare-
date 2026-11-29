@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import RowEditModal, { purposesForSex, stagesForSex } from '../../../src/features/herd-entry/components/RowEditModal'
+import RowEditModal, { purposesForSex } from '../../../src/features/herd-entry/components/RowEditModal'
 import type { EntryCow } from '../../../src/features/herd-entry/types'
 import type { Pen } from '../../../src/features/pen-management/types'
 
@@ -263,11 +263,6 @@ it('cuộn riêng danh sách vaccine khi có nhiều dòng và giữ vùng thao 
 
 it('chỉ mở và lọc giai đoạn, mục đích sau khi chọn giới tính', async () => {
   const user = userEvent.setup()
-  expect(stagesForSex('').length).toBe(0)
-  expect(stagesForSex('Đực').some((stage) => stage.value === 'Bò cái')).toBe(false)
-  expect(stagesForSex('Đực').some((stage) => stage.value === 'Đực giống')).toBe(true)
-  expect(stagesForSex('Cái').some((stage) => stage.value === 'Đực giống')).toBe(false)
-  expect(stagesForSex('Cái').some((stage) => stage.value === 'Bò cái')).toBe(true)
   expect(purposesForSex('Đực').some((purpose) => /sinh sản/i.test(purpose))).toBe(false)
   expect(purposesForSex('Cái').some((purpose) => /đực giống|giữ giống/i.test(purpose))).toBe(false)
 
@@ -278,13 +273,13 @@ it('chỉ mở và lọc giai đoạn, mục đích sau khi chọn giới tính'
   expect(screen.getByText('Chọn giới tính trước để mở danh sách giai đoạn sinh trưởng và mục đích nuôi.')).toBeInTheDocument()
 
   cleanup()
-  renderModal({ ...completeCow, purpose: 'Giữ giống · loại Đực giống', sex: 'Đực', stage: 'Đực giống' })
+  renderModal({ ...completeCow, purpose: 'Giữ giống · loại Đực giống', sex: 'Đực', stage: 'ADULT' })
   expect(screen.getByRole('radio', { name: 'Đực' })).toBeChecked()
-  expect(screen.getByRole('option', { name: 'Đực giống' })).toBeInTheDocument()
-  expect(screen.queryByRole('option', { name: 'Bò cái' })).not.toBeInTheDocument()
+  // Giai đoạn là 4 giai đoạn sống theo tham số trại, không trộn với mục đích (Vỗ béo / Đực giống / Bò cái).
+  expect(within(document.querySelector('#entry-cow-stage') as HTMLElement).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual(['', 'UNWEANED_CALF', 'WEANED_CALF', 'YOUNG_STOCK', 'ADULT'])
 
   await user.click(screen.getByRole('radio', { name: 'Cái' }))
-  expect(screen.getByText('Giai đoạn sinh trưởng hiện tại không phù hợp với giới tính đã chọn. Vui lòng chọn lại.')).toBeInTheDocument()
-  expect(document.querySelector('#entry-cow-stage')).toHaveValue('')
+  expect(screen.getByText('Mục đích nuôi hiện tại không phù hợp với giới tính đã chọn. Vui lòng chọn lại.')).toBeInTheDocument()
+  expect(document.querySelector('#entry-cow-stage')).toHaveValue('ADULT')
   expect(document.querySelector('#entry-cow-purpose')).toHaveValue('')
 })

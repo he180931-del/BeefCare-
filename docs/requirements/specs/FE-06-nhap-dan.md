@@ -80,7 +80,7 @@ Cần trại ACTIVE, có ít nhất 1 giống, 1 mục đích, 1 chuồng ACTIVE
 | Giới tính | Enum | Có | Đực / Cái | Popup |
 | Ngày sinh / tuổi | Tháng-năm (ô Năm + ô Tháng) | Không | Popup chỉ nhập tháng sinh ước tính (D63, D76): đủ năm + tháng → `YYYY-MM-01`, tuổi lúc nhập suy ra phải 1–240 tháng; trống cả hai → không rõ; chỉ chọn một → chặn lưu. Excel vẫn nhận ngày sinh hoặc tuổi (tháng) | Popup, D76 |
 | Độ chính xác ngày sinh | Enum | Suy ra | Chính xác / Ước tính / Không rõ. Popup không có ô chọn: có tháng → Ước tính, trống → Không rõ; ngày EXACT từ Excel / nháp giữ nguyên khi không đổi tháng (D63) | Popup, D63 |
-| Giai đoạn | Enum | Có | Đề xuất từ tuổi lúc nhập theo tham số trại; sửa được | GBR-25 |
+| Giai đoạn | Enum | Có | 4 giai đoạn LifeStage (Bê chưa cai sữa / Bê cai sữa / Bò tơ / Bò trưởng thành). Đề xuất từ tuổi lúc nhập theo mốc tuổi "Giai đoạn sống" của phiên bản tham số trại hiệu lực tại ngày nhập (FE-18, mặc định 6 / 12 / 24 tháng khi trại chưa có phiên bản); sửa được | GBR-25 |
 | Mục đích | Danh mục | Có | ACTIVE; SIRE chỉ đực, BREEDING chỉ cái | GBR-25 |
 | Cân lúc nhập (kg) | Số | Bắt buộc khi tính theo kg; không bắt buộc khi theo con | 1–1.500 | Popup, GBR-92, D63 |
 | Cơ sở cân | Enum | Suy ra | Đo / Ước tính ("UT"). Popup không có ô chọn: có cân → Đo, không cân → trống; dòng Ước tính từ Excel / nháp giữ nguyên khi không đổi số cân (D63) | GBR-92, D63 |
@@ -375,7 +375,7 @@ SCR-75 → **Hủy phiếu** → popup hiện từng con: sự kiện sau nhập
 | A4 | Bỏ nháp | `expectedVersion` + `Idempotency-Key` | — | COM-05 | `DELETE /api/farms/{farmId}/entry-vouchers/{id}` |
 | A5 | Kiểm tra trước khi lưu | — | `{errors[], warnings[], penOccupancy[{penId, before, after, capacity}]}` | — | `GET …/entry-vouchers/{id}/checks` |
 | A6 | Ghi sổ | `version, printQr` + `Idempotency-Key` | `{voucherCode, cattle[{cattleId, displayCode}], matchingSchedules[{scheduleId, name, count}]}` | FE06-16, FE06-03, FE04-05, FE04-06, FE05-02, FE06-02, FE06-04, FE06-13, COM-05, COM-02 | `POST …/entry-vouchers/{id}/post` |
-| A7 | Đề xuất giai đoạn | `birthDate? \| ageMonths?, entryDate` | `{lifeStage}` | — | `GET …/entry-vouchers/life-stage-proposal` |
+| A7 | Đề xuất giai đoạn | `birthDate? \| ageMonths?, entryDate` | `{birthDate, ageMonths, lifeStage, weaningAgeMonths, youngStockAgeMonths, adultAgeMonths}` (mốc tuổi của tham số trại tại `entryDate`) | — | `GET …/entry-vouchers/life-stage-proposal` |
 | A8 | Tải mẫu Excel | — | File .xlsx | — | `GET …/entry-vouchers/import-template` |
 | A9 | Nhập Excel | File + `commit` (false = chỉ kiểm, true = thêm dòng hợp lệ) + `Idempotency-Key` | `{total, valid, warnings, errors, rows[{row, earTag, breedSex, weight, pen, result, message}]}` | COM-10 (tệp sai), FE06-18 | `POST …/entry-vouchers/{id}/import` |
 | A10 | Chi tiết phiếu | — | Mọi trường SCR-75 | COM-08 | `GET …/entry-vouchers/{id}` |
