@@ -1,8 +1,8 @@
 import { useSearchParams } from 'react-router-dom'
 import { Badge, ErrorBlock, LoadingBlock, Note } from '../../../shared/ui'
 import { userFacingError } from '../../../shared/api/userFacingError'
-import { fmtDate, fmtDateTime, fmtDec, fmtKg } from '../domain/growthFormat'
-import { BASIS_LABEL, METHOD_LABEL } from '../domain/growthLabels'
+import { fmtDate, fmtDateTime, fmtDec, fmtKg, fmtSignedDec } from '../domain/growthFormat'
+import { BASIS_LABEL, ENTRY_WEIGHING_LABEL, METHOD_LABEL } from '../domain/growthLabels'
 import { adgBasis, validWeights } from '../domain/growthRules'
 import { useGrowthProfile } from '../hooks/useGrowthUseCase'
 import GrowthChart from './GrowthChart'
@@ -29,7 +29,7 @@ export default function GrowthTechnicianTab({ cattleCode }: { cattleCode: string
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-brand-dark bg-brand-dark p-4">
         {([
           ['Cân gần nhất', latest ? `${fmtKg(latest.kg)} kg · ${BASIS_LABEL[latest.basis]}` : '—'],
-          ['ADG', adg90 === undefined ? '—' : `${fmtDec(adg90, 2)} kg/ngày${adg90Days === undefined ? '' : ` · ${adg90Days} ngày`}`],
+          ['ADG', adg90 === undefined ? '—' : `${fmtSignedDec(adg90, 2)} kg/ngày${adg90Days === undefined ? '' : ` · ${adg90Days} ngày`}`],
           ['BCS gần nhất', latestBcs === undefined ? '—' : `${fmtDec(latestBcs)} / 5`],
           ['Lần cân tới', nextWeighingDate ? fmtDate(nextWeighingDate) : '—'],
         ] as const).map(([label, value]) => (
@@ -40,7 +40,7 @@ export default function GrowthTechnicianTab({ cattleCode }: { cattleCode: string
         ))}
       </dl>
       <div className={cardCls}>
-        <h3 className="m-0 text-[13px] font-semibold">Cân nặng 3 tháng</h3>
+        <h3 className="m-0 text-[13px] font-semibold">Cân nặng theo thời gian</h3>
         <GrowthChart points={data.chart} height={150} />
         <p className="m-0 text-[10px] text-muted">● cân thực tế   ○ ước tính</p>
       </div>
@@ -54,7 +54,7 @@ export default function GrowthTechnicianTab({ cattleCode }: { cattleCode: string
             {r.basis && <Badge tone={r.basis === 'MEASURED' ? 'ok' : 'outline'}>{r.basis === 'MEASURED' ? 'Cân thực tế' : 'Ước tính'}</Badge>}
           </div>
           <div className="text-[13px] font-semibold">
-            {[r.weightKg !== undefined && `${fmtKg(r.weightKg)} kg`, r.bcs !== undefined && `BCS ${fmtDec(r.bcs)}`, r.method && METHOD_LABEL[r.method].toLowerCase()].filter(Boolean).join(' · ')}
+            {[r.weightKg !== undefined && `${fmtKg(r.weightKg)} kg`, r.bcs !== undefined && `BCS ${fmtDec(r.bcs)}`, r.source === 'HERD_ENTRY' ? ENTRY_WEIGHING_LABEL.toLowerCase() : r.method && METHOD_LABEL[r.method].toLowerCase()].filter(Boolean).join(' · ')}
           </div>
           <div className="text-[10px] text-muted">Ghi bởi {r.measuredByName}</div>
         </div>

@@ -169,8 +169,11 @@ export interface HerdExit {
   [key: string]: unknown
 }
 
-/** SCR-41 filters sent to `GET /exit-vouchers`; an empty period lets the server use its default (previous quarter start → today). */
-export interface ExitListQuery { from?: string; to?: string; type?: ExitType | '' }
+/**
+ * SCR-41 filters sent to `GET /exit-vouchers`; an empty period lets the server use its default (previous quarter start → today).
+ * `all` ("Tất cả thời gian") drops the lower bound instead; the result's `from` is then ''.
+ */
+export interface ExitListQuery { from?: string; to?: string; type?: ExitType | ''; all?: boolean }
 
 /** SCR-41 tiles (#5–#8) computed by the server for the period and type. */
 export interface ExitListTiles {

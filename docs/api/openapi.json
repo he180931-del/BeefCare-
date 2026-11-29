@@ -6593,6 +6593,14 @@
             "type" : "string",
             "format" : "date"
           }
+        }, {
+          "name" : "all",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
         } ],
         "responses" : {
           "200" : {
@@ -20772,6 +20780,11 @@
           "version" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "D92: MANUAL (ghi ở tab Tăng trưởng) hoặc HERD_ENTRY (\"Cân lúc nhập\" do phiếu nhập sinh ra, chỉ sửa / hủy qua phiếu nhập)",
+            "enum" : [ "MANUAL", "HERD_ENTRY" ]
           },
           "revisions" : {
             "type" : "array",

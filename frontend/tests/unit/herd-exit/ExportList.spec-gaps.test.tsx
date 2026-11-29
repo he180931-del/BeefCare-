@@ -41,6 +41,23 @@ it('uses the server default period, tiles and status counts, and refetches when 
   await waitFor(() => expect(state.listPage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'Loại thải' })))
 })
 
+it('"Tất cả thời gian" asks the server for every voucher; "Mặc định" goes back to the default period', async () => {
+  const user = userEvent.setup()
+  renderList()
+  await screen.findByText('Con đã xuất (01/07 – 25/11)')
+  expect(screen.getByLabelText('Kỳ nhanh')).toHaveValue('default')
+  state.listPage.mockResolvedValue(page({ from: '', to: '2026-11-25' }))
+  await user.selectOptions(screen.getByLabelText('Kỳ nhanh'), 'all')
+  await waitFor(() => expect(state.listPage).toHaveBeenLastCalledWith(expect.objectContaining({ from: '', all: true })))
+  expect(await screen.findByText('Con đã xuất (tất cả thời gian)')).toBeInTheDocument()
+  expect(screen.getByLabelText('Kỳ nhanh')).toHaveValue('all')
+  expect(screen.getByLabelText('Từ ngày')).toHaveValue('')
+  state.listPage.mockResolvedValue(page())
+  await user.selectOptions(screen.getByLabelText('Kỳ nhanh'), 'default')
+  await waitFor(() => expect(state.listPage).toHaveBeenLastCalledWith({ from: '', to: '', type: '' }))
+  expect(await screen.findByText('Con đã xuất (01/07 – 25/11)')).toBeInTheDocument()
+})
+
 it('shows MSG-COM-11 and does not refetch when the start date is after the end date', async () => {
   renderList()
   await screen.findByText('Con đã xuất (01/07 – 25/11)')

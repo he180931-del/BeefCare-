@@ -63,6 +63,7 @@ public final class GrowthDtos {
     /**
      * A2 – một dòng lịch sử đo. {@code revisions} (GAP-FE08-01, BR-D15): các lần sửa / xóa của bản ghi, cũ trước
      * mới sau, kèm giá trị trước khi đổi; chỉ có ở màn một con và trong response sửa (không có trong snapshot lịch sử).
+     * {@code source} (D92): {@code MANUAL} hoặc {@code HERD_ENTRY} – "Cân lúc nhập", chỉ sửa qua phiếu nhập.
      */
     public record Record(
         Long id,
@@ -81,6 +82,7 @@ public final class GrowthDtos {
         String status,
         boolean corrected,
         Integer version,
+        String source,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<Revision> revisions
     ) {
         /** Dòng không kèm lịch sử sửa ({@code revisions} bị bỏ khỏi JSON). */
@@ -100,7 +102,8 @@ public final class GrowthDtos {
             String note,
             String status,
             boolean corrected,
-            Integer version
+            Integer version,
+            String source
         ) {
             this(
                 id,
@@ -119,6 +122,7 @@ public final class GrowthDtos {
                 status,
                 corrected,
                 version,
+                source,
                 null
             );
         }
@@ -142,6 +146,7 @@ public final class GrowthDtos {
                 status,
                 corrected,
                 version,
+                source,
                 list
             );
         }

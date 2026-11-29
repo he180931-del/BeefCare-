@@ -175,4 +175,5 @@
     <include file="config/liquibase/changelog/20261124000300_support_internal_request_history.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261124000100_health_optional_void_note.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261126000100_vaccination_historical_free_text.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261129000100_growth_entry_weighing.xml" relativeToChangelogFile="false"/>
 </databaseChangeLog>

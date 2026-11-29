@@ -27,6 +27,7 @@ export {
   listEntryVaccines,
   listEntryBreeds,
   listEntryPurposes,
+  getEntryLifeStageAges,
   listEntryParentCattle,
   listPendingEntryCalves,
   markCalfDiedBeforeRegistration,

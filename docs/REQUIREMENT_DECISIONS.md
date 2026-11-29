@@ -1252,3 +1252,28 @@ DucNV chốt trong phiên: bỏ `docs/requirements/SRS_2026-10-28.txt`, dùng Re
 9. **Tài liệu đã gỡ.** Khi tài liệu còn lại cần dẫn tới bằng chứng đã gỡ khỏi repo, ghi dạng `<commit>:<đường dẫn>` (ví dụ `879cf0f7^:docs/reviews/FE19_UC05_REVIEW.md`, `cc64a5ba:docs/agent-context/FE-11-12-progress.md`) và mở bằng `git show <commit>:<đường dẫn>`.
 
 Không đổi API, DTO, DB hay hành vi.
+### D91 — FE-08: ADG trên tab Tăng trưởng & BCS dễ hiểu khi bò sụt cân hoặc cân nhiều lần trong ngày (29/11/2026)
+
+Lỗi QA: bò cân 3 lần trong ngày 29/11 (150 → 350 → 100 kg). Tab hiện ADG −4,10 ở ô tổng nhưng cột ADG từng dòng lại ra −7,13 hoặc "—" không rõ lý do; "Cân tới ≈ −23 kg"; "≈ −123 kg/tháng"; dự kiến xuất bán báo "Chưa đủ số lần cân" dù có 5 lần cân; biểu đồ thành vạch thẳng đứng.
+
+1. **Một định nghĩa ADG.** ADG chỉ còn ở ô tổng (GBR-39: cân cuối − cân đầu trong kỳ, cách ≥ 14 ngày). Frontend tính theo ngày cân, bỏ giờ, như backend (trước đây tính cả giờ nên lệch số). Nhãn ghi kỳ ("Tăng cân bình quân (ADG) · 60 ngày"; khối của bò không Vỗ béo "· 90 ngày"). Dòng phụ ghi đúng hai lần cân dùng để tính thay cho "n lần cân": hai dòng "342 kg (01/10) → 99 kg (29/11)" / "Giảm 243 kg trong 59 ngày". Số âm dùng dấu "−". Bỏ quy đổi kg/tháng.
+1a. **Ô "Tính theo" của dự kiến xuất bán** đổi nhãn thành "Tính theo ADG" và chỉ ghi "−4,12 kg/ngày" trên một dòng; số ngày và hai lần cân đã có ở ô ADG.
+1b. **Tiến độ vỗ béo** = cân hiện tại ÷ cân mục tiêu (tối đa 100%), nhãn dưới số % là "cân mục tiêu". Trước đây tính theo chặng (phần đã tăng ÷ (mục tiêu − cân đầu)) nên bò sụt cân hiện 0% cạnh "99 / 450 kg". Nhãn dưới ghi "Đã tăng n kg từ dd/mm" (bỏ "/ kế hoạch kg") hoặc "Giảm n kg so với dd/mm".
+2. **Lịch sử đo:** cột "ADG (kg/ngày)" đổi thành "Thay đổi": "+n kg" / "−n kg" so với lần cân hợp lệ trước, dòng phụ "so với HH:mm" (cùng ngày) hoặc "so với dd/mm". Lần cân đầu ghi "Lần cân đầu", lần chỉ chấm BCS ghi "—". Bỏ dòng chú thích "ADG của từng dòng…".
+3. **ADG ≤ 0:** không ngoại suy cân ở ô "Cân tới" (ghi "Cân không tăng nên không ước tính"), bỏ quy đổi kg/tháng, ô ADG tô màu cảnh báo; nhãn "Giảm n kg" ở tiến độ vỗ béo dùng màu cảnh báo thay màu xanh.
+4. **Dự kiến xuất bán:** backend vẫn trả `INSUFFICIENT_WEIGHTS` cho cả hai trường hợp; giao diện phân biệt bằng `adg60`: có ADG mà ≤ 0 thì ghi "Cân không tăng trong 60 ngày gần nhất nên chưa dự kiến được.", còn lại giữ "Chưa đủ số lần cân hợp lệ để dự kiến."
+5. **Biểu đồ:** vẽ mọi lần cân hợp lệ, bỏ giới hạn 120 ngày (bò cân thưa chỉ còn 1 điểm); mỗi ngày một điểm là lần cân cuối cùng trong ngày (cùng mốc ADG dùng làm cân cuối kỳ). Mọi lần cân vẫn có trong lịch sử đo. Tab kỹ thuật viên đổi tiêu đề "Cân nặng 3 tháng" thành "Cân nặng theo thời gian".
+6. Giữ nguyên: không chặn hay gộp nhiều lần cân trong một ngày; cảnh báo lệch > 20% (MSG-FE08-04) giữ nguyên.
+
+Chỉ đổi frontend. Không đổi API, DTO, DB hay backend.
+### D92 — FE-06 / FE-08 / FE-11: cân lúc nhập đàn là lần cân đầu tiên của bò (29/11/2026)
+
+Lỗi QA: cân trên phiếu nhập chỉ nằm ở phiếu, tab Tăng trưởng & BCS không biết tới nên bò mua về phải tự ghi lại lần cân đầu; ADG, biểu đồ và tiến độ vỗ béo bắt đầu từ lần cân tay đầu tiên.
+
+1. **Ghi sổ phiếu nhập** (FE-06 R-06-02): dòng có cân tạo một bản ghi cân VALID nguồn `HERD_ENTRY` ("Cân lúc nhập"): ngày = ngày nhập của dòng (bê sinh tại trại: ngày sinh, cân sơ sinh), cân điện tử khi cơ sở là thực tế, ước lượng khác khi ước tính, người đo = người ghi sổ. Dòng không có cân thì không tạo.
+2. **Sửa dòng nhập** (R-06-12): bản ghi đổi theo cân / cơ sở / ngày mới, lưu lịch sử sửa kèm lý do sửa phiếu; đổi ngày nhập của phiếu mua dời bản ghi của mọi dòng; bỏ cân thì loại trừ. **Hủy dòng / phiếu** (R-06-14, R-06-15): bản ghi VOIDED; bản ghi này không tính là sự kiện chặn hủy (giống mũi "Nhập lịch sử", D82).
+3. **Tab Tăng trưởng** (FE-08 R-08-11): bản ghi tính như mọi lần cân VALID. Lịch sử đo ghi "Cân lúc nhập · thực tế / ước tính", thay Sửa / Xóa bằng "Sửa qua phiếu nhập"; API sửa / xóa trả MSG-FE08-07 "Cân lúc nhập chỉ sửa hoặc xóa được qua phiếu nhập." (popup).
+4. **Điều kiện phối** (FE-11 R-11-09a): "Cân lúc nhập" được tính như lần cân VALID – thay chốt 15/11/2026 "cân lúc nhập đàn không tính" (TuanPQ chốt lại 29/11).
+5. **Dữ liệu cũ:** migration mới `20261129000100` thêm `growth.source` (mặc định MANUAL), `growth.herd_entry_id` (khóa ngoại, duy nhất), ràng buộc `ck_growth_source`, và bù "Cân lúc nhập" cho mọi dòng phiếu đã ghi sổ còn hiệu lực có cân, bò chưa bị hủy nhập (chỉ thêm, không sửa hay xóa dữ liệu có sẵn). Không sửa migration đã áp dụng.
+
+API: A2 `history[].source` (`MANUAL` | `HERD_ENTRY`). Mã mới MSG-FE08-07.
