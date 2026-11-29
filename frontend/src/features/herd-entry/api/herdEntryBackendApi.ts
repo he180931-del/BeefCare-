@@ -239,9 +239,10 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
         const basis = cow.weightBasis ?? (numberValue(cow.weight) > 0 ? (cow.estimated ? 'ESTIMATED' : 'MEASURED') : null)
         const keepWeight = farmBorn ? cow.pricing !== 'con' && Boolean(basis) : numberValue(cow.weight) > 0
         const selectedPurposeId = nullableNumber(cow.purposeId)
-        const purposeId = !farmBorn && selectedPurposeId != null && selectedPurposeId > 0
+        // The catalogue ID chosen on screen wins; the name match only serves legacy rows that carry a name alone.
+        const purposeId = selectedPurposeId != null && selectedPurposeId > 0
           ? selectedPurposeId
-          : findPurposeId(purposesBody, textValue(cow.purpose)) ?? (farmBorn ? selectedPurposeId : null)
+          : findPurposeId(purposesBody, textValue(cow.purpose))
         return {
           earTagNumber: textValue(cow.tag) || null, name: textValue(cow.name) || null, photoUrl: null, colourMarkings: textValue(cow.colourMarkings) || null,
           breedId: nullableNumber(cow.breedId) ?? findNamedId(breedsBody, textValue(cow.breed)), sex: sex(cow.sex), birthDate: fullDate(cow.dob ?? cow.born),
