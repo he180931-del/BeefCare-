@@ -375,7 +375,7 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
                           <Td className={TH}>{money(amount(c))}</Td>
                         </>
                       )}
-                      <Td className={TH}>{recentQrCodes.has(c.code) && <Badge tone="ok">Vừa quét</Badge>}{blocked ? <Badge tone="err">Ngưng GM → {dmy(c.withdrawalUntil)}</Badge> : <Badge tone="ok" icon="circle-check">OK</Badge>}</Td>
+                      <Td className={TH}>{recentQrCodes.has(c.code) && <Badge tone="ok">Vừa quét</Badge>}{blocked ? <Badge tone="err">Ngưng giết mổ đến {dmy(c.withdrawalUntil)}</Badge> : <Badge tone="ok" icon="circle-check">OK</Badge>}</Td>
                       <Td className={cx(TH, 'relative')}>
                         <button type="button" className="cursor-pointer px-1 text-muted" onClick={() => setMenu(menu === c.code ? null : c.code)}>⋯</button>
                         {menu === c.code && (
