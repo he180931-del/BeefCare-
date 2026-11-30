@@ -20,7 +20,7 @@ const NAV_COMMON = [
     label: 'CHĂM SÓC',
     items: [item('Cân nặng & thể trạng', '/can-nang', 'scale'), item('Tiêm phòng', '/tiem-phong', 'vaccine'), item('Sức khỏe & Điều trị', '/suc-khoe', 'stethoscope'), item('Sinh sản', '/sinh-san', 'dna'), item('Thức ăn', '/thuc-an', 'grain')],
   },
-  { label: 'QUẢN TRỊ', items: [item('Báo cáo', '/bao-cao', 'report-analytics'), item('Danh mục & Tham số', '/danh-muc', 'adjustments')] },
+  { label: 'QUẢN TRỊ', items: [item('Báo cáo quản lý', '/bao-cao', 'report-analytics'), item('Báo cáo thu chi', '/bao-cao-thu-chi', 'cash'), item('Danh mục & Tham số', '/danh-muc', 'adjustments')] },
 ]
 const FARM_MANAGER = { label: 'TRANG TRẠI', items: [item('Thành viên & quyền', '/thanh-vien', 'users')] }
 const FARM_OWNER = {
@@ -48,7 +48,6 @@ const PLATFORM: Partial<Record<AppRole, Shell>> = {
     search: 'Tìm yêu cầu hỗ trợ, trang trại, người dùng…', searchTo: '/nen-tang/ho-tro', notifications: '/nen-tang/ho-tro/thong-bao', profile: PLATFORM_PROFILE,
     groups: [
       { label: 'HỖ TRỢ', items: [item('Hàng đợi hỗ trợ', '/nen-tang/ho-tro', 'inbox'), item('Yêu cầu được giao', '/nen-tang/ho-tro/duoc-giao', 'ticket'), item('Thông báo hỗ trợ', '/nen-tang/ho-tro/thong-bao', 'bell')] },
-      { label: 'TÀI KHOẢN', items: [item('Hồ sơ của tôi', PLATFORM_PROFILE, 'user-circle')] },
     ],
   },
   PM: {
@@ -122,9 +121,9 @@ export default function Layout({ title, user = 'owner', children }: { title: str
   return (
     <TopbarTitleContext.Provider value={setOverride}>
       <div className="min-h-screen overflow-x-clip">
-        {open && <div className="fixed inset-0 z-20 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
+        {open && <div className="fixed inset-0 z-20 bg-black/40 lg:hidden print:hidden" onClick={() => setOpen(false)} />}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 w-[264px] overflow-hidden bg-side transition-transform lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+          className={`fixed inset-y-0 left-0 z-30 w-[264px] overflow-hidden bg-side transition-transform lg:translate-x-0 print:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}
         >
           <div className="absolute left-[22px] top-5 flex items-center gap-2.5 text-[19px] font-bold text-white">
             <img src={logo} alt="" className="size-[38px] rounded-[10px] object-cover" />
@@ -166,8 +165,8 @@ export default function Layout({ title, user = 'owner', children }: { title: str
           <img src={farm} alt="" className="pointer-events-none absolute bottom-0 left-0 h-[234px] w-[264px] object-cover opacity-[0.72]" />
         </aside>
 
-        <div className="min-h-screen min-w-0 bg-page bg-cover bg-center bg-no-repeat lg:ml-[264px]" style={{ backgroundImage: `url(${wave})` }}>
-          <header className="flex min-h-[72px] items-center bg-white px-4 py-2 lg:pl-8 lg:pr-[30px]">
+        <div className="min-h-screen min-w-0 bg-page bg-cover bg-center bg-no-repeat lg:ml-[264px] print:ml-0 print:bg-none! print:bg-white" style={{ backgroundImage: `url(${wave})` }}>
+          <header className="flex min-h-[72px] items-center bg-white px-4 py-2 lg:pl-8 lg:pr-[30px] print:hidden">
             <button type="button" aria-label="Mở menu" onClick={() => setOpen(true)} className="mr-3 grid size-11 shrink-0 place-items-center rounded-lg border border-field text-xl text-brand-dark lg:hidden">☰</button>
             <div className="min-w-0 flex-1 wrap-anywhere pr-3 text-sm font-bold leading-tight text-ink">{override || title}</div>
             {!platform && (

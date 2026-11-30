@@ -2,8 +2,8 @@
 
 ## Pipeline
 
-- Pushes to `dev` and pull requests targeting `dev` or `production` run backend unit tests, a PostgreSQL integration smoke suite, frontend checks, and a backend-image build.
-- A push to `production` reruns the same checks, then deploys the backend to Railway and the frontend to Vercel in parallel.
+- Pushes to `dev` and pull requests targeting `dev` or `staging` run backend unit tests, a PostgreSQL integration smoke suite, frontend checks, and a backend-image build.
+- A push to `staging` reruns the same checks, then deploys the backend to Railway and the frontend to Vercel in parallel.
 - A failed test, typecheck, build, or Docker image build blocks production deployment. The backend smoke suite covers application startup, PostgreSQL/Testcontainers connectivity, migration timestamps, reports, and farm invitation persistence.
 
 ## Known backend test-suite debt
@@ -57,7 +57,7 @@ If the Vercel project is connected directly to GitHub, disable its automatic pro
 
 ## Branch protection
 
-Protect `production`, require pull requests, and require these checks before merging:
+Protect `staging`, require pull requests, and require these checks before merging:
 
 - `Backend checks`
 - `Frontend checks`

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DateInput, Field, Modal, ModalButton, ModalFooter, MoneyInput, Note, NumberInput, Select } from '../../../shared/ui'
-import { PURPOSE_OPTIONS, STAGES } from '../constants/entryOptions'
+import { PURPOSE_OPTIONS } from '../constants/entryOptions'
+import { ENTRY_LIFE_STAGES, entryLifeStageCode, entryLifeStageLabel, proposeEntryLifeStage, type LifeStageAges } from '../domain/entryLifeStage'
 import { money } from '../../../shared/lib/format'
 import { RadioRow } from './parts'
 import EntryHistoryDeclarationForm from './EntryHistoryDeclarationForm'
@@ -12,19 +13,16 @@ import type { EntryBreedOption, EntryPurposeOption, EntryVaccineOption } from '.
 
 const compactInputCls = 'box-border h-[34px] min-w-0 w-full rounded-lg border border-field bg-white px-2 text-[12px] text-ink outline-none focus:border-brand aria-invalid:border-err-fg read-only:bg-page read-only:text-muted'
 const compactSelectCls = '[&_select]:h-[34px] [&_select]:min-w-0 [&_select]:rounded-lg [&_select]:px-2 [&_select]:py-1 [&_select]:text-[12px]'
+const MONTHS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
+/** Backend accepts ages up to 240 months, so the year list covers 20 years before the entry year. */
+const MAX_BIRTH_YEARS_BACK = 20
 type EditCow = EntryCow & { colourMarkings?: string; quarantineUntil?: string }
 
 /**
  * Sex is selected first because the catalogue has biological constraints. The
- * dropdowns are filtered from sex; sex itself is never changed by selecting a
+ * purpose dropdown is filtered from sex; sex itself is never changed by selecting a
  * purpose or stage.
  */
-export const stagesForSex = (sex: string) => {
-  if (sex === 'Đực') return STAGES.filter((stage) => ['Bê theo mẹ', 'Bê cai sữa', 'Bò tơ', 'Vỗ béo', 'Đực giống'].includes(stage.value))
-  if (sex === 'Cái') return STAGES.filter((stage) => ['Bê theo mẹ', 'Bê cai sữa', 'Bò tơ', 'Bò cái'].includes(stage.value))
-  return []
-}
-
 export const purposesForSex = (sex: string) => {
   if (sex === 'Đực') return PURPOSE_OPTIONS.filter((purpose) => purpose !== 'Chưa xác định' && !/sinh sản/i.test(purpose))
   if (sex === 'Cái') return PURPOSE_OPTIONS.filter((purpose) => purpose !== 'Chưa xác định' && !/đực giống|giữ giống/i.test(purpose))
@@ -33,26 +31,23 @@ export const purposesForSex = (sex: string) => {
 
 export const isFatteningPurpose = (purpose: string) => /vỗ béo|fattening/i.test(purpose)
 
-function proposeStage(age: number, sex: string) {
-  if (!sex || age < 0) return ''
-  if (age < 6) return 'Bê theo mẹ'
-  if (age < 12) return 'Bê cai sữa'
-  if (age < 24) return 'Bò tơ'
-  return sex === 'Cái' ? 'Bò cái' : 'Vỗ béo'
-}
-
 /**
  * Sửa một con trong phiếu nhập. `others` là các con khác trong phiếu (để kiểm tra sức chứa chuồng).
+ * `stageAges`: mốc tuổi giai đoạn sống của tham số trại tại ngày nhập (null khi đang tải / lỗi: không đề xuất).
  * onSave(cow) ghi lại con; onRemove() xóa con khỏi phiếu.
  */
-export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNew = false, others, pens = [], vaccines = [], breeds = [], purposes, onSave, onRemove, onClose }: { cow: EditCow; index: number; recordId: string; dateIso: string; pricing?: 'kg' | 'con'; isNew?: boolean; others: EditCow[]; pens?: Pen[]; vaccines?: EntryVaccineOption[]; breeds?: EntryBreedOption[]; purposes?: EntryPurposeOption[]; onSave: (cow: EditCow) => void; onRemove: () => void; onClose: () => void }) {
+export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNew = false, others, pens = [], vaccines = [], breeds = [], purposes, stageAges = null, stageAgesFailed = false, onSave, onRemove, onClose }: { cow: EditCow; index: number; recordId: string; dateIso: string; pricing?: 'kg' | 'con'; isNew?: boolean; others: EditCow[]; pens?: Pen[]; vaccines?: EntryVaccineOption[]; breeds?: EntryBreedOption[]; purposes?: EntryPurposeOption[]; stageAges?: LifeStageAges | null; stageAgesFailed?: boolean; onSave: (cow: EditCow) => void; onRemove: () => void; onClose: () => void }) {
   const initialWeightBasis: 'MEASURED' | 'ESTIMATED' | null = cow.weightBasis === 'MEASURED' || cow.weightBasis === 'ESTIMATED'
     ? cow.weightBasis
     : cow.weightBasis === null ? null : cow.weight > 0 ? (cow.estimated ? 'ESTIMATED' : 'MEASURED') : null
-  const [c, setC] = useState<EditCow & {pricing:'kg' | 'con'}>(() => ({ ...cow, pricing, purpose: cow.purpose === 'Chưa xác định' ? '' : cow.purpose, stage: ({UNWEANED_CALF:'Bê theo mẹ', WEANED_CALF:'Bê cai sữa', YOUNG_STOCK:'Bò tơ', ADULT:cow.sex === 'Cái' ? 'Bò cái' : 'Vỗ béo', 'Chưa xác định':''} as Record<string,string>)[cow.stage] ?? cow.stage }))
+  const [c, setC] = useState<EditCow & {pricing:'kg' | 'con'}>(() => ({ ...cow, pricing, purpose: cow.purpose === 'Chưa xác định' ? '' : cow.purpose, stage: entryLifeStageCode(cow.stage) }))
   const [invalidField, setInvalidField] = useState('')
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [stageEdited, setStageEdited] = useState(false)
+  // Year and month are picked separately so an old year is one click away; only a full pair becomes a date.
+  const [dobYear, setDobYear] = useState(cow.dob.slice(0, 4))
+  const [dobMonthPart, setDobMonthPart] = useState(cow.dob.slice(5, 7))
+  const dobIncomplete = Boolean(dobYear) !== Boolean(dobMonthPart)
   const form = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!invalidField) return
@@ -63,8 +58,11 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
   const [validationError, setValidationError] = useState<string | null>(null)
   const warningReason = String(cow.warningReason ?? '')
   const set = (p: Partial<EditCow>) => { setC((x) => ({ ...x, ...p })); setInvalidField(''); setValidationError(null) }
-  const availableStages = useMemo(() => stagesForSex(c.sex), [c.sex])
-  const cataloguePurposes = useMemo(() => purposes?.filter(p => p.available && p.purposeType !== 'UNDECIDED' && (p.purposeType !== 'SIRE' || c.sex === 'Đực') && (p.purposeType !== 'BREEDING' || c.sex === 'Cái')) ?? [], [purposes,c.sex])
+  // The four stages of LifeStage, by name only (An 29/11/2026); the proposal still follows the farm stage ages.
+  const availableStages = useMemo(() => c.sex.trim()
+    ? ENTRY_LIFE_STAGES.map((stage) => ({ value: stage.value, label: stage.label }))
+    : [], [c.sex])
+  const cataloguePurposes = useMemo(() => purposes?.filter(p => p.available && (p.purposeType !== 'SIRE' || c.sex === 'Đực') && (p.purposeType !== 'BREEDING' || c.sex === 'Cái')) ?? [], [purposes,c.sex])
   const availablePurposes = useMemo(() => purposes ? cataloguePurposes.map(p => p.name) : purposesForSex(c.sex), [purposes,cataloguePurposes,c.sex])
   const selectedPurpose = cataloguePurposes.find(p => p.id === Number(c.purposeId))
   const setHist = (patch: Partial<EditCow['hist']>) => set({ hist: { ...c.hist, ...patch } })
@@ -74,10 +72,11 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
   const full = barn && barn.count + sameBarn + 1 > barn.capacity
   const receptionCriteria = barn?.receptionCriteria
   const purposeCode = selectedPurpose?.purposeType ?? (/sinh sản/i.test(c.purpose) ? 'BREEDING' : /vỗ béo|thương phẩm/i.test(c.purpose) ? 'FATTENING' : /đực giống|giữ giống/i.test(c.purpose) ? 'SIRE' : '')
-  const stageCode = /bê theo mẹ|chưa cai/i.test(c.stage) ? 'UNWEANED_CALF' : /bê cai sữa/i.test(c.stage) ? 'WEANED_CALF' : /bò tơ|hậu bị/i.test(c.stage) ? 'YOUNG_STOCK' : /bò|vỗ béo|đực giống/i.test(c.stage) ? 'ADULT' : ''
+  const stageCode = c.stage
   const sexCode = c.sex === 'Đực' ? 'MALE' : c.sex === 'Cái' ? 'FEMALE' : ''
   const ageMonths = ageOf(c.dob, dateIso)
-  const proposedStage = c.dob ? proposeStage(ageMonths, c.sex) : ''
+  const proposeFor = (dob: string, sex: string) => dob && sex.trim() && stageAges ? proposeEntryLifeStage(ageOf(dob, dateIso), stageAges) : ''
+  const proposedStage = proposeFor(c.dob, c.sex)
   const criterionIssues = receptionCriteria ? [
     receptionCriteria.purposeTypes?.length && purposeCode && !receptionCriteria.purposeTypes.includes(purposeCode) ? 'Mục đích nuôi phải phù hợp tiêu chí của chuồng.' : '',
     receptionCriteria.lifeStages?.length && stageCode && !receptionCriteria.lifeStages.includes(stageCode) ? 'Giai đoạn sinh trưởng phải phù hợp tiêu chí của chuồng.' : '',
@@ -92,6 +91,25 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
   const ok = !c.barn || !receptionError
   const weightBasis = c.weight > 0 ? c.weight === cow.weight && initialWeightBasis === 'ESTIMATED' ? 'ESTIMATED' : 'MEASURED' : null
   const amount = pricing === 'con' ? c.unitPrice : c.weight * c.unitPrice
+  const entryYear = Number(dateIso.slice(0, 4))
+  const birthYears = useMemo(() => {
+    const years = Array.from({ length: MAX_BIRTH_YEARS_BACK + 1 }, (_, back) => String(entryYear - back))
+    return cow.dob && !years.includes(cow.dob.slice(0, 4)) ? [...years, cow.dob.slice(0, 4)] : years
+  }, [entryYear, cow.dob])
+  const changeDob = (year: string, monthPart: string) => {
+    setDobYear(year); setDobMonthPart(monthPart)
+    if (Boolean(year) !== Boolean(monthPart)) { setInvalidField(''); setValidationError(null); return }
+    const month = year ? `${year}-${monthPart}` : ''
+    // Farm stage ages, same boundaries as the backend proposal (GBR-25, LifeStageAgeService).
+    const monthChanged = month !== c.dob.slice(0, 7)
+    // Clearing the birth date keeps the chosen stage: there is no age left to propose from.
+    const stage = stageEdited || !monthChanged || !month ? c.stage : proposeFor(month, c.sex) || c.stage
+    if (month === cow.dob.slice(0, 7)) {
+      set({ stage, dob: cow.dob, dobAccuracy: cow.dobAccuracy })
+    } else {
+      set({ stage, dob: month ? `${month}-01` : '', dobAccuracy: month ? 'ESTIMATED' : 'UNKNOWN', ageMonths: undefined })
+    }
+  }
   const quarantineShortcut = (days: number) => {
     if (!dateIso) return
     const next = new Date(`${dateIso}T00:00:00Z`); next.setUTCDate(next.getUTCDate() + days)
@@ -105,8 +123,10 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
     if (!c.purpose.trim() || c.purpose === 'Chưa xác định') return fail('entry-cow-purpose', 'Vui lòng chọn mục đích nuôi.')
     if (!c.barn.trim()) return fail('entry-cow-barn', 'Vui lòng chọn chuồng nhận.')
     if ((pricing === 'kg' || c.weight !== 0) && (!Number.isFinite(c.weight) || c.weight < 1 || c.weight > 1500)) return fail('entry-cow-weight', 'Cân nhập phải từ 1 đến 1.500 kg.')
-    if (!Number.isFinite(c.unitPrice) || c.unitPrice <= 0) return fail('entry-cow-unit-price', pricing === 'con' ? 'Giá con phải lớn hơn 0.' : 'Đơn giá phải lớn hơn 0.')
+    if (!Number.isFinite(c.unitPrice) || c.unitPrice <= 0) return fail('entry-cow-unit-price', pricing === 'con' ? 'Thành tiền phải lớn hơn 0.' : 'Đơn giá phải lớn hơn 0.')
+    if (dobIncomplete) return fail('entry-cow-dob', 'Chọn đủ tháng và năm sinh, hoặc để trống cả hai.')
     if (c.dob && (c.dob.slice(0,7) > dateIso.slice(0,7) || c.dob < '1900-01')) return fail('entry-cow-dob', 'Tháng sinh không hợp lệ hoặc sau tháng nhập.')
+    if (c.dob && (!Number.isInteger(ageMonths) || ageMonths < 1 || ageMonths > 240)) return fail('entry-cow-dob', 'Tuổi lúc nhập phải từ 1 đến 240 tháng.')
     if (c.quarantineUntil && c.quarantineUntil < dateIso) return fail('entry-cow-quarantine', 'Cách ly nhập đàn đến không được trước ngày nhập.')
     if (receptionError) return fail('entry-cow-barn', receptionError)
     const historyError = validateEntryHistory(c.hist, true, dateIso)
@@ -149,38 +169,32 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
           <div id="entry-cow-sex" tabIndex={-1} aria-invalid={invalidField === 'entry-cow-sex'} className="flex min-w-0 flex-col gap-1.5 rounded aria-invalid:ring-1 aria-invalid:ring-err-fg">
             <span className="text-xs font-medium text-ink">Giới tính *</span>
               <RadioRow name="sex" value={c.sex} options={['Đực', 'Cái']} onChange={(sex) => {
-                const nextStages = stagesForSex(sex)
                 const nextPurposes = purposes ? purposes.filter(p => (p.purposeType !== 'SIRE' || sex === 'Đực') && (p.purposeType !== 'BREEDING' || sex === 'Cái')).map(p => p.name) : purposesForSex(sex)
-                const invalidStage = Boolean(c.stage && !nextStages.some((stage) => stage.value === c.stage))
                 const keepPurpose = purposes ? purposes.some(p => p.id === Number(c.purposeId) && p.available && (p.purposeType !== 'SIRE' || sex === 'Đực') && (p.purposeType !== 'BREEDING' || sex === 'Cái')) : nextPurposes.includes(c.purpose)
                 const invalidPurpose = Boolean(c.purpose && !keepPurpose)
                 set({
                   sex,
-                  stage: nextStages.some((stage) => stage.value === c.stage) ? c.stage : '',
+                  // Every stage fits both sexes; an untouched empty stage takes the age proposal once sex opens the list.
+                  stage: c.stage || (stageEdited ? '' : proposeFor(c.dob, sex)),
                   purpose: keepPurpose ? c.purpose : '',
                   purposeId: keepPurpose ? (c as EditCow).purposeId : null,
                 })
-                setValidationError(invalidStage
-                  ? 'Giai đoạn sinh trưởng hiện tại không phù hợp với giới tính đã chọn. Vui lòng chọn lại.'
-                  : invalidPurpose
-                    ? 'Mục đích nuôi hiện tại không phù hợp với giới tính đã chọn. Vui lòng chọn lại.'
-                    : null)
+                setValidationError(invalidPurpose ? 'Mục đích nuôi hiện tại không phù hợp với giới tính đã chọn. Vui lòng chọn lại.' : null)
               }} />
           </div>
-          <Field id="entry-cow-dob" label="Tháng sinh (ước tính)" hint={c.dob ? `≈ ${ageMonths} tháng tuổi khi nhập` : 'Chưa rõ tháng sinh'}>
-            <input id="entry-cow-dob" aria-invalid={invalidField === 'entry-cow-dob'} type="month" aria-label="Tháng sinh (ước tính)" min="1900-01" max={dateIso.slice(0,7)} value={c.dob.slice(0,7)} className={compactInputCls} onChange={e => {
-              const month = e.target.value
-              // Same 6/12/24 month boundaries as EntryLineValidator.proposeLifeStage (GBR-25).
-              const monthChanged = month !== c.dob.slice(0, 7)
-              const stage = stageEdited || !monthChanged ? c.stage : month ? proposeStage(ageOf(month, dateIso), c.sex) : ''
-              if (month === cow.dob.slice(0, 7)) {
-                set({ stage, dob: cow.dob, dobAccuracy: cow.dobAccuracy })
-              } else {
-                set({ stage, dob: month ? `${month}-01` : '', dobAccuracy: month ? 'ESTIMATED' : 'UNKNOWN', ageMonths: undefined })
-              }
-            }} />
+          <Field id="entry-cow-dob" label="Tháng sinh (ước tính)" hint={dobIncomplete ? 'Chọn đủ tháng và năm, hoặc để trống cả hai' : c.dob ? `≈ ${ageMonths} tháng tuổi khi nhập` : 'Chưa rõ tháng sinh'}>
+            <div role="group" aria-label="Tháng sinh (ước tính)" aria-invalid={invalidField === 'entry-cow-dob'} className="grid grid-cols-2 gap-2 rounded-lg aria-invalid:ring-1 aria-invalid:ring-err-fg">
+              <Select className={compactSelectCls} id="entry-cow-dob" aria-label="Năm sinh" value={dobYear} onChange={(e) => changeDob(e.target.value, dobMonthPart)}>
+                <option value="">Năm</option>
+                {birthYears.map((year) => <option key={year} value={year}>{year}</option>)}
+              </Select>
+              <Select className={compactSelectCls} id="entry-cow-dob-month" aria-label="Tháng sinh" value={dobMonthPart} onChange={(e) => changeDob(dobYear, e.target.value)}>
+                <option value="">Tháng</option>
+                {MONTHS.map((month) => <option key={month} value={month} disabled={Boolean(dobYear) && `${dobYear}-${month}` > dateIso.slice(0, 7)}>{`Tháng ${Number(month)}`}</option>)}
+              </Select>
+            </div>
           </Field>
-          <Field id="entry-cow-stage" label="Giai đoạn sống *" hint={proposedStage ? `Gợi ý theo tuổi: ${proposedStage}` : 'Đề xuất theo tuổi, sửa được'}>
+          <Field id="entry-cow-stage" label="Giai đoạn sống *" hint={proposedStage ? `Gợi ý theo tuổi và tham số trại: ${entryLifeStageLabel(proposedStage)}` : stageAgesFailed ? 'Chưa tải được mốc tuổi từ Tham số trại, hãy chọn giai đoạn.' : 'Đề xuất theo tuổi và tham số trại, sửa được'}>
             <Select className={compactSelectCls} id="entry-cow-stage" aria-invalid={invalidField === 'entry-cow-stage'} value={c.stage} disabled={!c.sex.trim()} aria-describedby={!c.sex.trim() ? 'entry-cow-sex-hint' : undefined} onChange={(e) => { setStageEdited(Boolean(e.target.value)); set({ stage: e.target.value }) }}>
               <option value="">{c.sex.trim() ? 'Chọn giai đoạn sinh trưởng' : 'Chọn giới tính trước'}</option>
               {availableStages.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
@@ -204,11 +218,11 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
         <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-3">
           <Field id="entry-cow-barn" label="Chuồng nhận *">
             <Select className={compactSelectCls} id="entry-cow-barn" aria-invalid={invalidField === 'entry-cow-barn'} value={c.barn} onChange={(e) => set({ barn: e.target.value })}>
-              {pens.map((b) => <option key={b.code} value={b.code}>{`${b.name} · ${b.count}/${b.capacity}`}</option>)}
+              {pens.filter((b) => b.status === 'ACTIVE' || b.code === c.barn).map((b) => <option key={b.code} value={b.code}>{`${b.name} · ${b.count}/${b.capacity}`}</option>)}
             </Select>
           </Field>
-          <Field id="entry-cow-unit-price" label={pricing === 'con' ? 'Giá con (đ) *' : 'Đơn giá (đ/kg) *'} hint={`${pricing === 'con' ? 'Theo con' : 'Theo kg'} – áp cho cả phiếu`}>
-            <MoneyInput id="entry-cow-unit-price" aria-invalid={invalidField === 'entry-cow-unit-price'} aria-label={pricing === 'con' ? 'Giá con' : 'Đơn giá (đ/kg)'} value={c.unitPrice} onChange={unitPrice => set({unitPrice})} inputClassName={compactInputCls} />
+          <Field id="entry-cow-unit-price" label={pricing === 'con' ? 'Thành tiền (đ) *' : 'Đơn giá (đ/kg) *'} hint={pricing === 'con' ? 'Số tiền mua con này' : 'Theo kg – áp cho cả phiếu'}>
+            <MoneyInput id="entry-cow-unit-price" aria-invalid={invalidField === 'entry-cow-unit-price'} aria-label={pricing === 'con' ? 'Thành tiền' : 'Đơn giá (đ/kg)'} value={c.unitPrice} onChange={unitPrice => set({unitPrice})} inputClassName={compactInputCls} />
           </Field>
           {pricing === 'kg' && <Field label="Thành tiền"><output className={`${compactInputCls} flex items-center bg-page text-muted`}>{c.weight > 0 ? `${money(amount)} đ` : '—'}</output></Field>}
         </div>

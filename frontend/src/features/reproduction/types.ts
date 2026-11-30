@@ -8,11 +8,18 @@ export type PregnancyCheckResult = 'PREGNANT' | 'NOT_PREGNANT' | 'INCONCLUSIVE'
 export type CalfOutcomeType = 'LIVE' | 'STILLBORN'
 export type CalfRegistrationChoice = 'DRAFT' | 'REGISTER_NOW'
 
+/** Phương pháp khám thai; OBSERVATION = quan sát không lên giống lại (D67). */
+export type CheckMethod = 'ULTRASOUND' | 'RECTAL' | 'OBSERVATION' | 'OTHER'
+
 export interface BreedingEligibility {
   status: EligibilityStatus
   minimumAgeMet: boolean
   minimumWeightMet: boolean
   noOpenHealthCase: boolean
+  /** D67: chỉ có khi bò đã từng đẻ – đủ số ngày hồi phục sau đẻ chưa. */
+  postpartumMet?: boolean
+  requiredPostpartumDays?: number
+  daysSinceCalving?: number
   requiredAgeMonths: number
   actualAgeMonths: number
   requiredWeightKg: number
@@ -95,8 +102,9 @@ export interface CalvingRecord {
   attendant?: string
   dataSource: DataSource
   pregnancyId: string | null
-  course: 'NORMAL' | 'ASSISTED' | 'CAESAREAN'
-  damCondition: 'GOOD' | 'MONITORING' | 'CRITICAL'
+  /** D95: không còn nhập; chỉ bản ghi cũ có. */
+  course?: 'NORMAL' | 'ASSISTED' | 'CAESAREAN'
+  damCondition?: 'GOOD' | 'MONITORING' | 'CRITICAL'
   retainedPlacenta: boolean
   calves: CalfOutcome[]
   status: ReproductionEventStatus
@@ -145,8 +153,15 @@ export interface ReproductionFemale {
     conceptionDetail?: string
     overdueForConception: boolean
   }
-  declaredPregnancyAtEntryMonths: number | null
+  /** D82, SCR-39 #3: khai báo "mang thai" lúc nhập đàn, chưa có khám thai / lần đẻ sau ngày nhập. */
+  declaredPregnancy: DeclaredPregnancy | null
   version: number
+}
+
+/** Khai báo mang thai lúc nhập: số tháng ước tính (null khi không rõ) và ngày nhập (`YYYY-MM-DDT00:00`). */
+export interface DeclaredPregnancy {
+  months: number | null
+  entryDate: string
 }
 
 export interface WorklistFilters {
@@ -189,7 +204,7 @@ export type ReproductionCommand =
       linkedBreedingId?: string | null
       dataSource?: DataSource
       result: PregnancyCheckResult
-      method?: 'ULTRASOUND' | 'RECTAL' | 'OTHER'
+      method?: CheckMethod
       estimatedMonths?: number | null
       examiner?: string
       note?: string
@@ -208,9 +223,10 @@ export interface CalvingCommand {
   pregnancyId?: string | null
   dataSource?: DataSource
   attendant?: string
-  course: 'NORMAL' | 'ASSISTED' | 'CAESAREAN'
-  damCondition: 'GOOD' | 'MONITORING' | 'CRITICAL'
-  retainedPlacenta: boolean
+  /** D95: không còn nhập ở trang Ghi sự kiện đẻ; chỉ bản ghi cũ có. */
+  course?: 'NORMAL' | 'ASSISTED' | 'CAESAREAN'
+  damCondition?: 'GOOD' | 'MONITORING' | 'CRITICAL'
+  retainedPlacenta?: boolean
   calves: Array<{
     outcome: CalfOutcomeType
     sex: 'MALE' | 'FEMALE' | 'UNKNOWN'

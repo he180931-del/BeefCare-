@@ -2,10 +2,11 @@ import { type ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { userFacingError } from '../../../shared/api/userFacingError'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
-import { Badge, Button, Card, ErrorBlock, Field, Foot, Info, LoadingBlock, Note, PageHeader, Panel } from '../../../shared/ui'
+import { Badge, Button, Card, ErrorBlock, Field, Info, LoadingBlock, Note, PageHeader, Panel } from '../../../shared/ui'
 import { homePathFor } from '../../authorization'
 import { roleInFarm, useSession } from '../../../app/session/sessionContext'
-import { Avatar, FieldError, formatDate, lastServiceDay, pageInputCls, PageSelect, serviceLabel } from '../components/WorkspaceUi'
+import { ProvinceWardFields } from '../components/ProvinceWardFields'
+import { Avatar, FieldError, formatDate, lastServiceDay, pageInputCls, serviceLabel } from '../components/WorkspaceUi'
 import { serviceView } from '../domain/statusViews'
 import { useFarmInformationForm } from '../hooks/useFarmInformationForm'
 import { useFarmId } from '../hooks/useFarmId'
@@ -29,7 +30,7 @@ function FarmInformationForm() {
   if (query.loading && !farm) return <Layout title="Thông tin trại"><LoadingBlock variant="panel" /></Layout>
   if (query.error || !farm) return <Layout title="Thông tin trại"><ErrorBlock variant="panel" message={userFacingError(query.error, 'Không tải được thông tin trại. Hãy kiểm tra quyền truy cập hoặc kết nối.')} onRetry={query.refetch} /></Layout>
 
-  const text = (key: 'name' | 'commune' | 'detailedAddress' | 'contactPerson' | 'contactPhone' | 'registrationCertificateInfo', id: string, label: string, max: number, type = 'text'): ReactNode => (
+  const text = (key: 'name' | 'detailedAddress' | 'contactPerson' | 'contactPhone' | 'registrationCertificateInfo', id: string, label: string, max: number, type = 'text'): ReactNode => (
     <Field label={label} id={id}><input id={id} type={type} maxLength={max} aria-invalid={errors[key] ? true : undefined} value={form?.[key] ?? ''} onChange={(event) => set(key, event.target.value)} className={pageInputCls} /><FieldError>{errors[key]}</FieldError></Field>
   )
   // A saved province stays visible even if it is absent from the current list.
@@ -42,8 +43,7 @@ function FarmInformationForm() {
           <Card variant="panel" title="Đăng ký & liên hệ">
             {text('name', 'farm-info-name', 'Tên trại *', 150)}
             <div className="grid gap-4 @min-[440px]:grid-cols-2">
-              <Field label="Tỉnh/Thành *" id="farm-info-province"><PageSelect id="farm-info-province" aria-invalid={errors.province ? true : undefined} value={form?.province ?? ''} onChange={(event) => set('province', event.target.value)}><option value="">Chọn tỉnh/thành</option>{provinces.map((name) => <option key={name} value={name}>{name}</option>)}</PageSelect><FieldError>{errors.province}</FieldError></Field>
-              {text('commune', 'farm-info-commune', 'Xã/Phường *', 150)}
+              <ProvinceWardFields idPrefix="farm-info" provinces={provinces} province={form?.province ?? ''} commune={form?.commune ?? ''} errors={errors} inputClassName={pageInputCls} onProvinceChange={(value) => set('province', value)} onCommuneChange={(value) => set('commune', value)} />
             </div>
             {text('detailedAddress', 'farm-info-address', 'Địa chỉ chi tiết', 255)}
             <div className="grid gap-4 @min-[440px]:grid-cols-2">
@@ -81,7 +81,6 @@ function FarmInformationForm() {
           </Card>
         </div>
       </div>
-      <Foot>Múi giờ áp dụng cho lịch nhắc và thời điểm ghi nhận; giờ bắt đầu ca là mốc cho lịch vận hành; ghi chú lưu quy trình thường lệ của trại.</Foot>
     </Layout>
   )
 }

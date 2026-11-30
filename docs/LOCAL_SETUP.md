@@ -1,6 +1,6 @@
 # Chạy BeefCare ở máy local
 
-Tài liệu này gom cách chạy local và cấu hình tích hợp (email, Google, SePay) vào một chỗ; từ 21/11/2026 thay cho `BACKEND_RUN_GUIDE.md` và `FRONTEND_RUN_GUIDE.md`. Lệnh test frontend và backend xem `docs/testing/COMMANDS.md` và `backend/AGENTS.md`; cách kiểm UI xem `docs/agent-context/VERIFICATION.md`. Bản production deploy qua `.github/workflows/production-deploy.yml` khi push lên nhánh `production` (frontend lên Vercel theo `frontend/vercel.json`), không thuộc phạm vi tài liệu này.
+Tài liệu này gom cách chạy local và cấu hình tích hợp (email, Google, SePay) vào một chỗ; từ 21/11/2026 thay cho `BACKEND_RUN_GUIDE.md` và `FRONTEND_RUN_GUIDE.md`. Lệnh test frontend và backend xem `docs/testing/COMMANDS.md` và `backend/AGENTS.md`; cách kiểm UI xem mục "UI và runtime" trong `CLAUDE.md` và "Context and visual evidence" trong `AGENTS.md`. Bản production deploy qua `.github/workflows/production-deploy.yml` khi push lên nhánh `staging` (frontend lên Vercel theo `frontend/vercel.json`), không thuộc phạm vi tài liệu này.
 
 ## 1. Chuẩn bị
 
@@ -188,17 +188,35 @@ Nếu tiến trình bị kill cưỡng bức hoặc máy mất điện, shutdown
 
 Đặt `BEEFCARE_LOCAL_RUNTIME_CATTLE_ENABLED=false` rồi khởi động lại để tắt việc tạo demo; tài khoản local vẫn được seed. Tính năng không chạy ngoài profile `local`, và luôn tắt nếu có profile `prod`. Mã QR/mã bò đã thuộc dữ liệu khác sẽ báo lỗi, không ghi đè. Riêng bản ghi thử cũ đúng cặp `BC-000001` / `QR-CAMERA-TEST` gắn với QR mẫu ở trại A được nhận lại và chuyển thành dữ liệu tạm.
 
+### Seed demo FE-07 / FE-14 / FE-15 / FE-23
+
+Sau khi backend `dev,local` đã sẵn sàng, chạy preflight khô (mặc định không ghi)
+từ gốc repo:
+
+```powershell
+$env:BEEFCARE_DEV_PASSWORD = '<giá trị local trong .env>'
+pwsh -NoProfile -File scripts/tools/beefcare-local-demo-seed-v1.ps1
+pwsh -NoProfile -File scripts/tools/beefcare-local-demo-seed-v1.ps1 -Apply
+```
+
+Đọc kế hoạch và readback đã làm sạch trước khi dùng lệnh `-Apply` để ghi dữ liệu.
+Có thể đổi `-BaseUrl`, `-FarmName` hoặc truyền `-FarmId`; script tự khám phá
+trại theo phiên đăng nhập. Không đưa mật khẩu vào lệnh đã lưu, log hoặc Git.
+Chi tiết sentinel và các tình huống được seed: [docs/local-demo-seed.md](local-demo-seed.md).
+
 ## 6. Email
 
 **Local.** Profile `local` chọn adapter SMTP gửi tới Mailpit (`localhost:1025`); xem thư tại <http://localhost:8025>. Mailpit giữ thư tại máy, không gửi ra ngoài. Dùng nó để xem các mẫu tiếng Việt: xác thực, đặt lại mật khẩu, lời mời vào trại, thông báo, kể cả bản plain-text và thời hạn link. Profile `dev` và `testh2` không có `local` dùng `MockEmailDelivery` trong bộ nhớ, trừ khi đặt `beefcare.email.provider=smtp`. Hộp thư local không có API.
 
 **Bảo mật link.** Job gửi email chỉ lưu người nhận, mã mẫu và tham chiếu tới bản ghi nguồn, không lưu link. Bảng token tài khoản và lời mời giữ hash SHA-256 cùng nonce ngẫu nhiên. Link được tạo lúc gửi bằng HMAC-SHA256 với khóa chỉ ở server, đối chiếu với hash rồi gửi sau khi transaction commit. Job lỗi được thử lại với backoff sau khi khởi động lại. Đổi `BEEFCARE_LINK_SECRET` làm mất hiệu lực các link đang chờ; khi đó phải gửi link mới. Backend không được dựng link từ header `Host` của request.
 
-**SMTP thật.** Đặt `BEEFCARE_EMAIL_PROVIDER=smtp` cùng `BEEFCARE_SMTP_HOST`, `BEEFCARE_SMTP_PORT`, `BEEFCARE_SMTP_USERNAME`, `BEEFCARE_SMTP_PASSWORD`, `BEEFCARE_PUBLIC_URL`, `BEEFCARE_BACKEND_URL`, `BEEFCARE_LINK_SECRET` trong kho secret của môi trường triển khai (các biến SMTP được đọc trong `application-prod.yml`). Nếu nhà cung cấp yêu cầu xác thực, bật thêm `spring.mail.properties.mail.smtp.auth=true`; hiện chưa có biến `BEEFCARE_*` riêng cho cờ này. Timeout kết nối, đọc và ghi là 5 giây. Adapter thử nhanh 3 lần, sau đó job gửi bền vững thử lại với backoff tăng dần có giới hạn. Địa chỉ gửi lấy từ `jhipster.mail.from` và phải được nhà cung cấp mail cho phép. Tham khảo: [Spring Boot email](https://docs.spring.io/spring-boot/reference/io/email.html).
+**Resend (khuyến nghị trên Railway Hobby).** Đặt `BEEFCARE_EMAIL_PROVIDER=resend`, `BEEFCARE_RESEND_API_KEY`, `BEEFCARE_MAIL_FROM`, `BEEFCARE_PUBLIC_URL`, `BEEFCARE_BACKEND_URL`, `BEEFCARE_LINK_SECRET` trong kho secret của môi trường triển khai. Backend gọi HTTPS tới Resend (cổng 443), không dùng SMTP. Tạo API key dạng **Sending access** trong Resend, giữ key chỉ ở Railway, và xác minh domain của giá trị `BEEFCARE_MAIL_FROM` trong Resend trước khi gửi tới người dùng thật. Adapter timeout kết nối/đọc sau 5 giây; lỗi API được trả về email queue hiện có để retry với backoff, không làm rollback nghiệp vụ.
+
+**SMTP thật (tuỳ chọn).** Đặt `BEEFCARE_EMAIL_PROVIDER=smtp` cùng `BEEFCARE_SMTP_HOST`, `BEEFCARE_SMTP_PORT`, `BEEFCARE_SMTP_USERNAME`, `BEEFCARE_SMTP_PASSWORD`, `BEEFCARE_PUBLIC_URL`, `BEEFCARE_BACKEND_URL`, `BEEFCARE_LINK_SECRET` trong kho secret của môi trường triển khai (các biến SMTP được đọc trong `application-prod.yml`). Nếu nhà cung cấp yêu cầu xác thực, bật thêm `spring.mail.properties.mail.smtp.auth=true`; hiện chưa có biến `BEEFCARE_*` riêng cho cờ này. Timeout kết nối, đọc và ghi là 5 giây. Adapter thử nhanh 3 lần, sau đó job gửi bền vững thử lại với backoff tăng dần có giới hạn. Địa chỉ gửi lấy từ `jhipster.mail.from` và phải được nhà cung cấp mail cho phép. Tham khảo: [Spring Boot email](https://docs.spring.io/spring-boot/reference/io/email.html).
 
 ## 7. Đăng nhập Google
 
-Mặc định tắt. Bật bằng `BEEFCARE_GOOGLE_ENABLED=true` cùng `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID` và `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET` trong kho secret. Scope `openid`, `email`, `profile`. Đăng ký đúng callback `https://<backend-host>/login/oauth2/code/google` với Google, không nhận host tùy ý. Backend yêu cầu email đã xác minh, liên kết theo Google subject đã có hoặc theo email trùng, tạo session BeefCare phía server và không nhận hay lưu mật khẩu Google. Không commit client secret.
+Mặc định tắt. Bật bằng `BEEFCARE_GOOGLE_ENABLED=true` cùng `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID` và `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET` trong kho secret. Ở local, khi Google tắt thì để hai biến client id/secret dạng chú thích (như `.env.example`): giá trị rỗng làm backend không khởi động; thiếu biến thì profile `local` dùng giá trị giữ chỗ `google-login-disabled`, và backend từ chối khởi động nếu bật Google mà vẫn là giá trị này. Scope `openid`, `email`, `profile`. Đăng ký đúng callback `https://<backend-host>/login/oauth2/code/google` với Google, không nhận host tùy ý. Backend yêu cầu email đã xác minh, liên kết theo Google subject đã có hoặc theo email trùng, tạo session BeefCare phía server và không nhận hay lưu mật khẩu Google. Không commit client secret.
 
 ## 8. SePay và VietQR
 
@@ -208,7 +226,7 @@ Mặc định tắt. Bật bằng `BEEFCARE_GOOGLE_ENABLED=true` cùng `SPRING_S
 - **Tài khoản nhận (bắt buộc từ UC-FE19-02):** tạo yêu cầu thanh toán cần đủ `BEEFCARE_SEPAY_BANK_CODE`, `BEEFCARE_SEPAY_ACCOUNT_NUMBER`, `BEEFCARE_SEPAY_ACCOUNT_NAME`; thiếu thì trả MSG-FE19-04 và không tạo gì. Ở local chép ba giá trị giả trong `.env.example` vào `.env` (profile `local` tự nạp `../.env`). Không dùng tài khoản thật khi môi trường là `MOCK`: QR thật có thể nhận tiền thật nhưng webhook không về được localhost. Với giá trị giả, ảnh QR không tải được và SCR-59 hiện thông tin chuyển khoản dạng chữ. Ngoài ra cần một bảng giá đang hiệu lực do PM công bố (`POST /api/platform/plan-prices`). Merchant ID / Secret Key của Cổng thanh toán SePay không dùng trong luồng này.
 - **Tra cứu giao dịch:** dùng `Authorization: Bearer <API_TOKEN>` (`BEEFCARE_SEPAY_API_TOKEN`), giữ token ở server, timeout có giới hạn (`BEEFCARE_SEPAY_API_TIMEOUT`, mặc định 5s). Đổi tài khoản nhận thì đặt namespace mới; báo giá cũ giữ nguyên môi trường, namespace và tài khoản lúc tạo.
 - **Job:** JOB-03 cho yêu cầu thanh toán hết hạn mỗi 5 phút; JOB-04 tính bao phủ mỗi 15 phút, giữ SUSPENDED. Cả xác nhận/JOB-04 khóa trại trước khi đọc subscription. JOB-06 đọc queue mỗi giây (`beefcare.sepay.processing-delay-ms`, test gọi chủ động), lease 2 phút, retry 1/5/15 phút rồi mỗi giờ đến 24h từ lỗi đầu; hết hạn chuyển lỗi kỹ thuật cho PM, không mất chứng từ/ghi đè quyết định. D20 vẫn không báo đối soát chiều ra. Giờ ngân hàng trong cửa sổ gốc vẫn nhận EXPIRED đến muộn. Simulator/API-03 dùng cùng processor và giữ kết quả thành công ngay: job được giữ lease cho chính request ngay trong commit lưu, nên JOB-06 không lấy chen vào; lỗi sau lưu còn job retry. Thanh toán PAID ghi một email intent trong queue hiện có; dispatcher gửi tiếng Việt cho Owner hiện tại, retry độc lập ≤ 24h, không rollback tiền/cấp kỳ và không bật consumer outbox của feature khác.
-- **Cấu hình SePay khi triển khai:** chọn JSON và HMAC; bật gửi lại khi HTTP ngoài 2xx ở phía SePay. Retry giao webhook của nhà cung cấp độc lập với retry JOB-06 sau khi BeefCare đã lưu. Kiểm chứng ở `docs/reviews/FE19_UC08_REVIEW.md` là MOCK/PostgreSQL/Mailpit, không phải LIVE.
+- **Cấu hình SePay khi triển khai:** chọn JSON và HMAC; bật gửi lại khi HTTP ngoài 2xx ở phía SePay. Retry giao webhook của nhà cung cấp độc lập với retry JOB-06 sau khi BeefCare đã lưu. Kiểm chứng ở `879cf0f7^:docs/reviews/FE19_UC08_REVIEW.md` là MOCK/PostgreSQL/Mailpit, không phải LIVE.
 - **VietQR:** ảnh QR tạo từ ảnh chụp tài khoản, số tiền và nội dung của yêu cầu thanh toán, ví dụ `https://qr.sepay.vn/img?acc=...&bank=...&amount=...&des=...` hoặc `https://new.vietqr.app/img`.
 - Đọc tài liệu gốc trước khi bật adapter thật: [xác thực webhook](https://developer.sepay.vn/en/sepay-webhooks/xac-thuc), [payload webhook](https://docs.sepay.vn/tich-hop-webhooks.html), [API giao dịch](https://docs.sepay.vn/api-giao-dich.html), [tạo QR](https://developer.sepay.vn/vi/tien-ich-khac/tao-qr-code). Các link này là tài liệu tham khảo, không phải cho phép gọi tài khoản thật.
 
@@ -235,3 +253,9 @@ Google OIDC, SMTP thật và SePay LIVE chưa được cấu hình và kiểm th
 | Backend báo thiếu property khi khởi động | Chạy đủ profile `dev,local`, không chạy riêng `local`. |
 | Frontend báo không kết nối được máy chủ hoặc không gọi được API | Kiểm backend bằng `/management/health` ở mục 3; request phải bắt đầu bằng `/api`; proxy trong `frontend/vite.config.js` trỏ `127.0.0.1:8080`; frontend và backend dùng cùng hostname. |
 | Build lỗi do dependency | Xóa `frontend/node_modules` rồi chạy lại `npm ci` và `npm run build`. Lệnh xóa: macOS/Linux `rm -rf node_modules`; PowerShell `Remove-Item -Recurse -Force node_modules`; Command Prompt `rmdir /s /q node_modules`. |
+# Windows agent and 9Router workflow
+
+For Codex agent shell provisioning, 9Router, Agent Follow, GitNexus on the
+Vietnamese Windows path, and focused frontend verification, the earlier guide
+was removed with the agent-context folder; read it with
+`git show cc64a5ba:docs/agent-context/WINDOWS_AGENT_WORKFLOW.md`.

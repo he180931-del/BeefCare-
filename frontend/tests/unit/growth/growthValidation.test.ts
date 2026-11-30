@@ -5,12 +5,13 @@ import { validateMeasurement } from '../../../src/features/growth/validation/gro
 // domain/ (refactor phase 2). The snapshots are the behaviour to keep.
 type Input = Parameters<typeof validateMeasurement>[0]
 const ctx = { now: '2026-11-19T10:00', herdEntryDate: '2026-03-01' }
-const input = (patch: Partial<Input> = {}): Input => ({ measuredAt: '2026-11-19T08:00', method: 'SCALE', weightKg: 320.5, bcs: 3.5, ...patch } as Input)
+const input = (patch: Partial<Input> = {}): Input => ({ measuredAt: '2026-11-19T08:00', weightKg: 320.5, bcs: 3.5, ...patch } as Input)
 
 describe('validateMeasurement', () => {
-  it('accepts weight with a method, BCS, or both', () => {
+  it('accepts weight, BCS, or both (D94: no method to choose)', () => {
     expect(validateMeasurement(input(), ctx)).toMatchInlineSnapshot(`{}`)
-    expect(validateMeasurement(input({ weightKg: undefined, method: undefined }), ctx)).toMatchInlineSnapshot(`{}`)
+    expect(validateMeasurement(input({ weightKg: undefined }), ctx)).toMatchInlineSnapshot(`{}`)
+    expect(validateMeasurement(input({ bcs: undefined }), ctx)).toMatchInlineSnapshot(`{}`)
   })
 
   it('reports time, value, precision and note errors', () => {
@@ -34,12 +35,9 @@ describe('validateMeasurement', () => {
         "form": "Nhập cân nặng, BCS hoặc cả hai.",
       }
     `)
-    expect(validateMeasurement(input({ weightKg: 1500.25, method: undefined, bcs: 5.2, heartGirthCm: 49, bodyLengthCm: 251, note: 'x'.repeat(501) } as Partial<Input>), ctx)).toMatchInlineSnapshot(`
+    expect(validateMeasurement(input({ weightKg: 1500.25, bcs: 5.2, note: 'x'.repeat(501) }), ctx)).toMatchInlineSnapshot(`
       {
         "bcs": "BCS phải nằm trong thang 1,0 – 5,0 (bước 0,5).",
-        "bodyLengthCm": "Dài thân chéo phải từ 30 đến 250 cm.",
-        "heartGirthCm": "Vòng ngực phải từ 50 đến 300 cm.",
-        "method": "Phương pháp là bắt buộc khi có cân nặng.",
         "note": "Ghi chú tối đa 500 ký tự.",
         "weightKg": "Cân nặng phải từ 1 đến 1.500 kg.",
       }
@@ -49,5 +47,13 @@ describe('validateMeasurement', () => {
         "weightKg": "Cân nặng phải từ 1 đến 1.500 kg.",
       }
     `)
+  })
+
+  it('TC-08-02/03: checks exact weight limits and BCS values outside the half-step scale', () => {
+    expect(validateMeasurement(input({ weightKg: 1 }), ctx)).not.toHaveProperty('weightKg')
+    expect(validateMeasurement(input({ weightKg: 1500 }), ctx)).not.toHaveProperty('weightKg')
+    expect(validateMeasurement(input({ weightKg: 1500.1 }), ctx).weightKg).toBe('Cân nặng phải từ 1 đến 1.500 kg.')
+    expect(validateMeasurement(input({ bcs: 3.3 }), ctx).bcs).toBe('BCS phải nằm trong thang 1,0 – 5,0 (bước 0,5).')
+    expect(validateMeasurement(input({ bcs: 5.5 }), ctx).bcs).toBe('BCS phải nằm trong thang 1,0 – 5,0 (bước 0,5).')
   })
 })

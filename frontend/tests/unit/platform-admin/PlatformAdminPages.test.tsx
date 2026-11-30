@@ -178,10 +178,15 @@ describe('Tài khoản người dùng', () => {
 })
 
 describe('Quyền nhân viên nền tảng trên SCR-16 (UC9, D33)', () => {
-  it('nút Quyền nền tảng mở popup trên SCR-16; cấp quyền CS có lý do 5–500 và hiện MSG-FE03-19', async () => {
-    const user = userEvent.setup()
+  it('khung chi tiết SCR-16 đang tạm ẩn nút Quyền nền tảng (SHOW_PLATFORM_ACCESS_BUTTON = false)', async () => {
     renderAt('/nen-tang/tai-khoan/7')
-    await user.click(await screen.findByRole('button', { name: /Quyền nền tảng/ }))
+    expect(await screen.findByRole('button', { name: /Tạm ngưng tài khoản/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Quyền nền tảng/ })).not.toBeInTheDocument()
+  })
+
+  it('popup mở trên SCR-16 bằng ?m=access; cấp quyền CS có lý do 5–500 và hiện MSG-FE03-19', async () => {
+    const user = userEvent.setup()
+    renderAt('/nen-tang/tai-khoan/7?m=access')
     const dialog = await screen.findByRole('dialog', { name: 'Quyền nhân viên nền tảng' })
     expect(within(dialog).getByText(/khang\.nm@beefcare\.vn · chưa có vai trò/)).toBeInTheDocument()
     expect(within(dialog).getByText(/không thể thu hồi hay đổi vai trò của System Admin đang hoạt động cuối cùng/)).toBeInTheDocument()
@@ -286,13 +291,12 @@ describe('Lịch sử audit nền tảng (SCR-51, D34)', () => {
     expect(screen.queryByRole('button', { name: 'Sao chép mã truy vết' })).not.toBeInTheDocument()
   })
 
-  it('hai ô ngày có tên riêng; khoảng ngày sai thì hai ô viền đỏ và chân trang dùng "Quản trị hệ thống"', async () => {
+  it('hai ô ngày có tên riêng; khoảng ngày sai thì hai ô viền đỏ', async () => {
     renderAt('/nen-tang/audit')
     expect(await screen.findByText('Hiển thị 1–5 trong 5 mục')).toBeInTheDocument()
     const from = screen.getByLabelText('Từ ngày')
     const to = screen.getByLabelText('Đến ngày')
     expect(screen.queryByLabelText('Chọn ngày')).not.toBeInTheDocument()
-    expect(screen.getByText(/chỉ Quản trị hệ thống/)).toBeInTheDocument()
     fireEvent.change(from, { target: { value: '2026-12-31' } })
     expect(await screen.findByRole('alert')).toHaveTextContent('Ngày bắt đầu không được sau ngày kết thúc.')
     for (const input of [from, to]) expect(input.parentElement!.className).toContain('border-err-fg')

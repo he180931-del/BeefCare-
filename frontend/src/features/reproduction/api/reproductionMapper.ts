@@ -3,7 +3,7 @@ import { toFarmLocal } from '../../../shared/lib/date/farmTime'
 import { breedingDetails, calvingSummary } from '../domain/reproductionRules'
 import { SIGN_CODE } from './reproductionDto'
 import type {
-  BreedingEligibility, CalfOutcome, CalvingRecord, DataSource, OpenPregnancy, ReproductionEvent,
+  BreedingEligibility, CalfOutcome, CalvingRecord, DataSource, DeclaredPregnancy, OpenPregnancy, ReproductionEvent,
   ReproductionEventType, ReproductionFemale, ReproductiveStatus,
 } from '../types'
 const ID = { event: 'e', update: 'u', calving: 'c', calf: 'f', episode: 'p' } as const
@@ -29,7 +29,7 @@ export const text = (value: unknown): string | undefined => (typeof value === 's
 const SIGN_LABEL = Object.fromEntries(Object.entries(SIGN_CODE).map(([label, code]) => [code, label])) as Record<string, string>
 const METHOD_IN: Record<string, string> = { NATURAL: 'NATURAL_SERVICE', AI: 'ARTIFICIAL_INSEMINATION' }
 const RESULT_TEXT: Record<string, string> = { PREGNANT: 'Có thai', NOT_PREGNANT: 'Không có thai', INCONCLUSIVE: 'Chưa xác định' }
-const CHECK_METHOD_TEXT: Record<string, string> = { ULTRASOUND: 'Siêu âm', RECTAL: 'Khám trực tràng', OTHER: 'Khác' }
+const CHECK_METHOD_TEXT: Record<string, string> = { ULTRASOUND: 'Siêu âm', RECTAL: 'Khám trực tràng', OBSERVATION: 'Quan sát lên giống', OTHER: 'Khác' }
 const UPDATE_TEXT: Record<string, string> = { OBSERVATION: 'Theo dõi', COMPLICATION: 'Biến chứng', LOSS: 'Sẩy thai' }
 const STATUSES: ReproductiveStatus[] = ['AWAITING_BREEDING', 'IN_ESTRUS', 'BRED', 'PREGNANT', 'POST_CALVING']
 /** "Việc tiếp theo" của A1 (mã) → nhãn cột SCR-38. */
@@ -49,15 +49,16 @@ export function mapEligibility(raw: unknown): BreedingEligibility | null {
   const criteria = asRows(e.criteria)
   if (!criteria.length && e.met === undefined) return null
   const of = (name: string) => asRecord(criteria.find((c) => c.name === name))
-  const age = of('MINIMUM_AGE'), weight = of('MINIMUM_WEIGHT'), health = of('OPEN_HEALTH_CASE')
+  const age = of('MINIMUM_AGE'), weight = of('MINIMUM_WEIGHT'), health = of('OPEN_HEALTH_CASE'), postpartum = of('POSTPARTUM_INTERVAL')
   const failed = criteria.filter((c) => c.met === false).map((c) => textValue(c.name))
-  const label: Record<string, string> = { MINIMUM_AGE: 'tuổi', MINIMUM_WEIGHT: 'cân nặng', OPEN_HEALTH_CASE: 'sức khỏe' }
+  const label: Record<string, string> = { MINIMUM_AGE: 'tuổi', MINIMUM_WEIGHT: 'cân nặng', OPEN_HEALTH_CASE: 'sức khỏe', POSTPARTUM_INTERVAL: 'sau đẻ' }
   return {
     status: e.met === false || failed.length ? 'NOT_MET' : 'MET',
     minimumAgeMet: age.met !== false, minimumWeightMet: weight.met !== false, noOpenHealthCase: health.met !== false,
     requiredAgeMonths: num(age.required) ?? 0, actualAgeMonths: num(age.value) ?? 0,
     requiredWeightKg: num(weight.required) ?? 0, actualWeightKg: num(weight.value) ?? null,
     failedConditions: failed.map((name) => label[name] ?? name),
+    ...(postpartum.name ? { postpartumMet: postpartum.met !== false, requiredPostpartumDays: num(postpartum.required) ?? 45, daysSinceCalving: num(postpartum.value) ?? 0 } : {}),
   }
 }
 
@@ -83,8 +84,9 @@ export function mapCalving(raw: unknown, recorded: { recordedAt: string; recorde
   return {
     id: uid('calving', c.calvingId), birthAt: toFarmLocal(c.at), recordedAt: recorded?.recordedAt ?? '', recorder: recorded?.recorder ?? '',
     attendant: personName(c.attendant) || undefined, dataSource: source(c.source), pregnancyId: num(c.episodeId) === undefined ? null : uid('episode', c.episodeId),
-    course: c.course === 'ASSISTED' || c.course === 'CAESAREAN' ? c.course : 'NORMAL',
-    damCondition: c.damCondition === 'NEEDS_MONITORING' ? 'MONITORING' : c.damCondition === 'CRITICAL' ? 'CRITICAL' : 'GOOD',
+    // D95: lần đẻ ghi mới không có kiểu đẻ / tình trạng bò mẹ – để trống, không tự gán "Bình thường" / "Tốt".
+    course: c.course === 'NORMAL' || c.course === 'ASSISTED' || c.course === 'CAESAREAN' ? c.course : undefined,
+    damCondition: c.damCondition === 'NEEDS_MONITORING' ? 'MONITORING' : c.damCondition === 'CRITICAL' || c.damCondition === 'GOOD' ? c.damCondition : undefined,
     retainedPlacenta: c.retainedPlacenta === true, calves: asRows(c.calves).map((calf) => mapCalf(calf)),
     status: c.status === 'VOIDED' ? 'VOIDED' : 'VALID', corrected: c.corrected === true, version: num(c.version) ?? 0,
   }
@@ -172,6 +174,7 @@ export function mapProfile(raw: unknown): ReproductionFemale {
   const status = pickStatus(p.status)
   const eligibility = mapEligibility(p.eligibility)
   const latestBreeding = asRecord(p.latestBreeding)
+  const declaredPregnancy = mapDeclaredPregnancy(p.declaredPregnancy)
   return {
     cattleId: String(num(p.cattleId) ?? ''), cattleCode: textValue(p.code), name: text(p.name) ?? '—', earTag: textValue(p.earTag), sex: 'FEMALE',
     breed: textValue(breed.name), penId: num(pen.id) === undefined ? '' : String(num(pen.id)), penCode: textValue(pen.code), penName: textValue(pen.name),
@@ -181,7 +184,8 @@ export function mapProfile(raw: unknown): ReproductionFemale {
     earlierCalvings: Math.max(0, (num(p.parity) ?? 0) - calvings.filter((c) => c.status === 'VALID').length),
     servicesInCurrentCycle: num(p.servicesInCycle) ?? 0, lastCalvingAt: text(asRecord(p.lastCalving).at) ? toFarmLocal(asRecord(p.lastCalving).at) : null,
     breedingWindow: window.configured === true ? { from: toFarmLocal(window.from), to: toFarmLocal(window.to) } : null,
-    nextAction: status === 'IN_ESTRUS' || status === 'AWAITING_BREEDING' || status === 'POST_CALVING' ? NEXT_ACTION_TEXT.CONSIDER_BREEDING
+    nextAction: declaredPregnancy ? NEXT_ACTION_TEXT.PREGNANCY_CHECK
+      : status === 'IN_ESTRUS' || status === 'AWAITING_BREEDING' || status === 'POST_CALVING' ? NEXT_ACTION_TEXT.CONSIDER_BREEDING
       : status === 'BRED' ? NEXT_ACTION_TEXT.PREGNANCY_CHECK : status === 'PREGNANT' ? NEXT_ACTION_TEXT.PREPARE_CALVING_PEN : '',
     dueAt: status === 'BRED' ? dateTime(latestBreeding.checkFrom) : status === 'PREGNANT' ? openPregnancy?.expectedCalvingAt ?? null : null,
     eligibility, openHealthCase: eligibility ? !eligibility.noOpenHealthCase : false, openPregnancy,
@@ -192,8 +196,15 @@ export function mapProfile(raw: unknown): ReproductionFemale {
       daysSinceLastCalving: num(ind.daysSinceCalving) ?? null, daysOpen: num(ind.daysOpen) ?? null,
       conceptionSummary: `${num(ind.conceptions) ?? 0} lần có thai / ${num(ind.services) ?? 0} lần phối`, overdueForConception: ind.overdue === true,
     },
-    declaredPregnancyAtEntryMonths: num(p.declaredPregnancyMonths) ?? null, version: num(p.version) ?? 0,
+    declaredPregnancy, version: num(p.version) ?? 0,
   }
+}
+
+/** D82: khai báo mang thai lúc nhập (`declaredPregnancy` của A1 / A2); thiếu ngày nhập coi như không có. */
+export function mapDeclaredPregnancy(raw: unknown): DeclaredPregnancy | null {
+  const d = asRecord(raw)
+  const entryDate = dateTime(d.entryDate)
+  return entryDate ? { months: num(d.estMonths) ?? null, entryDate } : null
 }
 
 /** Một dòng A1 → dòng SCR-38 (đủ trường cho lọc, tab, ô thống kê và cột của màn danh sách). */
@@ -223,6 +234,6 @@ export function mapWorklistItem(raw: unknown): ReproductionFemale {
     }] : [],
     calvings: [], revisions: [],
     indicators: { ageAtFirstCalvingMonths: null, lastCalvingIntervalDays: null, daysSinceLastCalving: null, daysOpen: null, conceptionSummary: '', overdueForConception: false },
-    declaredPregnancyAtEntryMonths: null, version: num(i.version) ?? 0,
+    declaredPregnancy: mapDeclaredPregnancy(i.declaredPregnancy), version: num(i.version) ?? 0,
   }
 }

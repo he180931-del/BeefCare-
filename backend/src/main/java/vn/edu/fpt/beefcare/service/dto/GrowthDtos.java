@@ -25,10 +25,8 @@ public final class GrowthDtos {
      *
      * @param measuredAt              thời điểm đo, bắt buộc, không ở tương lai
      * @param measuredBy              id người đo; bỏ trống là người đang thao tác
-     * @param method                  {@code SCALE} / {@code TAPE} / {@code OTHER}; bắt buộc khi có cân nặng
-     * @param weightKg                cân nặng (kg), 1 – 1.500, tối đa 1 chữ số thập phân; thước dây có thể để trống để tự tính
-     * @param heartGirthCm            vòng ngực (cm), chỉ khi đo thước dây
-     * @param bodyLengthCm            dài thân chéo (cm), chỉ khi đo thước dây
+     * @param weightKg                cân nặng (kg) đo bằng cân điện tử, 1 – 1.500, tối đa 1 chữ số thập phân (D94: không
+     *                                còn chọn phương pháp, không còn thước dây)
      * @param bcs                     điểm thể trạng theo thang của trại
      * @param note                    ghi chú của lần đo
      * @param acknowledgedLargeChange {@code true} khi người dùng đã xác nhận cảnh báo chênh lệch lớn (MSG-FE08-04)
@@ -36,10 +34,7 @@ public final class GrowthDtos {
     public record Measurement(
         @NotNull Instant measuredAt,
         Long measuredBy,
-        String method,
         @DecimalMin("1") @DecimalMax("1500") @Digits(integer = 4, fraction = 1) BigDecimal weightKg,
-        BigDecimal heartGirthCm,
-        BigDecimal bodyLengthCm,
         BigDecimal bcs,
         @Size(max = 500) String note,
         boolean acknowledgedLargeChange
@@ -63,6 +58,7 @@ public final class GrowthDtos {
     /**
      * A2 – một dòng lịch sử đo. {@code revisions} (GAP-FE08-01, BR-D15): các lần sửa / xóa của bản ghi, cũ trước
      * mới sau, kèm giá trị trước khi đổi; chỉ có ở màn một con và trong response sửa (không có trong snapshot lịch sử).
+     * {@code source} (D92): {@code MANUAL} hoặc {@code HERD_ENTRY} – "Cân lúc nhập", chỉ sửa qua phiếu nhập.
      */
     public record Record(
         Long id,
@@ -81,6 +77,7 @@ public final class GrowthDtos {
         String status,
         boolean corrected,
         Integer version,
+        String source,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<Revision> revisions
     ) {
         /** Dòng không kèm lịch sử sửa ({@code revisions} bị bỏ khỏi JSON). */
@@ -100,7 +97,8 @@ public final class GrowthDtos {
             String note,
             String status,
             boolean corrected,
-            Integer version
+            Integer version,
+            String source
         ) {
             this(
                 id,
@@ -119,6 +117,7 @@ public final class GrowthDtos {
                 status,
                 corrected,
                 version,
+                source,
                 null
             );
         }
@@ -142,6 +141,7 @@ public final class GrowthDtos {
                 status,
                 corrected,
                 version,
+                source,
                 list
             );
         }

@@ -170,6 +170,8 @@ describe('farm-born entry draft in backend mode', () => {
     expect(calfRow).not.toBeNull()
     const calfSelects = within(calfRow as HTMLElement).getAllByRole('combobox')
     await user.selectOptions(calfSelects[0], 'B1')
+    // Purpose options are the farm's ACTIVE catalogue purposes, not a fixed list ("Giữ giống" is not in this farm).
+    expect(within(calfSelects[1]).getAllByRole('option').map((option) => option.textContent)).toEqual(['Chưa xác định', 'Nuôi thương phẩm'])
     await user.selectOptions(calfSelects[1], 'Nuôi thương phẩm')
     await user.click(screen.getByRole('button', { name: 'Lưu nháp phiếu' }))
     await waitFor(() => expect(requests.some((request) => request.method === 'PUT' && request.path.endsWith('/entry-vouchers/41'))).toBe(true))

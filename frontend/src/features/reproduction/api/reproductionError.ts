@@ -32,7 +32,7 @@ const LABEL: Record<string, string> = {
   sireBreed: 'Giống tinh / đực giống', sireBreedId: 'Giống tinh / đực giống', semenCode: 'Mã ống tinh / lô tinh', semenSupplier: 'Nhà cung cấp tinh',
   performerName: 'Người thực hiện', observerName: 'Người quan sát', examinerName: 'Người khám', attendantName: 'Người đỡ đẻ', result: 'Kết quả',
   estimatedMonths: 'Số tháng mang thai', details: 'Chi tiết', description: 'Mô tả', note: 'Ghi chú', reason: 'Lý do', type: 'Loại cập nhật',
-  healthCaseId: 'Ca sức khỏe liên kết', calves: 'Kết quả bê', earTag: 'Mã thẻ tai / QR', weight: 'Cân sơ sinh', penId: 'Chuồng ban đầu', sex: 'Giới tính',
+  healthCaseId: 'Ca sức khỏe liên kết', calves: 'Kết quả bê', earTag: 'Số thẻ tai', weight: 'Cân sơ sinh', penId: 'Chuồng ban đầu', sex: 'Giới tính',
   purpose: 'Mục đích nuôi', registration: 'Hình thức đăng ký', outcome: 'Kết quả', breed: 'Giống', course: 'Kiểu đẻ', damCondition: 'Tình trạng bò mẹ',
 }
 
@@ -56,7 +56,7 @@ export function mapReproductionError(error: unknown): unknown {
   switch (code) {
     case 'FE11-03': return new ReproductionDuplicateError(`Đã có ${textValue(p.event_type, 'bản ghi')} tương tự của ${textValue(p.cattle_code)} lúc ${textValue(p.time) || at(p.at)}. Vẫn lưu?`)
     case 'FE11-04': return issue('Đực giống phải là một bò đực khác của trại này.')
-    case 'FE11-05': return new Error(`${textValue(p.cattle_code)} đang có thai đã xác nhận. Hãy xem lại trạng thái sinh sản trước khi ghi.`)
+    case 'FE11-05': return new Error(`${textValue(p.cattle_code)} đang có thai đã xác nhận nên không ghi động dục / phối. Nếu bò có biểu hiện lên giống khi đang mang thai, hãy ghi ở "Diễn biến thai" (loại Theo dõi).`)
     case 'FE11-07': return new Error(`Bản ghi này đang được các bản ghi sau dùng (${textValue(p.records)}). Hãy sửa hoặc hủy các bản ghi đó trước.`)
     case 'FE11-10': return issue(`Thời điểm không được sớm hơn ${textValue(p.event, 'sự kiện')} liên kết (${textValue(p.time) || at(p.at)}).`)
     case 'FE11-11': return new Error('Con này không được theo dõi sinh sản. Nếu thực sự đã khám thai hoặc đẻ, hãy ghi từ Thao tác khác.')

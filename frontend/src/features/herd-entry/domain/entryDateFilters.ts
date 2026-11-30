@@ -7,3 +7,14 @@ export function previousQuarterStart(date: string): string {
   const normalizedMonth = (previousQuarterMonth + 12) % 12 + 1
   return `${previousYear}-${String(normalizedMonth).padStart(2, '0')}-01`
 }
+
+/**
+ * SCR-23 #4 label. Both ends empty = "Tất cả thời gian": no date limit, so an old voucher that still owes money is
+ * not hidden by the default "từ đầu quý trước" period.
+ */
+export function entryPeriodLabel(from: string, to: string, format: (iso: string) => string): string {
+  if (!from && !to) return 'Tất cả thời gian'
+  if (!from) return `Đến ${format(to)}`
+  if (!to) return `Từ ${format(from)}`
+  return `${format(from)} – ${format(to)}`
+}

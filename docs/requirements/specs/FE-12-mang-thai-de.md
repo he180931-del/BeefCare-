@@ -6,11 +6,21 @@
 | Use case | UC-FE12-01 → UC-FE12-06 |
 | Người phụ trách | TuanPQ (BE + FE + test) · Review BE: AnNT · Review FE: LamKD |
 | Nguồn duy nhất | SRS 28/10/2026: Part I §3.2 (Pregnancy Check, Pregnancy Episode, Pregnancy Update, Calving Event, Calf Outcome), §3.3 (BR-D08, 10, 15, 18, 19), §3.4.5 (Table 3.4-5), Part II §12, Part III §12 (SCR-40, 4 popup), MSG-FE12, GBR-08, 25, 31, 49 → 54, 56 → 59; REM-03, 04, 05, 07, 08, 09 |
-| Trạng thái | ĐÃ CHỐT 07/11/2026 – theo `docs/requirements/SRS_2026-10-28.txt` (quyết định D12) |
+| Trạng thái | ĐÃ CHỐT 07/11/2026 theo SRS 28/10 (quyết định D12); từ 28/11/2026 đối chiếu `docs/requirements/SRS_Report3_v1.2.txt` (D90) |
 
 > Mọi dòng lấy từ SRS. Route ở mục 7 lấy theo code hiện có chỉ để nối API; dữ liệu vào / ra và mã lỗi theo SRS. Nhãn VN đối chiếu Figma tab 05.
 > SCR-38, SCR-39 (danh sách sinh sản, tab Sinh sản) mô tả ở spec FE-11. Trạng thái sinh sản và điều kiện phối: xem FE-11 §3.3, §3.4.
 > **Bê sinh tại trại:** cha, mẹ, ngày sinh lấy từ lần đẻ (GBR-31); phiếu nhập bê ở FE-06 chỉ đọc các trường này.
+
+### Tham chiếu chéo FE-11 ↔ FE-12 (D67)
+
+| Muốn biết | Xem |
+|---|---|
+| Bảng trạng thái sinh sản, nút nào hiện ở trạng thái nào | FE-11 §3.3 |
+| Điều kiện phối (tuổi, cân, sức khỏe, sau đẻ) | FE-11 §3.4 |
+| Khám thai, mở / đóng thai, ngày đẻ dự kiến | FE-12 §4 (R-12-01 → R-12-05) |
+| Ghi đẻ, kết quả bê, đăng ký bê | FE-12 §4, SCR-40 |
+| Sửa / hủy bản ghi sinh sản (chung route `reproduction-events/{id}/correction`) | FE-11 R-11-11 và FE-12 R-12-15; thông báo MSG-FE11-07 |
 
 ---
 
@@ -47,8 +57,8 @@
 | Lần phối liên kết | Tham chiếu | Không | Phối VALID từ lần đẻ cuối; đề xuất lần mới nhất; "Không có" | Popup, GBR-50 |
 | Thời điểm khám | Ngày giờ | Có | Không tương lai; không trước lần phối liên kết | Popup |
 | Nguồn dữ liệu | Enum | — | Quan sát trực tiếp (mặc định) / Sổ trại / Báo cáo bên ngoài | Popup |
-| Kết quả | Enum | Có | `PREGNANT` Có thai / `NOT_PREGNANT` Không có thai / `INCONCLUSIVE` Chưa rõ | Popup |
-| Phương pháp | Enum | Không | Siêu âm / Khám qua trực tràng / Khác | Popup |
+| Kết quả | Enum | Có | `PREGNANT` Có thai / `NOT_PREGNANT` Không có thai. D95: không còn chọn `INCONCLUSIVE` Chưa rõ khi ghi / sửa (bản ghi cũ vẫn đọc được) | Popup, D95 |
+| Phương pháp | Enum | Không | Siêu âm / Khám qua trực tràng / Quan sát lên giống (`OBSERVATION`, D67; D95 đổi nhãn) / Khác | Popup |
 | Số tháng mang thai ước tính | Số nguyên | Không | 1–9; chỉ khi Có thai | Popup |
 | Người khám | Thành viên hoặc chữ tự do | Không | ≤ 100 | Popup |
 | Ghi chú | Chuỗi dài | Không | ≤ 500 | Popup |
@@ -83,9 +93,9 @@
 | Thời điểm đẻ | Ngày giờ | Có | Không tương lai | SCR-40 |
 | Nguồn dữ liệu | Enum | — | Như §3.1 | UC-04 |
 | Người đỡ đẻ | Thành viên hoặc chữ | Không | ≤ 100 | SCR-40 |
-| Diễn biến đẻ | Enum | Không | `NORMAL` Bình thường / `ASSISTED` Có hỗ trợ / `CAESAREAN` Mổ | SCR-40 |
-| Tình trạng bò mẹ sau đẻ | Enum | Không | `GOOD` Tốt / `NEEDS_MONITORING` Cần theo dõi / `CRITICAL` Nguy kịch | SCR-40 |
-| Sót nhau | Boolean | Không | Nhau không ra trong 12 giờ; gợi ý mở ca sức khỏe | SCR-40 |
+| Diễn biến đẻ | Enum | Không | `NORMAL` / `ASSISTED` / `CAESAREAN`. D95: không còn nhập – lần đẻ mới để trống, chỉ bản ghi cũ có | SCR-40, D95 |
+| Tình trạng bò mẹ sau đẻ | Enum | Không | `GOOD` / `NEEDS_MONITORING` / `CRITICAL`. D95: không còn nhập – lần đẻ mới để trống | SCR-40, D95 |
+| Sót nhau | Boolean | Không | D95: không còn nhập – lần đẻ mới lưu `false`; bản ghi cũ giữ nguyên | SCR-40, D95 |
 | Số bê | Suy ra | — | Từ kết quả bê | §3.2 |
 | Trạng thái | Enum | — | `VALID` → `VOIDED`; sửa giữ VALID | §3.2 |
 
@@ -127,7 +137,7 @@ Lần đẻ thứ hai của cùng bò mẹ trong vòng 30 ngày → bị gắn c
 | R-12-12 | Bê đăng ký: giai đoạn UNWEANED_CALF; ngày sinh = thời điểm đẻ; mẹ = bò mẹ; bố = đực giống của lần phối liên kết thai (không có → "Không rõ"); chuồng đề xuất = chuồng chọn lúc đẻ. Bò mẹ chưa ADULT → gợi ý REM-08 chuyển sang ADULT. | GBR-31, UC-04 POST-4 |
 | R-12-13 | Bê nháp: không nhận sự kiện nào khác cho đến khi đăng ký; bê chết trước khi đăng ký → DIED_BEFORE_REGISTRATION, **không** đổi LIVE thành STILLBORN. | GBR-58 |
 | R-12-14 | Sau đẻ: giải quyết REM-05, tạo REM-07 (đẻ + 45 ngày) nếu có tham số. | UC-04 POST-3 |
-| R-12-15 | Sửa / hủy: Owner hoặc Manager (D41), bắt buộc lý do, kèm version, giữ giá trị gốc. Không làm mồ côi / mâu thuẫn bản ghi sau (MSG-FE11-07): khám đã mở thai có diễn biến / lần đẻ / bê đăng ký thì không đổi thành KHÔNG CÓ THAI hay hủy; kết quả bê sống đã đăng ký không hủy và không đổi thành chết khi sinh; không hủy lần đẻ có bê đã đăng ký; hủy SẨY THAI chỉ mở lại thai khi không có thai mới hơn. | GBR-59 |
+| R-12-15 | Sửa / xóa (D69: hai nút riêng **Sửa** và **Xóa**; xóa = popup xác nhận, bản ghi đã xóa không hiện ở dòng thời gian): Owner hoặc Manager (D41), ghi chú **không bắt buộc** (D69, như D43 / D53), kèm version, giữ giá trị gốc. Không làm mồ côi / mâu thuẫn bản ghi sau (MSG-FE11-07): khám đã mở thai có diễn biến / lần đẻ / bê đăng ký thì không đổi thành KHÔNG CÓ THAI hay hủy; kết quả bê sống đã đăng ký không hủy và không đổi thành chết khi sinh; không hủy lần đẻ có bê đã đăng ký; hủy SẨY THAI chỉ mở lại thai khi không có thai mới hơn. | GBR-59 |
 | R-12-16 | Sửa khám làm mất kết quả CÓ THAI duy nhất của một thai chưa có bản ghi sau → thai VOIDED cùng lúc. Hủy lần đẻ mà mọi bê sống đều là nháp → các bê nháp bị hủy cùng, REM-09 hủy. | UC-05 AF2, UC-06 AF1 |
 | R-12-17 | Sau mọi thay đổi: tính lại thai, ngày dự kiến, trạng thái sinh sản, bê nháp, nhắc việc. | UC-05, UC-06 |
 
@@ -146,7 +156,7 @@ E2 thai không còn OPEN → MSG-FE12-12.
 
 ### UC-FE12-04 Ghi đẻ
 1. SCR-40: bò mẹ, thai liên kết (mặc định thai OPEN).
-2. Thời điểm đẻ, người đỡ đẻ, diễn biến, tình trạng mẹ, sót nhau; 1 khối bê mặc định, "+ Thêm bê".
+2. Thời điểm đẻ, người đỡ đẻ (D95 bỏ diễn biến, tình trạng mẹ, sót nhau); 1 khối bê mặc định, "+ Thêm bê".
 3. Mỗi bê: kết quả, giới tính, cân + cơ sở.
 4. Mỗi bê sống: mã thẻ, chuồng, giống, lựa chọn đăng ký; Đăng ký ngay → mục đích.
 5. **Lưu sự kiện đẻ** → kiểm R-12-08 → R-12-10, tuần tự hóa → R-12-07 → JOB-01 → MSG-FE12-05 (+ MSG-FE12-09 và / hoặc MSG-FE12-10).
@@ -167,11 +177,11 @@ Popup → chọn loại bản ghi (với UC-06), bản ghi, hành động → s�
 | 2 | Linked breeding / Lần phối liên kết | Dropdown | — | Phối VALID từ lần đẻ cuối; "Không có" | Phối mới nhất | — |
 | 3 | Checked at / Thời điểm khám | Ngày giờ | * | Không tương lai, không trước phối liên kết | — | MSG-COM-06, MSG-COM-07, MSG-FE11-10 |
 | 4 | Data source / Nguồn dữ liệu | Radio (thu gọn) | — | Quan sát trực tiếp / Sổ trại / Báo cáo bên ngoài | Quan sát trực tiếp | — |
-| 5 | Result / Kết quả | Radio | * | Có thai / Không có thai / Chưa rõ | — | MSG-COM-06 |
-| 6 | Method / Phương pháp | Radio | — | Siêu âm / Khám trực tràng / Khác | — | — |
-| 7 | Estimated months pregnant / Số tháng mang thai ước tính | Số nguyên | — | 1–9; chỉ khi Có thai | — | MSG-COM-10 |
-| 8 | Examiner / Người khám | Chữ hoặc thành viên | — | ≤ 100 | — | MSG-COM-10 |
-| 9 | Expected calving date / Ngày đẻ dự kiến | Chỉ đọc | — | Khi Có thai: CONFIRMED hoặc ESTIMATED | — | MSG-FE12-11 |
+| 5 | Result / Kết quả | Radio | * | Có thai / Không có thai (D95 bỏ Chưa rõ) | Có thai | MSG-COM-06 |
+| 6 | Method / Phương pháp | Radio | — | Siêu âm / Khám trực tràng / Quan sát lên giống / Khác | Siêu âm; Quan sát khi mở từ nút "Xác nhận có thai (quan sát)" | — |
+| 7 | Estimated months pregnant / Số tháng mang thai ước tính | Số nguyên | — | 1–9; chỉ hiện khi Có thai (D95) | — | MSG-COM-10 |
+| 8 | Examiner / Người khám | Dropdown | — | D95: chọn thành viên (chỉ hiện tên); "Khác (nhập tên)" mở ô nhập tên người ngoài ≤ 100 | Tài khoản đang đăng nhập | MSG-COM-10 |
+| 9 | Expected calving date / Ngày đẻ dự kiến | Chỉ đọc | — | Chỉ hiện khi Có thai; cơ sở ghi ở dòng phụ (theo lần phối liên kết, hoặc ước tính theo số tháng). D95 bỏ ô riêng "Cơ sở ngày dự kiến đẻ" | — | MSG-FE12-11 |
 | 10 | Note / Ghi chú | Ô chữ dài | — | ≤ 500 | — | MSG-COM-10 |
 | 11 | Cancel / Save check result | Nút | — | — | — | MSG-FE12-02, MSG-COM-13, MSG-COM-02; thành công MSG-FE12-01 |
 
@@ -192,22 +202,19 @@ Popup → chọn loại bản ghi (với UC-06), bản ghi, hành động → s�
 |---|---|---|---|---|---|---|
 | 1 | Back to profile / Về hồ sơ | Link | — | SCR-39 | — | — |
 | **Thông tin lần đẻ** | | | | | | |
-| 2 | Dam / Bò mẹ | Chỉ đọc | — | Mã, số tai, giống, chuồng | — | — |
+| 2 | Dam / Bò mẹ | Chỉ đọc | — | Mã, giống, chuồng (D95: một hàng 4 ô Bò mẹ · Thai liên kết · Thời điểm đẻ · Người đỡ đẻ) | — | — |
 | 3 | Linked pregnancy / Thai liên kết | Dropdown | — | Thai OPEN / "Không có thai được theo dõi" | Thai OPEN | — |
 | 4 | Birth time / Thời điểm đẻ | Ngày giờ | * | Không tương lai | — | MSG-COM-06, MSG-COM-07 |
-| 5 | Birth attendant / Người đỡ đẻ | Dropdown hoặc chữ | — | ≤ 100 | — | MSG-COM-10 |
-| 6 | Calving course / Diễn biến đẻ | Radio | — | Bình thường / Có hỗ trợ / Mổ | — | — |
-| 7 | Dam condition after calving / Tình trạng mẹ | Radio | — | Tốt / Cần theo dõi / Nguy kịch | — | — |
-| 8 | Retained placenta / Sót nhau | Checkbox | — | Gợi ý mở ca sức khỏe | Tắt | — |
+| 5 | Birth attendant / Người đỡ đẻ | Dropdown | — | D95: chọn thành viên (chỉ tên); "Khác (nhập tên)" mở ô nhập ≤ 100 | Tài khoản đang đăng nhập | MSG-COM-10 |
 | **Kết quả bê (mỗi bê một khối)** | | | | | | |
 | 9 | Calf number / Số bê | Chỉ đọc | — | 1, 2, …; "+ Thêm bê" / "Bỏ bê" (1–4) | 1 khối | MSG-FE12-06 |
 | 10 | Outcome / Kết quả | Radio | * | Sống / Chết khi sinh | — | MSG-COM-06 |
 | 11 | Sex / Giới tính | Radio | — | Đực / Cái; "Không rõ" chỉ khi chết khi sinh | — | — |
-| 12 | Birth weight / Cân sơ sinh | Số (1 thập phân) + cơ sở | — | 1–80 kg; cơ sở Đo / Ước tính bắt buộc khi có cân | — | MSG-FE12-07 |
-| 13 | Tag / QR code / Mã thẻ | Ô chữ | — | Bê sống; duy nhất trong trại | — | MSG-FE12-08 |
+| 12 | Birth weight / Cân sơ sinh | Số (1 thập phân) | — | 1–80 kg; D95: bỏ ô cơ sở cân – cân sơ sinh là cân thực tế (backend mặc định `MEASURED` khi không gửi cơ sở) | — | MSG-FE12-07 |
+| 13 | Ear tag / Số thẻ tai | Ô chữ | — | Bê sống; duy nhất trong trại; để trống thì hệ thống cấp mã khi ghi sổ phiếu nhập bê (D95: nhãn "Số thẻ tai", không hiện chú thích dưới ô) | — | MSG-FE12-08 |
 | 14 | Initial pen / Chuồng ban đầu | Dropdown | * (bê sống) | Chuồng ACTIVE | Chuồng của bò mẹ | MSG-FE04-05 (Đăng ký ngay) |
 | 15 | Breed / Giống | Dropdown | — | Bê sống | Giống bò mẹ | — |
-| 16 | Registration / Đăng ký | Radio | * (bê sống) | Lưu bê nháp / Đăng ký ngay | Lưu bê nháp | — |
+| 16 | Registration / Đăng ký | Radio | * (bê sống) | Lưu bê nháp / Đăng ký ngay; D95: cùng hàng với Kết quả · Giới tính · Cân sơ sinh, hàng dưới Mã thẻ · Chuồng · Giống · Mục đích | Lưu bê nháp | — |
 | 17 | Production purpose / Mục đích | Dropdown | * (Đăng ký ngay) | ACTIVE; SIRE chỉ đực, BREEDING chỉ cái; giai đoạn bê = Bê chưa cai sữa | Mục đích ACTIVE đầu tiên loại UNDECIDED | MSG-FE05-12 |
 | 18 | Cancel / Save calving | Nút | — | — | — | MSG-FE12-12, MSG-COM-13, MSG-COM-02; thành công MSG-FE12-05 (+ 09 / 10) |
 
@@ -322,3 +329,8 @@ Popup → chọn loại bản ghi (với UC-06), bản ghi, hành động → s�
 | 07/11/2026 | 28/10/2026 | Nhóm chốt SRS 28/10 và bộ spec làm nguồn yêu cầu (D12). Câu hỏi mục 10 theo dõi tại `OPEN_QUESTIONS.md` | Tuấn |
 | 07/11/2026 | 28/10/2026 | Chốt các câu hỏi mục 10 (cột Quyết định), ghi tại `OPEN_QUESTIONS.md` | Tuấn |
 | 15/11/2026 | 28/10/2026 | Việc 6a: A1–A8 nối đủ trường mục 7; Q5 chốt (D36); P4 đẻ lần hai trong 30 ngày chặn MSG-FE12-12; P6 1–4 bê; P7 thai không ngày trả `notice: MSG-FE12-11`; khám CÓ THAI khi đã có thai OPEN xác nhận thai đó (AF2) | Tuấn |
+| 24/11/2026 | 28/10/2026 | D67: phương pháp khám "Quan sát – không lên giống lại"; thẻ "Lần phối gần nhất" có nút "Xác nhận có thai (quan sát)" từ ngày thứ 21 sau phối, mở popup Ghi khám thai điền sẵn Có thai + Quan sát + lần phối; bảng tham chiếu chéo | Tuấn |
+| 24/11/2026 | 28/10/2026 | D69: dòng thời gian Sinh sản có hai nút Sửa / Xóa; popup Sửa bỏ ô chọn hành động, "Lý do *" → "Ghi chú" không bắt buộc; Xóa là popup xác nhận (vẫn hỏi lại khi bản ghi đang được liên kết); bản ghi đã xóa ẩn khỏi dòng thời gian; backend lưu ghi chú trống là null | Tuấn |
+| 24/11/2026 | 28/10/2026 | D70: bỏ trường "Nguồn dữ liệu" (Quan sát trực tiếp / Sổ trại / Báo cáo ngoài) khỏi các popup ghi / sửa, màn Ghi đẻ và cột của dòng thời gian; mọi bản ghi lưu Quan sát trực tiếp; API giữ `dataSource` tùy chọn | Tuấn |
+| 29/11/2026 | Report 3 v1.2 | D95: popup Ghi khám thai bỏ kết quả "Chưa rõ", đổi nhãn "Quan sát lên giống", người khám là ô chọn chỉ hiện tên (mặc định tài khoản đang dùng), bỏ ô "Cơ sở ngày dự kiến đẻ"; số tháng chửa và ngày dự kiến đẻ chỉ hiện khi Có thai | Tuấn |
+| 29/11/2026 | Report 3 v1.2 | D95: trang Ghi sự kiện đẻ bỏ sót nhau, kiểu đẻ, tình trạng bò mẹ sau đẻ, cơ sở cân; người đỡ đẻ là ô chọn; bố cục gọn; migration mới cho phép để trống kiểu đẻ / tình trạng bò mẹ | Tuấn |

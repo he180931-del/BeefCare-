@@ -86,7 +86,7 @@ public class HerdEntryVoucherResource {
         @RequestParam(required = false) Integer ageMonths,
         @RequestParam(required = false) LocalDate entryDate
     ) {
-        return vouchers.proposeLifeStage(birthDate, ageMonths, entryDate);
+        return vouchers.proposeLifeStage(farmId, birthDate, ageMonths, entryDate);
     }
 
     @GetMapping("/import-template")

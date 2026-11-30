@@ -54,6 +54,7 @@ public class CattleStateService {
         Long contagious = em.createQuery("select count(h) from HealthCase h where h.cattle.id=:id and upper(h.status) in ('OPEN','CHRONIC') and h.isSuspectedContagious=true", Long.class)
             .setParameter("id", cattleId).getSingleResult();
         result.put("suspectedContagious", contagious > 0);
+        result.put("vaccinationOverdue", overdueDoses(cattleId, today));
 
         List<?> pregnancy = em.createQuery("select p from PregnancyEpisode p where p.cattle.id=:id and upper(p.status)='OPEN' order by p.id desc", vn.edu.fpt.beefcare.domain.PregnancyEpisode.class)
             .setParameter("id", cattleId).setMaxResults(1).getResultList();
@@ -99,6 +100,23 @@ public class CattleStateService {
         return result;
     }
 
+    /**
+     * SCR-19 #21: số mũi tiêm quá hạn của một con bò – mũi còn chờ tiêm (PLANNED) của lịch đang chạy (ACTIVE)
+     * và đã qua ngày dự kiến. Mũi đã tiêm hoặc đã hủy không tính; không còn trạng thái hoãn (D46).
+     */
+    private int overdueDoses(Long cattleId, LocalDate today) {
+        Long count = em
+            .createQuery(
+                "select count(d) from ScheduledDose d where d.cattle.id=:id and upper(d.status)='PLANNED' " +
+                "and upper(d.schedule.status)='ACTIVE' and d.dueDate<:today",
+                Long.class
+            )
+            .setParameter("id", cattleId)
+            .setParameter("today", today)
+            .getSingleResult();
+        return count.intValue();
+    }
+
     /** Value of the MINIMUM_WEIGHT criterion when the cattle has no VALID weighing yet. */
     public static final String NO_WEIGHING = "Chưa có lần cân";
 
@@ -118,13 +136,22 @@ public class CattleStateService {
         criteria.add(new BreedingCriterion("MINIMUM_AGE", minAge == null ? null : String.valueOf(minAge), ageMonths == null ? null : String.valueOf(ageMonths), ageMet));
         BigDecimal weight = em.createQuery("select g.weightKg from Growth g where g.cattle.id=:id and upper(g.status)='VALID' and g.weightKg is not null order by g.checkDate desc, g.id desc", BigDecimal.class)
             .setParameter("id", cattleId).setMaxResults(1).getResultStream().findFirst().orElse(null);
-        // Chốt 15/11/2026 (TuanPQ): chỉ bản ghi cân VALID (GBR-39) tính là lần cân; cân lúc nhập đàn không tính.
+        // Chỉ bản ghi cân VALID (GBR-39) tính là lần cân. D92: "Cân lúc nhập" là một bản ghi cân VALID nên cũng tính
+        // (thay chốt 15/11/2026 "cân lúc nhập đàn không tính").
         // Chưa có lần cân → tiêu chí không đạt với giá trị "Chưa có lần cân".
         boolean weightMet = weight != null && (minWeight == null || weight.compareTo(minWeight) >= 0);
         criteria.add(new BreedingCriterion("MINIMUM_WEIGHT", minWeight == null ? null : minWeight.stripTrailingZeros().toPlainString(),
             weight == null ? NO_WEIGHING : weight.stripTrailingZeros().toPlainString(), weightMet));
         Long openCases = em.createQuery("select count(h) from HealthCase h where h.cattle.id=:id and upper(h.status)='OPEN'", Long.class).setParameter("id", cattleId).getSingleResult();
         criteria.add(new BreedingCriterion("OPEN_HEALTH_CASE", "0", String.valueOf(openCases), openCases == 0)); // met = no OPEN case
+        // D67: bò đã từng đẻ – cảnh báo khi chưa đủ số ngày hồi phục sau đẻ (tham số "Sau sinh", mặc định 45 ngày).
+        Instant lastCalving = em.createQuery("select max(c.birthTime) from CalvingEvent c where c.dam.id=:id and upper(c.status)='VALID'", Instant.class)
+            .setParameter("id", cattleId).getSingleResult();
+        if (lastCalving != null) {
+            int minDays = effectiveInt(cattle.getFarm().getId(), today, 45, "POST_CALVING_DAYS", "postpartumIntervalDays", "postpartum_interval_days");
+            long days = java.time.temporal.ChronoUnit.DAYS.between(clock.toFarmDate(lastCalving), today);
+            criteria.add(new BreedingCriterion("POSTPARTUM_INTERVAL", String.valueOf(minDays), String.valueOf(days), days >= minDays));
+        }
         return criteria;
     }
 
@@ -157,7 +184,7 @@ public class CattleStateService {
         }
         if(event!=null&&last.equals(eventAt)){
             String type=event.getType()==null?"":event.getType().toUpperCase();
-            if("ESTRUS".equals(type)&&!eventAt.isBefore(clock.now().minusSeconds(86400)))return "IN_ESTRUS";
+            if ("ESTRUS".equals(type) && eventAt.isAfter(clock.now().minusSeconds(86400))) return "IN_ESTRUS";
             if("BREEDING".equals(type))return "BRED";
             if("PREGNANCY_CHECK".equals(type)&&"INCONCLUSIVE".equalsIgnoreCase(event.getResult()))return "BRED";
         }

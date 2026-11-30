@@ -6,7 +6,7 @@
 | Use case | UC-FE03-01 → UC-FE03-09 |
 | Người phụ trách | DucNV (BE + FE + test) · Review BE: TaiDX · Review FE: LamKD |
 | Nguồn duy nhất | SRS 28/10/2026: Part I §3.2 (Farm Invitation, Farm Membership, Customer Support, Platform Manager, System Admin), §3.3 (BR-D04, 05, 06, 13), Part II §3, Part III §3 (SCR-13 → SCR-16, 3 popup, Table III-2), MSG-FE03, GBR-04, 06, 07, 10, 11, 14, 16, 17, 18, 77, 86; JOB-02 |
-| Trạng thái | ĐÃ CHỐT 07/11/2026 – theo `docs/requirements/SRS_2026-10-28.txt` (quyết định D12) |
+| Trạng thái | ĐÃ CHỐT 07/11/2026 theo SRS 28/10 (quyết định D12); từ 28/11/2026 đối chiếu `docs/requirements/SRS_Report3_v1.2.txt` (D90) |
 
 > Mọi dòng lấy từ SRS. Route ở mục 7 lấy theo code hiện có chỉ để nối API; dữ liệu vào / ra và mã lỗi theo SRS. Nhãn VN đối chiếu Figma tab 02 / 09.
 
@@ -130,7 +130,7 @@ Duy nhất: tối đa 1 lời mời `PENDING` cho mỗi cặp trại + email (BR
 | Tài khoản, vai trò platform, trạng thái quyền (`ACTIVE ⇄ REVOKED`), lý do, người đổi, thời điểm | Mỗi tài khoản tối đa 1 vai trò platform ACTIVE; luôn còn ít nhất 1 SA ACTIVE (BR-D06); độc lập với membership trại; lưu lịch sử mọi lần đổi |
 | Lịch sử quyền (`platform_access_change`, D33) | Chỉ thêm: hành động GRANT / CHANGE / REVOKE / RESTORE, vai trò và trạng thái trước / sau (trước là trống ở lần cấp đầu), lý do (5–500), SA thực hiện, thời điểm; cùng transaction với quyền và audit. Migration `20261114000500` chép các mục audit `PLATFORM_ACCESS_*` cũ (người làm có thể trống) |
 
-### 3.4 Bảng quyền theo vai trò trại (Table III-2 – hiển thị ở SCR-08, SCR-13, popup Mời, SCR-15)
+### 3.4 Bảng quyền theo vai trò trại (Table III-2 – hiển thị ở SCR-08, popup Mời, SCR-15; không còn ở SCR-13, xem SCR-13 trường 9)
 
 > D41 (người dùng xác nhận 18/11/2026): Chủ trại có toàn bộ quyền của Quản lý và Kỹ thuật viên; các ô của Chủ trại ở tăng trưởng, tiêm phòng, sức khỏe, sinh sản, danh mục, nhắc việc và sổ cho ăn đổi theo. Quyền của Quản lý và Kỹ thuật viên không đổi.
 
@@ -298,7 +298,7 @@ E1 không có quyền SA ACTIVE → MSG-COM-01 · E2 email chưa xác minh → M
 | 6 | Status / Trạng thái | Huy hiệu | Tất cả | ACTIVE "Đang hoạt động" / INACTIVE "Đã ngưng" |
 | 7 | Joined / Tham gia | Cột | Tất cả | mm/yyyy của `joinedAt` theo UTC+07:00 (D29) |
 | 8 | Actions / Thao tác | Nút | Owner | ACTIVE: "Đổi vai trò · Ngưng"; INACTIVE: "Kích hoạt lại"; không có trên dòng Owner; khóa khi không có trong `actions` (D29) |
-| 9 | Permissions by role / Quyền theo vai trò | Bảng chỉ đọc | Tất cả | Đủ Table III-2: 17 nhóm × Chủ trại / Quản lý / Kỹ thuật viên (D29) |
+| 9 | ~~Permissions by role / Quyền theo vai trò~~ | — | — | Đã bỏ khỏi SCR-13 (yêu cầu 29/11/2026): không hiện bảng Table III-2 cạnh danh sách thành viên. Quyền của vai trò vẫn xem được ở popup Mời (chọn vai trò) và SCR-15 |
 | 10 | Pagination / Phân trang | Điều hướng | Tất cả | 20 dòng/trang (Table III-1) |
 | 11 | Refresh / Làm mới | Nút | Tất cả | Đọc lại A1, không polling (D29) |
 
@@ -311,7 +311,7 @@ E1 không có quyền SA ACTIVE → MSG-COM-01 · E2 email chưa xác minh → M
 | 3 | Role / Vai trò | Radio | * | Quản lý / Kỹ thuật viên | **Không chọn sẵn** | MSG-COM-06 |
 | 4 | Role permissions / Quyền của vai trò | Chỉ đọc | — | Tóm tắt Table III-2 của vai trò đã chọn | — | — |
 | 5 | Valid for / Hiệu lực | Dropdown | — | 3 / 7 / 14 ngày | 7 | — |
-| 6 | Cancel / Send invitation – Hủy / Gửi lời mời | Nút | — | — | — | MSG-FE03-04, MSG-COM-02; thành công MSG-FE03-01 |
+| 6 | Cancel / Send invitation – Hủy / Gửi lời mời | Nút | — | Hủy đóng popup ngay, không hỏi lại dù đã nhập (chủ động không mời). Đóng bằng X, Esc hoặc bấm nền khi đã nhập → MSG-COM-14 | — | MSG-FE03-04, MSG-COM-02, MSG-COM-14 (chỉ khi đóng bằng X / Esc / nền); thành công MSG-FE03-01 |
 
 ### SCR-14 Lời mời của trại (Owner)
 

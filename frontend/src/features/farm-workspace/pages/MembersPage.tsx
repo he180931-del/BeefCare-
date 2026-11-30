@@ -1,11 +1,10 @@
 import { DEFAULTS, PAGE_SIZE, useMembersPage, type MemberTab } from '../hooks/useMembersPage'
 import { userFacingError } from '../../../shared/api/userFacingError'
-import { Button, Card, EmptyBlock, ErrorBlock, Foot, Icon, LoadingBlock, Note, PageHeader, Pagination, Segmented } from '../../../shared/ui'
+import { Button, EmptyBlock, ErrorBlock, Icon, LoadingBlock, Note, PageHeader, Pagination, Segmented } from '../../../shared/ui'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { InviteDialog } from '../components/InviteDialog'
 import { MemberChangeDialog } from '../components/MemberChangeDialog'
 import { MemberTable } from '../components/MemberTable'
-import { PermissionTable } from '../components/PermissionChecklist'
 import type { MemberAction } from '../types'
 
 const TITLE = 'Thành viên & vai trò'
@@ -42,7 +41,7 @@ export default function MembersPage() {
       {owner && !farmActive && <Note>Dịch vụ trại hiện không hoạt động. Bạn vẫn có thể xem và ngưng thành viên; mời, đổi vai trò và kích hoạt lại cần trại đang hoạt động (ACTIVE).</Note>}
       {!owner && <Note>Chế độ xem chỉ đọc. Chỉ Chủ trại được gửi lời mời hoặc thay đổi vai trò, trạng thái thành viên.</Note>}
       <div className="grid grid-cols-4 items-start gap-4 @min-[640px]:grid-cols-8 @min-[1024px]:grid-cols-12 @min-[1024px]:gap-6">
-        <div className="col-span-full min-w-0 @min-[880px]:col-span-5 @min-[1024px]:col-span-8 flex flex-col gap-4">
+        <div className="col-span-full min-w-0 flex flex-col gap-4">
           <Segmented className="w-full [&>button]:min-h-11 [&>button]:flex-1 [&>button]:whitespace-normal [&>button]:px-2" value={current.tab} onChange={(value) => choose({ tab: value as MemberTab })} options={tabs} />
           <MemberTable
             members={pageRows} owner={owner} timeZone={list.timeZone} dir={current.dir}
@@ -53,9 +52,7 @@ export default function MembersPage() {
           <Pagination page={shownPage} pageCount={pageCount} onChange={setPage}
             summary={rows.length ? `Hiển thị ${(shownPage - 1) * PAGE_SIZE + 1}–${Math.min(shownPage * PAGE_SIZE, rows.length)} trong ${rows.length} thành viên` : '0 thành viên'} />
         </div>
-        <div className="col-span-full min-w-0 @min-[880px]:col-span-3 @min-[1024px]:col-span-4"><Card variant="panel" title="Quyền theo vai trò"><PermissionTable /></Card></div>
       </div>
-      <Foot>Mỗi vai trò có bộ quyền cố định, không cấp quyền riêng cho từng người (GBR-06). Thay đổi vai trò hoặc trạng thái áp dụng từ thao tác kế tiếp của thành viên.</Foot>
       {m === 'invite' && owner && <InviteDialog farmId={farmId} farmName={list.farmName} timeZone={list.timeZone} active={farmActive} onClose={closeModal} onSent={(message) => { setNotice(message); closeModal(); query.refetch() }} />}
       {selected && owner && <MemberChangeDialog farmId={farmId} farmName={list.farmName} timeZone={list.timeZone} member={selected} initialAction={(search.get('a') as MemberAction | null) ?? undefined} active={farmActive} onClose={closeChange} onDone={done} onStale={stale} />}
     </Layout>

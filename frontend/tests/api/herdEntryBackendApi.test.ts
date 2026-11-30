@@ -100,11 +100,11 @@ test('entry detail resolves current breed labels from the farm catalogue, includ
 })
 test('entry line correction and void history include UTC+7 time, actor, cattle and reason without changing other history', () => {
   const loaded = mapVoucher({ ...voucher('POSTED'), history: [
-    { kind: 'ENTRY_POST' },
+    { kind: 'ENTRY_POST', at: '2026-11-22T11:00:00Z', actor: 'Owner test', details: { count: 2, cattle: ['BC-501', 'BC-502'] } },
     { kind: 'ENTRY_LINE_CORRECT', at: '2026-11-22T12:00:00Z', actor: 'Manager test', details: { cattle: 'BC-501', reason: 'Sửa cân' } },
     { kind: 'ENTRY_LINE_VOID', at: '2026-11-22T12:05:00Z', actor: 'Owner test', details: { cattle: 'BC-502', reason: 'Nhập nhầm' } },
   ] })
-  assert.equal(loaded.detail?.history?.[0], 'ENTRY_POST')
+  assert.equal(loaded.detail?.history?.[0], '22/11/2026 18:00 · Owner test · Ghi sổ, tạo 2 con: BC-501, BC-502')
   assert.match(loaded.detail!.history![1], /22\/11\/2026 19:00.*Manager test.*Sửa bản ghi nhập BC-501.*Sửa cân/)
   assert.match(loaded.detail!.history![2], /19:05.*Owner test.*Hủy bản ghi nhập BC-502.*Nhập nhầm/)
 })
@@ -226,36 +226,6 @@ test('entry backend saves a purchase draft then posts the same versioned voucher
     expectedVersion: null,
   })
   assert.deepEqual(calls.at(-1), { method: 'POST', path: '/api/farms/9/entry-vouchers/41/post', body: { expectedVersion: 3, printQr: false } })
-})
-
-test('entry backend sends selected seller id directly and keeps a blank draft method nullable', async () => {
-  let request: any
-  const api = createHerdEntryBackendApi({ farmId: 9, transport: {
-    farmPath: (farm, path = '') => `/api/farms/${farm}${path}`,
-    get: async (path) => {
-      if (path.endsWith('/pens')) return { pens: [] }
-      if (path.endsWith('/catalogues/breeds') || path.endsWith('/catalogues/production-purposes')) return []
-      if (path.includes('/trading-partners')) throw new Error('numeric seller must not be resolved by name')
-      return []
-    },
-    command: async (_path, body) => { request = body; return voucher('DRAFT') },
-  } })
-  await api.save({ record: { type: 'Mua ngoài', status: 'Nháp', total: 100, draft: { sourceId: '7', paid: 0, method: '', due: '2026-11-01' } } })
-  assert.equal(request.sellerId, 7)
-  assert.equal(request.newSeller, null)
-  assert.equal(request.paymentMethod, null)
-})
-
-test('entry backend sends inline seller without a stale selected seller id', async () => {
-  let request: any
-  const api = createHerdEntryBackendApi({ farmId: 9, transport: {
-    farmPath: (farm, path = '') => `/api/farms/${farm}${path}`,
-    get: async (path) => path.endsWith('/pens') ? { pens: [] } : [],
-    command: async (_path, body) => { request = body; return voucher('DRAFT') },
-  } })
-  await api.save({ record: { type: 'Mua ngoài', status: 'Nháp', draft: { sourceId: '', newSeller: { name: '  Nguồn mới ', phone: ' 0901 ', area: ' Sơn La ' } } } })
-  assert.equal(request.sellerId, null)
-  assert.deepEqual(request.newSeller, { name: 'Nguồn mới', phone: '0901', area: 'Sơn La' })
 })
 
 test('entry backend resolves the editor purpose label for a female young-stock cow', async () => {
@@ -494,16 +464,42 @@ test('entry backend records payment against the backend voucher id and version',
 })
 
 test('entry backend voids the resolved voucher with its optimistic-lock version', async () => {
-  const commands: Array<{ path: string; body: unknown }> = []
+  const commands: Array<{ path: string; body: unknown; key?: string }> = []
   const transport: BackendTransport = {
     farmPath: (farmId, suffix = '') => `/api/farms/${farmId}${suffix}`,
     get: async () => ({ items: [{ id: 41, code: 'PN-2026-0041', entryType: 'PURCHASE', status: 'POSTED', entryDate: '2026-10-29', cattleCount: 1, version: 3 }] }),
-    command: async (path, body) => { commands.push({ path, body }); return { voucher: voucher('VOIDED') } },
+    command: async (path, body, options) => { commands.push({ path, body, key: options?.key }); return commands.length === 1 ? { voucher: voucher('VOIDED'), notice: { code: 'MSG-FE06-22', params: {}, message: 'Đã hủy phiếu PN-2026-0041.' } } : { voucher: voucher('VOIDED') } },
   }
   const api = createHerdEntryBackendApi({ transport, farmId: 9 })
   const result = await api.voidVoucher('PN-2026-0041', { reason: 'Nhập nhầm nguồn', expectedVersion: 3 })
-  assert.equal(result.status, 'Đã hủy')
-  assert.deepEqual(commands[0], { path: '/api/farms/9/entry-vouchers/41/void', body: { reason: 'Nhập nhầm nguồn', expectedVersion: 3 } })
+  assert.equal(result.record.status, 'Đã hủy')
+  assert.equal(result.notice, 'Đã hủy phiếu PN-2026-0041.')
+  assert.equal(commands[0].path, '/api/farms/9/entry-vouchers/41/void')
+  assert.deepEqual(commands[0].body, { reason: 'Nhập nhầm nguồn', expectedVersion: 3 })
+  // A retry of the same void reuses its Idempotency-Key; the spec text stands in for a missing notice.
+  const retried = await api.voidVoucher('PN-2026-0041', { reason: 'Nhập nhầm nguồn', expectedVersion: 3 })
+  assert.equal(commands[1].key, commands[0].key)
+  assert.match(retried.notice, /^Đã hủy phiếu PN-/)
+})
+
+test('entry backend reads the voucher void check with per-cattle results and notices', async () => {
+  const paths: string[] = []
+  const transport: BackendTransport = {
+    farmPath: (farmId, suffix = '') => `/api/farms/${farmId}${suffix}`,
+    get: async (path) => {
+      paths.push(path)
+      return { voucherId: 41, canVoid: false, paid: 2000000, rows: [
+        { entryId: 1, lineNo: 1, cattleId: 7, cattleCode: 'BC-1', eventsAfterEntry: [], canVoid: true, reason: null },
+        { entryId: 2, lineNo: 2, cattleId: 8, cattleCode: 'BC-2', eventsAfterEntry: ['WEIGHT'], canVoid: false, reason: 'HAS_EVENTS' },
+      ], confirm: { code: 'MSG-FE06-20', params: {}, message: 'Hủy phiếu?' }, blocked: { code: 'MSG-FE06-21', params: {}, message: 'Không thể hủy phiếu PN-2026-0041: BC-2 đã có sự kiện khác.' } }
+    },
+    command: async () => ({}),
+  }
+  const check = await createHerdEntryBackendApi({ transport, farmId: 9 }).voucherVoidCheck('PN-2026-0041', 41)
+  assert.deepEqual(paths, ['/api/farms/9/entry-vouchers/41/void-check'])
+  assert.equal(check.canVoid, false); assert.equal(check.paid, 2000000)
+  assert.deepEqual(check.rows[1], { entryId: 2, lineNo: 2, cattleId: 8, cattleCode: 'BC-2', eventsAfterEntry: ['WEIGHT'], canVoid: false, reason: 'HAS_EVENTS' })
+  assert.match(check.blocked!.message, /BC-2/)
 })
 
 test('entry backend reads private attachments and imports the same xlsx through preview then commit', async () => {
@@ -790,4 +786,101 @@ test('entry backend bounds attachment and post idempotency keys for long filenam
   await api.save({ record: { date: '2026-10-30', type: 'Mua ngoài', status: 'Đã nhập' }, documents: [sameMetadataDifferentBytes('bbbb')] })
   const uploadKeys = keys.filter(({ path }) => path.endsWith('/attachments')).map(({ key }) => key)
   assert.notEqual(uploadKeys[0], uploadKeys[1])
+})
+test('FE-06 "+ Thêm nguồn mới" posts a SELLER-only trading partner with the dialog key and maps the ACTIVE flag', async () => {
+  const calls: Array<{ method?: string; path: string; body: unknown; key?: string }> = []
+  const api = createHerdEntryBackendApi({ farmId: 9, transport: {
+    farmPath: (farm, path = '') => `/api/farms/${farm}${path}`,
+    get: async (path) => {
+      assert.equal(path, '/api/farms/9/trading-partners?role=SELLER')
+      return [{ id: 7, name: 'Hộ ông C', phone: '0912', area: 'Sơn Tây', status: 'ACTIVE' }, { id: 8, name: 'Nguồn cũ', status: 'INACTIVE' }]
+    },
+    command: async (path, body, options) => { calls.push({ method: options?.method, path, body, key: options?.key }); return { id: 15, name: 'Hộ bà D', phone: '0988', area: 'Ba Vì', status: 'ACTIVE', version: 0 } },
+  } })
+  assert.deepEqual(await api.sellers(), [
+    { id: '7', name: 'Hộ ông C', phone: '0912', area: 'Sơn Tây', active: true },
+    { id: '8', name: 'Nguồn cũ', phone: '', area: '', active: false },
+  ])
+  const seller = await api.saveSeller({ name: '  Hộ bà D ', phone: ' 0988 ', area: ' Ba Vì ' }, { key: 'beefcare-entry-seller-1' })
+  assert.deepEqual(calls, [{ method: 'POST', path: '/api/farms/9/trading-partners', key: 'beefcare-entry-seller-1',
+    body: { name: 'Hộ bà D', phone: '0988', area: 'Ba Vì', note: '', seller: true, buyer: false, supplier: false } }])
+  assert.deepEqual(seller, { id: '15', name: 'Hộ bà D', phone: '0988', area: 'Ba Vì', active: true })
+  await assert.rejects(() => api.saveSeller({ name: '  ', phone: '', area: '' }), /bắt buộc/)
+  assert.equal(calls.length, 1)
+})
+
+// DEF-ST-02 (System test Round 1): "Lưu & tạo hồ sơ" posts a record without a draft; the prepayment must still be sent.
+test('entry backend posts the prepayment of a voucher saved and posted at once', async () => {
+  let created: any
+  const transport: BackendTransport = {
+    farmPath: (farmId, suffix = '') => `/api/farms/${farmId}${suffix}`,
+    get: async (path) => {
+      if (path.endsWith('/pens')) return { pens: [{ id: 11, code: 'A1', name: 'Chuồng A1' }] }
+      if (path.endsWith('/catalogues/breeds')) return [{ id: 21, name: 'Brahman' }]
+      if (path.endsWith('/catalogues/production-purposes')) return [{ id: 31, name: 'Nuôi thịt' }]
+      if (path.includes('/trading-partners')) return [{ id: 7, name: 'Trang trại Mộc Châu' }]
+      throw new Error(`Unexpected GET ${path}`)
+    },
+    command: async (path, body) => {
+      if (path.endsWith('/entry-vouchers')) created = body
+      return path.endsWith('/post') ? { voucher: voucher('POSTED') } : voucher('DRAFT')
+    },
+  }
+  const api = createHerdEntryBackendApi({ transport, farmId: 9 })
+  await api.save({
+    record: {
+      date: '2026-11-28', type: 'Mua ngoài', status: 'Đã nhập', source: 'Trang trại Mộc Châu', pricing: 'kg', paid: 10000000,
+      detail: { sourceName: 'Trang trại Mộc Châu', freight: 1000000, method: 'Tiền mặt', due: '2026-12-15', payments: [{ date: '28/11/2026', by: 'A', method: 'Tiền mặt', ref: '', amount: 10000000 }] },
+    },
+    cattleRows: [{ tag: 'VN501', breed: 'Brahman', sex: 'Cái', weight: 320, barn: 'A1', purpose: 'Nuôi thịt', unitPrice: 80000 }],
+  })
+  assert.equal(created.amountPaid, 10000000)
+  assert.equal(created.paymentMethod, 'CASH')
+  assert.equal(created.paymentDueDate, '2026-12-15')
+  assert.equal(created.transportFee, 1000000)
+})
+
+// DEF-ST-04: a newborn calf has no age in months; its birth date comes from the calving (D55).
+test('entry backend never sends ageMonths for a FARM_BORN calf', async () => {
+  let body: any
+  const transport: BackendTransport = {
+    farmPath: (farmId, suffix = '') => `/api/farms/${farmId}${suffix}`,
+    get: async (path) => {
+      if (path.endsWith('/pens')) return { pens: [{ id: 3, code: 'A3', name: 'A3' }] }
+      if (path.endsWith('/catalogues/breeds')) return []
+      if (path.endsWith('/catalogues/production-purposes')) return [{ id: 2, code: 'UNDECIDED', name: 'Chưa xác định', purposeType: 'UNDECIDED', available: true }]
+      if (path.includes('/trading-partners')) return []
+      throw new Error(`Unexpected GET ${path}`)
+    },
+    command: async (_path, requestBody) => { body ??= requestBody; return { ...voucher('DRAFT'), entryType: 'FARM_BORN' } },
+  }
+  const api = createHerdEntryBackendApi({ transport, farmId: 9 })
+  await api.save({
+    record: { date: '2026-11-28', type: 'Bê sinh tại trại', status: 'Nháp', source: 'Bê của BC-000002' },
+    cattleRows: [{ tag: 'K1', mother: 'BC-000002', sex: 'Cái', born: '2026-11-28', stage: 'Bê', purposeId: 2, barn: 'A3', calfOutcomeId: 17, unitPrice: 0, ageMonths: 0 }],
+  })
+  assert.equal(body.lines[0].ageMonths, null)
+})
+
+// DEF-ST-17: re-registering a calf after its farm-born voucher was voided sent the same body, so the same
+// Idempotency-Key replayed the voided voucher. Each opened form has its own attempt; retries keep the key.
+test('entry backend scopes the create key to the form attempt', async () => {
+  const keys: Array<string | undefined> = []
+  const transport: BackendTransport = {
+    farmPath: (farmId, suffix = '') => `/api/farms/${farmId}${suffix}`,
+    get: async (path) => {
+      if (path.endsWith('/pens')) return { pens: [] }
+      if (path.endsWith('/catalogues/breeds') || path.endsWith('/catalogues/production-purposes')) return []
+      if (path.includes('/trading-partners')) return []
+      throw new Error(`Unexpected GET ${path}`)
+    },
+    command: async (_path, _body, options) => { keys.push(options?.key); return voucher('DRAFT') },
+  }
+  const api = createHerdEntryBackendApi({ transport, farmId: 9 })
+  const record = { date: '2026-11-28', type: 'Mua ngoài' as const, status: 'Nháp' as const }
+  await api.save({ record, attempt: 'form-1' })
+  await api.save({ record, attempt: 'form-1' })
+  await api.save({ record, attempt: 'form-2' })
+  assert.equal(keys[0], keys[1])
+  assert.notEqual(keys[1], keys[2])
 })

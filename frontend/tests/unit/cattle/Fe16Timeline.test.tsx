@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { mapTimeline, timelineMeta, TIMELINE_FILTERS } from '../../../src/features/cattle/api/cattleTimeline'
 import { backendTransport } from '../../../src/shared/api/backendTransport'
-import TimelineTab, { timelineGroups } from '../../../src/features/cattle/components/TimelineTab'
+import TimelineTab, { defaultTimelineChip, timelineGroups } from '../../../src/features/cattle/components/TimelineTab'
 import { SessionContext, type Session } from '../../../src/app/session/sessionContext'
 import { initialCows } from '../../../src/demo/data/cowsData'
 import type { CattleViewModel as CowSeed } from '../../../src/features/cattle/types'
@@ -54,6 +54,57 @@ describe('FE-16 timeline mapping', () => {
     expect(all).toContain('Giá trị trước khi sửa: Cân 342 kg')
     expect(timelineGroups(events, 'all', true).map((g) => g.label)).toEqual(['THÁNG 10 2026', 'THÁNG 9 2026'])
   })
+
+  it('TC-16-02: sorts ordinary valid events by occurrence date without enabling correction history', () => {
+    const ordinary = [
+      ev({ category: 'GROWTH', type: 'GROWTH_ASSESSMENT', sourceId: 31, occurredAt: '2026-10-01T03:00:00Z', recordedAt: '2026-10-05T03:00:00Z', status: 'VALID', values: { weightKg: 324 } }),
+      ev({ category: 'VACCINATION', type: 'VACCINATION_RECORD', sourceId: 32, occurredAt: '2026-10-03T03:00:00Z', recordedAt: '2026-10-03T03:00:00Z', status: 'VALID', values: { vaccine: 'LMLM', source: 'ON_FARM' } }),
+    ]
+    const visible = timelineGroups(ordinary, 'all', false).flatMap((group) => group.items)
+    expect(visible.map((event) => event.title)).toEqual(['Tiêm LMLM', 'Cân 324 kg'])
+    expect(visible.map((event) => event.status)).toEqual(['VALID', 'VALID'])
+  })
+})
+
+describe('FE-16 chip Chăm sóc và dòng thu gọn (D79)', () => {
+  it('"Chăm sóc" gom cân, tiêm, sức khỏe, sinh sản; không gồm chuồng hay nhập xuất', () => {
+    const titles = timelineGroups(events, 'care', false).flatMap((g) => g.items.map((e) => e.title))
+    expect(titles).toEqual(['Cân 324 kg'])
+    expect(TIMELINE_FILTERS[0]).toEqual(['care', 'Chăm sóc'])
+  })
+
+  it('mặc định "Chăm sóc" khi có sự kiện chăm sóc, "Tất cả" khi chưa có', () => {
+    expect(defaultTimelineChip(events, false)).toBe('care')
+    expect(defaultTimelineChip([events[3], events[4]], false)).toBe('all')
+    // Bản ghi tiêm đã hủy chỉ hiện khi bật "Hiện chỉnh sửa".
+    expect(defaultTimelineChip([events[1], events[3]], false)).toBe('all')
+    expect(defaultTimelineChip([events[1], events[3]], true)).toBe('care')
+  })
+
+  it('mở tab: chỉ thấy sự kiện chăm sóc, mỗi dòng gọn; bấm "Tất cả" thấy đủ', async () => {
+    const user = userEvent.setup()
+    renderTab('OWNER')
+    expect(screen.getByText('Cân 324 kg')).toBeInTheDocument()
+    expect(screen.queryByText('Vào chuồng A1')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Xảy ra/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Lý do: Gõ nhầm')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cân 324 kg' }))
+    expect(screen.getByText('Lý do: Gõ nhầm')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cân 324 kg' })).toHaveAttribute('aria-expanded', 'true')
+    await user.click(screen.getByRole('button', { name: 'Tất cả' }))
+    expect(screen.getByText('Vào chuồng A1')).toBeInTheDocument()
+  })
+
+  it('"Mở rộng tất cả" và "Hiện chỉnh sửa" mở mọi dòng', async () => {
+    const user = userEvent.setup()
+    renderTab('OWNER')
+    await user.click(screen.getByRole('button', { name: 'Mở rộng tất cả' }))
+    expect(screen.getByText('Lý do: Gõ nhầm')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Thu gọn tất cả' }))
+    expect(screen.queryByText('Lý do: Gõ nhầm')).not.toBeInTheDocument()
+    await user.click(screen.getByLabelText('Hiện chỉnh sửa'))
+    expect(screen.getAllByText('Lý do: Gõ nhầm').length).toBeGreaterThan(0)
+  })
 })
 
 describe('FE-16 timeline tab', () => {
@@ -68,6 +119,9 @@ describe('FE-16 timeline tab', () => {
     try {
       render(<MemoryRouter><TimelineTab cow={{ ...cow([]), backendId: 45 }} /></MemoryRouter>)
       expect(await screen.findByText('THÁNG 11 2026')).toBeInTheDocument()
+      // D79: dòng thu gọn chỉ có ngày theo giờ trại; mở dòng mới thấy đủ thời điểm xảy ra / ghi.
+      expect(screen.getByText('01/11')).toBeInTheDocument()
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Cân 320 kg' }))
       expect(screen.getByText('Xảy ra 01/11/2026 00:15 · ghi 02/11/2026 00:00 · bởi Quản lý A')).toBeInTheDocument()
       expect(get).not.toHaveBeenCalledWith(expect.stringMatching(/\/context$/))
     } finally {
@@ -148,9 +202,9 @@ describe('FE-16 timeline tab', () => {
     const user = userEvent.setup()
     const techEntry = ev({ category: 'ENTRY_EXIT', type: 'HERD_ENTRY', sourceId: null, occurredAt: '2026-09-20T00:00:00+07:00', status: 'VALID', values: { source: 'EXTERNAL', weight: 300 } })
     renderTab('TECHNICIAN', [techEntry])
-    const row = screen.getByText('Nhập đàn – mua ngoài').closest('div')!.parentElement!.parentElement!
+    const row = screen.getByText('Nhập đàn – mua ngoài').closest('li')!
     await user.click(within(row).getByRole('button', { name: 'Xem chi tiết' }))
-    expect(screen.getByText('Bạn không có quyền xem chi tiết này.')).toBeInTheDocument()
+    expect(screen.getByText('Vai trò của bạn không được xem chi tiết sự kiện này.')).toBeInTheDocument()
     vi.restoreAllMocks()
   })
 })
@@ -214,10 +268,10 @@ describe('FE-16 opens the source correction popup (R-16-07)', () => {
     }
   })
 
-  it('sends only the changed fields to the exact reproduction source and refreshes the timeline', async () => {
+  it('TC-16-16: opens and saves a month-boundary correction in fixed UTC+7', async () => {
     const user = userEvent.setup()
     const source = {
-      category: 'REPRODUCTION', type: 'BREEDING', status: 'VALID', sourceId: 77, occurredAt: '2026-10-01T03:00:00Z',
+      category: 'REPRODUCTION', type: 'BREEDING', status: 'VALID', sourceId: 77, occurredAt: '2026-10-31T17:15:00Z',
       canCorrect: true, canOpen: true, values: { version: 2, method: 'AI', performedBy: 'Người cũ' },
     }
     const get = vi.spyOn(backendTransport, 'get').mockResolvedValue([source])
@@ -228,8 +282,8 @@ describe('FE-16 opens the source correction popup (R-16-07)', () => {
       await user.click(await screen.findByRole('button', { name: 'Sửa / Hủy' }))
       const dialog = within(screen.getByRole('dialog'))
       const time = dialog.getByLabelText('Thời điểm xảy ra')
-      expect(time).toHaveValue('2026-10-01T10:00')
-      fireEvent.change(time, { target: { value: '2026-10-01T11:00' } })
+      expect(time).toHaveValue('2026-11-01T00:15')
+      fireEvent.change(time, { target: { value: '2026-11-01T01:15' } })
       await user.clear(dialog.getByLabelText('Người thực hiện'))
       await user.type(dialog.getByLabelText('Người thực hiện'), 'Người mới')
       await user.type(dialog.getByRole('textbox', { name: 'Lý do' }), 'Sửa tên')
@@ -237,7 +291,7 @@ describe('FE-16 opens the source correction popup (R-16-07)', () => {
       await user.click(dialog.getByRole('button', { name: 'Lưu chỉnh sửa' }))
       await waitFor(() => expect(command).toHaveBeenCalledWith(
         expect.stringMatching(/\/reproduction-events\/77\/correction$/),
-        { expectedVersion: 2, reason: 'Sửa tên', performedBy: 'Người mới', occurredAt: '2026-10-01T11:00:00+07:00' },
+        { expectedVersion: 2, reason: 'Sửa tên', performedBy: 'Người mới', occurredAt: '2026-11-01T01:15:00+07:00' },
         { key: expect.any(String) },
       ))
       await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(reads))
@@ -252,7 +306,7 @@ describe('FE-16 opens the source correction popup (R-16-07)', () => {
     const denied = ev({ category: 'ENTRY_EXIT', type: 'HERD_EXIT', sourceId: null, occurredAt: '2026-10-01T03:00:00Z', status: 'CONFIRMED', values: { exitType: 'SALE' }, canOpen: false, canCorrect: false })
     renderTab('TECHNICIAN', [denied])
     await user.click(screen.getByRole('button', { name: 'Xem chi tiết' }))
-    expect(screen.getByText('Bạn không có quyền xem chi tiết này.')).toBeInTheDocument()
+    expect(screen.getByText('Vai trò của bạn không được xem chi tiết sự kiện này.')).toBeInTheDocument()
   })
 
   it('the reproduction tab opens its revise dialog from ?m=correct&r=<id> for the Owner or a Manager only', async () => {
@@ -263,13 +317,13 @@ describe('FE-16 opens the source correction popup (R-16-07)', () => {
       <MemoryRouter initialEntries={[`/cattle/BC-000142?tab=repro&m=correct&r=${target.id}`]}><ReproductionProfileTab cattleCode="BC-000142" role={role} /></MemoryRouter>,
     )
     const manager = at('MANAGER')
-    expect(await screen.findByText('Sửa bản ghi')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: /^Sửa / })).toBeInTheDocument() // D69: popup Sửa riêng
     manager.unmount()
     const owner = at('OWNER') // D41
-    expect(await screen.findByText('Sửa bản ghi')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: /^Sửa / })).toBeInTheDocument() // D69: popup Sửa riêng
     owner.unmount()
     at('TECHNICIAN')
     expect(await screen.findByText('Chế độ chỉ xem.')).toBeInTheDocument()
-    expect(screen.queryByText('Sửa bản ghi')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /^Sửa / })).not.toBeInTheDocument()
   })
 })

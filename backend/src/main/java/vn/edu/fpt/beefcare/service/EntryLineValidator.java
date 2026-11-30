@@ -118,19 +118,9 @@ public class EntryLineValidator {
 
     // ------------------------------------------------------------------ helpers shared with other services
 
-    /** Life stage proposed from the age at entry with the farm's stage ages 6 / 12 / 24 months (GBR-25); null when unknown. */
-    public static LifeStage proposeLifeStage(LocalDate birthDate, LocalDate entryDate) {
-        Integer age = ageMonths(birthDate, entryDate);
-        if (age == null) {
-            return null;
-        }
-        if (age < 6) {
-            return LifeStage.UNWEANED_CALF;
-        }
-        if (age < 12) {
-            return LifeStage.WEANED_CALF;
-        }
-        return age < 24 ? LifeStage.YOUNG_STOCK : LifeStage.ADULT;
+    /** Life stage proposed from the age at entry with the farm's stage ages (GBR-25, FE-18 "Giai đoạn sống"); null when unknown. */
+    public static LifeStage proposeLifeStage(LocalDate birthDate, LocalDate entryDate, LifeStageAgeService.LifeStageAges ages) {
+        return ages.propose(ageMonths(birthDate, entryDate));
     }
 
     public static Integer ageMonths(LocalDate birthDate, LocalDate entryDate) {

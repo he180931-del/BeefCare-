@@ -94,8 +94,11 @@ export function reproductionIssues(
       const estrus = context.profile.events.find((event) => event.id === command.linkedEstrusId && event.type === 'ESTRUS' && event.status === 'VALID')
       if (estrus && command.occurredAt < estrus.occurredAt) add('occurredAt', 'Ngày phối không được trước sự kiện động dục đã chọn.')
     }
-    if (command.sireSource === 'FARM' && !command.farmSireId?.trim()) add('sireCattleId', 'Chọn bò đực giống trong trại.')
-    if (command.sireSource === 'EXTERNAL' && !command.externalSireBreed?.trim()) add('sireBreed', 'Nhập giống bò đực hoặc giống tinh ngoài trại.')
+    // D95: thụ tinh nhân tạo bắt buộc giống tinh; phối tự nhiên bắt buộc bò đực trong trại hoặc giống bò đực ngoài trại.
+    const insemination = command.method === 'ARTIFICIAL_INSEMINATION'
+    if (insemination && !command.externalSireBreed?.trim()) add('sireBreed', 'Chọn giống tinh.')
+    if (!insemination && command.sireSource === 'FARM' && !command.farmSireId?.trim()) add('sireCattleId', 'Chọn bò đực giống trong trại.')
+    if (!insemination && command.sireSource === 'EXTERNAL' && !command.externalSireBreed?.trim()) add('sireBreed', 'Chọn giống đực giống.')
     if (command.semenCode && command.semenCode.length > 50) add('semenCode', 'Mã lô tinh tối đa 50 ký tự.')
     if (command.performer && command.performer.length > 100) add('performerName', 'Người thực hiện tối đa 100 ký tự.')
   }
@@ -193,7 +196,6 @@ export function calvingIssues(command: CalvingCommand, context: CalvingContext):
     }
     if (calf.weightKg != null) {
       if (!Number.isFinite(calf.weightKg) || calf.weightKg < 1 || calf.weightKg > 80) add('weight', `${label}: cân nặng phải từ 1 đến 80 kg.`)
-      if (!calf.weightBasis) add('weightBasis', `${label}: chọn cơ sở cân.`)
     }
   }
   return issues
@@ -219,15 +221,20 @@ export const GESTATION_DAYS = 283
 /** Tentative (breeding) expected calving date, GBR-53. */
 export const expectedCalvingDate = (bredAt: string, days: number = GESTATION_DAYS): string => addDaysText(bredAt, days)
 
-/** Breeding eligibility as "met / 3" over age, weight and open health case (GBR-55), advisory only. */
-export function eligibilityScore(eligibility: BreedingEligibility): { met: number; total: 3; label: string; failed: string[]; badge: string } {
-  const checks: Array<[boolean, string]> = [
-    [eligibility.minimumAgeMet, 'tuổi'], [eligibility.minimumWeightMet, 'cân nặng'], [eligibility.noOpenHealthCase, 'sức khỏe'],
-  ]
+/** Các tiêu chí của điều kiện phối (GBR-55): tuổi, cân, sức khỏe, và sau đẻ khi bò đã từng đẻ (D67). Chỉ khuyến nghị. */
+export const eligibilityChecks = (eligibility: BreedingEligibility): Array<[boolean, string]> => [
+  [eligibility.minimumAgeMet, 'tuổi'], [eligibility.minimumWeightMet, 'cân nặng'], [eligibility.noOpenHealthCase, 'sức khỏe'],
+  ...(eligibility.postpartumMet === undefined ? [] : [[eligibility.postpartumMet, 'sau đẻ'] as [boolean, string]]),
+]
+
+/** Breeding eligibility as "met / total" (GBR-55), advisory only. */
+export function eligibilityScore(eligibility: BreedingEligibility): { met: number; total: number; label: string; failed: string[]; badge: string } {
+  const checks = eligibilityChecks(eligibility)
   const failed = checks.filter(([ok]) => !ok).map(([, name]) => name)
-  const met = 3 - failed.length
-  const label = failed.length ? `Chưa đạt ${met}/3` : 'Đạt 3/3'
-  return { met, total: 3, label, failed, badge: `${label} · ${failed.length ? failed.join(', ') : 'tuổi, cân nặng, sức khỏe'}` }
+  const total = checks.length
+  const met = total - failed.length
+  const label = failed.length ? `Chưa đạt ${met}/${total}` : `Đạt ${total}/${total}`
+  return { met, total, label, failed, badge: `${label} · ${failed.length ? failed.join(', ') : checks.map(([, name]) => name).join(', ')}` }
 }
 
 export const METHOD_TEXT = { NATURAL_SERVICE: 'Phối tự nhiên', ARTIFICIAL_INSEMINATION: 'Thụ tinh nhân tạo' } as const
@@ -275,9 +282,16 @@ const windowText = (window: { from: string; to: string }) => `${formatShort(wind
 
 /** Deadline column of the worklist: the suggested window for an estrus female, otherwise the due date. */
 export function dueLabel(row: ReproductionFemale): string {
+  // D82: bò khai mang thai lúc nhập có hạn khám thai (REM-03) dù điều kiện phối chưa đạt.
+  if (row.declaredPregnancy) return row.dueAt ? formatDate(row.dueAt) : '—'
   if (row.eligibility?.status === 'NOT_MET') return '—'
   if (row.status === 'IN_ESTRUS' && row.breedingWindow) return windowText(row.breedingWindow)
   return row.dueAt ? formatDate(row.dueAt) : '—'
+}
+
+/** D82, SCR-39 #3: "Khai báo mang thai ~4 tháng (chưa khám)". */
+export function declaredPregnancyText(declared: NonNullable<ReproductionFemale['declaredPregnancy']>): string {
+  return `Khai báo mang thai${declared.months ? ` ~${declared.months} tháng` : ''} (chưa khám)`
 }
 
 /** Bò chưa có bản ghi cân VALID (cân lúc nhập đàn không tính – chốt 15/11/2026, GBR-39). */
@@ -288,11 +302,12 @@ export function eligibilityLabel(eligibility: NonNullable<ReproductionFemale['el
   if (eligibility.status === 'MET') return 'Đạt'
   const noWeighing = hasNoWeighing(eligibility)
   // Chỉ thiếu lần cân: hiện đúng "Chưa có lần cân", không gọi là "Chưa đạt".
-  if (noWeighing && eligibility.minimumAgeMet && eligibility.noOpenHealthCase) return NO_WEIGHING
+  if (noWeighing && eligibility.minimumAgeMet && eligibility.noOpenHealthCase && eligibility.postpartumMet !== false) return NO_WEIGHING
   const details = [
     !eligibility.minimumAgeMet && `tuổi ${eligibility.actualAgeMonths} tháng`,
     !eligibility.minimumWeightMet && (noWeighing ? NO_WEIGHING : `cân ${eligibility.actualWeightKg} kg`),
     !eligibility.noOpenHealthCase && 'có ca bệnh mở',
+    eligibility.postpartumMet === false && `sau đẻ ${eligibility.daysSinceCalving} ngày`,
   ].filter(Boolean)
   return `Chưa đạt${details.length ? ` · ${details.join(' · ')}` : ''}`
 }

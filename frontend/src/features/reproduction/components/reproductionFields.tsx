@@ -1,16 +1,12 @@
-import { useRef, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Field, Icon, inputCls, Radio, Select } from '../../../shared/ui'
-import type { DataSource } from '../types'
 import { reproductionApi } from '../api/reproductionApi'
 import { useReproductionOptions } from './reproductionOptions'
 
-export const SOURCE_OPTIONS: Array<[DataSource, string]> = [
-  ['DIRECT_OBSERVATION', 'Quan sát trực tiếp'], ['FARM_NOTEBOOK', 'Sổ trại'], ['EXTERNAL_REPORT', 'Báo cáo bên ngoài'],
-]
-export const SOURCE_LABEL: Record<DataSource, string> = Object.fromEntries(SOURCE_OPTIONS) as Record<DataSource, string>
-export const SOURCE_HINT = 'Mặc định quan sát trực tiếp · đổi khi ghi từ sổ / báo cáo ngoài'
 export const RESULT_OPTIONS: Array<[string, string]> = [['PREGNANT', 'Có thai'], ['NOT_PREGNANT', 'Không có thai'], ['INCONCLUSIVE', 'Chưa xác định']]
-export const CHECK_METHOD_OPTIONS: Array<[string, string]> = [['ULTRASOUND', 'Siêu âm'], ['RECTAL', 'Khám trực tràng'], ['OTHER', 'Khác']]
+/** D95: khi ghi / sửa chỉ chọn Có thai / Không có thai; "Chưa xác định" chỉ còn để đọc bản ghi cũ. */
+export const RECORD_RESULT_OPTIONS = RESULT_OPTIONS.filter(([key]) => key !== 'INCONCLUSIVE')
+export const CHECK_METHOD_OPTIONS: Array<[string, string]> = [['ULTRASOUND', 'Siêu âm'], ['RECTAL', 'Khám trực tràng'], ['OBSERVATION', 'Quan sát lên giống'], ['OTHER', 'Khác']]
 export const UPDATE_TYPE_OPTIONS: Array<[string, string]> = [['OBSERVATION', 'Theo dõi'], ['COMPLICATION', 'Biến chứng'], ['LOSS', 'Sẩy thai']]
 export const COURSE_OPTIONS: Array<[string, string]> = [['NORMAL', 'Bình thường'], ['ASSISTED', 'Can thiệp'], ['CAESAREAN', 'Mổ đẻ']]
 export const DAM_CONDITION_OPTIONS: Array<[string, string]> = [['GOOD', 'Tốt'], ['MONITORING', 'Cần theo dõi'], ['CRITICAL', 'Nguy kịch']]
@@ -109,6 +105,39 @@ export function MemberSelect({ label, value, onChange }: { label: string; value:
       {!known && value && <option value={value}>{value}</option>}
       {members.map((member) => <option key={member.id} value={member.name}>{memberLabel(member)}</option>)}
     </Select>
+  )
+}
+
+const OTHER_PERSON = '__other__'
+
+/**
+ * D95: chọn thành viên trại (mặc định tài khoản đang đăng nhập); mục "Khác" mở ô nhập tên người ngoài. Tên thành viên
+ * được gửi dưới dạng id (P1).
+ */
+export function PersonSelect({ label, value, onChange, id }: { label: string; value: string; onChange: (value: string) => void; id: string }) {
+  const { members } = useReproductionOptions()
+  const [typing, setTyping] = useState(false)
+  const known = members.some((member) => member.name === value)
+  return (
+    <>
+      <Select id={id} aria-label={label} value={typing ? OTHER_PERSON : value}
+        onChange={(event) => {
+          const next = event.target.value
+          setTyping(next === OTHER_PERSON)
+          onChange(next === OTHER_PERSON ? '' : next)
+        }}>
+        <option value="">Chọn người</option>
+        {/* Tên đang có chưa nằm trong danh sách (danh sách chưa tải xong, hoặc tên người ngoài) vẫn giữ để hiện đúng. */}
+        {!typing && value && !known && <option value={value}>{value}</option>}
+        {/* Chỉ hiện tên, không kèm chức vụ. */}
+        {members.map((member) => <option key={member.id} value={member.name}>{member.name}</option>)}
+        <option value={OTHER_PERSON}>Khác (nhập tên)</option>
+      </Select>
+      {typing && (
+        <input aria-label={`${label} – tên người ngoài`} maxLength={100} className={`${inputCls} mt-2`} placeholder="Nhập tên người thực hiện"
+          value={value} onChange={(event) => onChange(event.target.value)} />
+      )}
+    </>
   )
 }
 

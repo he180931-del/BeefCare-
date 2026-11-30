@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -121,6 +121,38 @@ describe('tab Sức khỏe trong hồ sơ bò', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Đã cập nhật ca HC-0412.')
     expect(await screen.findByText('Ăn uống bình thường · 38,5°C')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('D79: khối Tình trạng sức khỏe có dòng "Từ trước đến nay" – tổng ca, lần điều trị, ca gần nhất', async () => {
+    renderTab('BC-000154')
+    await screen.findByRole('button', { name: 'Mở lại ca' })
+    const label = screen.getByText('Từ trước đến nay')
+    const block = label.parentElement as HTMLElement
+    expect(within(block).getByText('Tổng số ca')).toBeInTheDocument()
+    expect(within(block).getByText('Lần điều trị')).toBeInTheDocument()
+    expect(within(block).getByText('Ca gần nhất').nextElementSibling?.textContent).toMatch(/^\d{2}\/\d{4}$/)
+  })
+
+  it('D81: ca đã đóng Khỏi vẫn sửa được bản ghi từ "Xem ca"; sửa xong tải lại tab; Kỹ thuật viên chỉ xem', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderTab('BC-000154', '', 'MANAGER')
+    await user.click(await screen.findByRole('button', { name: 'Xem ca HC-0411' }))
+    const view = await screen.findByRole('dialog', { name: /^Ca HC-0411/ })
+    await user.click(within(view).getByRole('button', { name: /^Sửa/ }))
+    const edit = await screen.findByRole('dialog', { name: /^Sửa bản ghi/ })
+    const signs = within(edit).getByRole('textbox', { name: /Dấu hiệu/ })
+    await user.clear(signs)
+    await user.type(signs, 'Sưng khớp gối trái')
+    await user.click(within(edit).getByRole('button', { name: /^Lưu/ }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/Đã sửa bản ghi/)
+    // Hộp thoại "Xem ca" và khối "Các ca trước" đều đã nhận giá trị mới.
+    expect((await screen.findAllByText(/Sưng khớp gối trái/)).length).toBeGreaterThan(0)
+    unmount()
+
+    renderTab('BC-000154', '', 'TECHNICIAN')
+    await user.click(await screen.findByRole('button', { name: 'Xem ca HC-0411' }))
+    const readOnly = await screen.findByRole('dialog', { name: /^Ca HC-0411/ })
+    expect(within(readOnly).queryByRole('button', { name: /^Sửa/ })).not.toBeInTheDocument()
   })
 
   it('D62: mở lại ca đã đóng từ bảng Các ca trước, lý do bắt buộc', async () => {
@@ -246,22 +278,32 @@ describe('tab Sức khỏe trong hồ sơ bò', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('sửa điều trị: hiện ngưng thịt trước và sau, bắt buộc lý do, đánh dấu Đã sửa', async () => {
+  it('D73 sửa điều trị: hiện ngưng thịt trước và sau, ghi chú không bắt buộc, đánh dấu Đã sửa', async () => {
     const user = userEvent.setup()
     renderTab('BC-000203')
-    await user.click(await screen.findByRole('button', { name: 'Sửa · Hủy bản ghi 13/10/2026 07:30' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Sửa / hủy bản ghi điều trị' })
+    await user.click(await screen.findByRole('button', { name: 'Sửa bản ghi 13/10/2026 07:30' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa bản ghi điều trị' })
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
     const course = within(dialog).getByRole('textbox', { name: 'Số ngày dùng' })
     await user.clear(course)
     await user.type(course, '5')
     expect(within(dialog).getByText('Ngưng thịt đến: 10/11/2026 → 14/11/2026 (tính lại khi lưu)')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
-    expect(await within(dialog).findByText('Lý do là bắt buộc.')).toBeInTheDocument()
-
-    await user.type(within(dialog).getByRole('textbox', { name: 'Lý do' }), 'Liệu trình thực tế 5 ngày')
+    expect(within(dialog).getByRole('textbox', { name: 'Ghi chú' })).toHaveValue('')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Ngưng thịt của BC-000203 đổi từ 10/11/2026 sang 14/11/2026.')
     expect(await screen.findByText('Đã sửa')).toBeInTheDocument()
+  })
+
+  it('D73 xóa điều trị: chỉ xác nhận, bản ghi biến khỏi diễn biến; lần ghi mở ca không có nút Xóa', async () => {
+    const user = userEvent.setup()
+    renderTab('BC-000203')
+    await user.click(await screen.findByRole('button', { name: 'Xóa bản ghi 13/10/2026 07:30' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Xóa bản ghi điều trị?' })
+    expect(within(dialog).queryByRole('textbox', { name: /Ghi chú|Lý do/ })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Xóa' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Xóa bản ghi 13/10/2026 07:30' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Đã hủy')).not.toBeInTheDocument()
   })
 
   it('D41: Chủ trại ghi như Quản lý, mở được hộp thoại qua URL', async () => {

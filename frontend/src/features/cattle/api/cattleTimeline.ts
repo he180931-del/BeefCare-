@@ -1,5 +1,6 @@
 import type { CattleEvent, Tone } from '../types'
 import { toFarmLocal } from '../../../shared/lib/date/farmTime'
+import { QR_STATUS_LABELS } from '../domain/profileRules'
 
 /** One event of GET /api/farms/{farmId}/cattle/{id}/timeline (CattleTimelineService.Event). */
 export type BackendTimeline = {
@@ -19,8 +20,12 @@ export type BackendTimeline = {
   canCorrect?: boolean
 }
 
-/** SCR-50 #1 chips, in the order of the spec. */
+/**
+ * SCR-50 #1 chips, in the order of the spec. D79: "Chăm sóc" gom Cân & BCS, Tiêm phòng, Sức khỏe, Sinh sản – nhóm xem
+ * hằng ngày – và là chip mặc định khi bò có sự kiện chăm sóc.
+ */
 export const TIMELINE_FILTERS = [
+  ['care', 'Chăm sóc'],
   ['all', 'Tất cả'],
   ['qr', 'Định danh & QR'],
   ['stage', 'Mục đích / giai đoạn'],
@@ -32,6 +37,9 @@ export const TIMELINE_FILTERS = [
   ['entryExit', 'Nhập & xuất'],
 ] as const
 
+/** D79: các nhóm sự kiện thuộc chip "Chăm sóc". */
+export const CARE_CATEGORIES: ReadonlySet<string> = new Set(['weight', 'vaccine', 'health', 'repro'])
+
 const CATEGORY: Record<string, string> = {
   IDENTIFICATION_QR: 'qr', ENTRY_EXIT: 'entryExit', PEN: 'barn', PURPOSE_STAGE: 'stage', GROWTH: 'weight', VACCINATION: 'vaccine', HEALTH: 'health', REPRODUCTION: 'repro',
 }
@@ -41,13 +49,14 @@ const SOURCE_TAB: Record<string, string> = { qr: 'qr', stage: '', barn: 'barns',
 const CORRECTABLE = new Set(['weight', 'vaccine', 'repro'])
 
 const LIFE_STAGE: Record<string, string> = { UNWEANED_CALF: 'Bê chưa cai sữa', WEANED_CALF: 'Bê cai sữa', YOUNG_STOCK: 'Bò tơ', ADULT: 'Trưởng thành' }
+// DEF-ST-13: FE-08 measurement methods, never the raw enum.
+const GROWTH_METHOD: Record<string, string> = { SCALE: 'Cân điện tử', TAPE: 'Thước dây', ESTIMATE: 'Ước tính khác' }
 const EXIT_TYPE: Record<string, string> = { SALE: 'Bán', CULL: 'Loại thải', DEATH: 'Chết', OTHER: 'Khác' }
 const EXIT_STATUS: Record<string, string> = { DRAFT: 'Nháp', PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', DISMISSED: 'Đã bỏ', VOIDED: 'Đã hủy' }
 const REPLACEMENT: Record<string, string> = { LOST: 'Mất', DAMAGED: 'Hỏng', OTHER: 'Khác' }
 const REPRO_TYPE: Record<string, string> = { ESTRUS: 'Động dục', BREEDING: 'Phối giống', PREGNANCY_CHECK: 'Khám thai' }
 const REPRO_METHOD: Record<string, string> = { AI: 'thụ tinh nhân tạo', NATURAL: 'phối tự nhiên' }
 const PREGNANCY_UPDATE: Record<string, string> = { COMPLICATION: 'biến chứng', LOSS: 'mất thai' }
-const QR_STATUS: Record<string, string> = { ACTIVE: 'đang dùng', REPLACED: 'đã thay', RETIRED: 'đã thu hồi' }
 const HEALTH_OUTCOME: Record<string, string> = { RECOVERED: 'Đã khỏi', DIED: 'Chết', MISSING: 'Mất', CLOSED_BY_EXIT: 'Đóng do xuất đàn' }
 
 const str = (value: unknown): string => (value == null ? '' : String(value))
@@ -90,19 +99,25 @@ function describe(type: string, v: Record<string, unknown>, status: string): Des
     }
     case 'HERD_EXIT':
       return {
-        title: `Xuất đàn – ${EXIT_TYPE[str(v.exitType)] ?? str(v.exitType)}`,
+        // DEF-ST-16: a MISSING loss is stored as OTHER + lossKind MISSING.
+        title: `Xuất đàn – ${str(v.lossKind) === 'MISSING' ? 'Mất tích' : EXIT_TYPE[str(v.exitType)] ?? str(v.exitType)}`,
         detail: join(EXIT_STATUS[status] ?? status, v.date && `ngày ${dateOnly(v.date)}`, v.voucherCode && `Phiếu ${str(v.voucherCode)}`),
         reason: str(v.reason) || undefined,
       }
     case 'PEN_ASSIGNMENT':
       return {
         title: `Vào chuồng ${str(v.penCode)}`,
-        detail: join(v.toDate ? `đến ${dateOnly(v.toDate)}` : 'đang ở', v.reason && `Lý do: ${str(v.reason)}`),
+        // DEF-ST-07: a move confirmed over a reception warning also shows the warning reason.
+        detail: join(
+          v.toDate ? `đến ${dateOnly(v.toDate)}` : 'đang ở',
+          v.reason && `Lý do: ${str(v.reason) === 'Correction' ? 'Sửa nhầm (chuyển ngược)' : str(v.reason)}`,
+          v.warningReason && `Lý do cảnh báo: ${str(v.warningReason)}`,
+        ),
       }
     case 'QR_ISSUED':
       return {
         title: `Cấp thẻ QR ${str(v.tagCode)}`,
-        detail: join(QR_STATUS[status] && `Thẻ ${QR_STATUS[status]}`, v.reason && `Bị thay vì: ${REPLACEMENT[str(v.reason)] ?? str(v.reason)}`),
+        detail: join(QR_STATUS_LABELS[status] && `Thẻ ${QR_STATUS_LABELS[status].toLowerCase()}`, v.reason && `Bị thay vì: ${REPLACEMENT[str(v.reason)] ?? str(v.reason)}`),
       }
     case 'PROFILE_CHANGE': {
       const group = str(v.fieldGroup)
@@ -115,14 +130,14 @@ function describe(type: string, v: Record<string, unknown>, status: string): Des
     case 'GROWTH_ASSESSMENT':
       return {
         title: join(v.weightKg != null && `Cân ${num(v.weightKg)} kg`, v.bcs != null && `BCS ${num(v.bcs)}`) || 'Đánh giá tăng trưởng',
-        detail: join(v.method && `Phương pháp ${str(v.method).toLowerCase()}`),
+        detail: join(v.method && `Phương pháp ${(GROWTH_METHOD[str(v.method)] ?? str(v.method)).toLowerCase()}`),
         basis: v.basis === 'ESTIMATED' ? 'Ước tính' : v.basis === 'MEASURED' ? 'Đo' : undefined,
         reason: str(v.reason) || undefined,
       }
     case 'VACCINATION_RECORD':
       return {
         title: `Tiêm ${str(v.vaccine) || 'vắc-xin'}`,
-        detail: join(v.dose && `Liều ${str(v.dose)}`, v.withdrawalEndDate && `Ngưng sử dụng thịt đến ${dateOnly(v.withdrawalEndDate)}`),
+        detail: join(v.dose && `Liều ${str(v.dose)}`, v.withdrawalEndDate && `Cách ly thịt đến ${dateOnly(v.withdrawalEndDate)}`),
         basis: v.source === 'HISTORICAL' ? 'Lịch sử' : 'Tại trại',
         reason: str(v.reason) || undefined,
       }
@@ -133,7 +148,7 @@ function describe(type: string, v: Record<string, unknown>, status: string): Des
     case 'TREATMENT':
       return {
         title: `Điều trị – ${str(v.medicine) || 'thuốc'}`,
-        detail: join(v.dose && `Liều ${str(v.dose)}`, v.route && `Đường ${str(v.route)}`, v.courseDays != null && `${str(v.courseDays)} ngày`, v.withdrawalEndDate && `Ngưng sử dụng thịt đến ${dateOnly(v.withdrawalEndDate)}`),
+        detail: join(v.dose && `Liều ${str(v.dose)}`, v.route && `Đường ${str(v.route)}`, v.courseDays != null && `${str(v.courseDays)} ngày`, v.withdrawalEndDate && `Cách ly thịt đến ${dateOnly(v.withdrawalEndDate)}`),
         reason: str(v.reason) || undefined,
       }
     case 'PREGNANCY_UPDATE':

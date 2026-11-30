@@ -50,4 +50,15 @@ describe('useEntryList', () => {
     expect(screen.queryByText('drop-status')).not.toBeInTheDocument()
     expect(screen.getByText('keep,drop-source')).toBeInTheDocument()
   })
+
+  it('"Tất cả thời gian" (both ends empty) asks for every voucher and keeps an old voucher that still owes', async () => {
+    listView.mockResolvedValueOnce({
+      rows: [{ id: 'PN-OLD', date: '2024-03-02', status: 'Đã nhập', source: 'Seller 1' }, { id: 'PN-NEW', date: '2026-11-20', status: 'Đã nhập', source: 'Seller 1' }],
+      tiles: {}, counts: { ALL: 2 },
+    })
+
+    render(<Probe filters={filters({ from: '', to: '' })} />)
+    await waitFor(() => expect(screen.getByText('PN-OLD,PN-NEW')).toBeInTheDocument())
+    expect(listView).toHaveBeenLastCalledWith(expect.objectContaining({ from: '', to: '' }))
+  })
 })

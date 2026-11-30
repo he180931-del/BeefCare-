@@ -86,6 +86,7 @@ public class HerdEntryCorrectionService {
     private final AuditService audit;
     private final EntryVoucherMapper mapper;
     private final FarmClock clock;
+    private final GrowthAssessmentService growth;
 
     public HerdEntryCorrectionService(
         HerdEntryVoucherRepository voucherRepository,
@@ -107,7 +108,8 @@ public class HerdEntryCorrectionService {
         RecordRevisionService revisions,
         AuditService audit,
         EntryVoucherMapper mapper,
-        FarmClock clock
+        FarmClock clock,
+        GrowthAssessmentService growth
     ) {
         this.voucherRepository = voucherRepository;
         this.entryRepository = entryRepository;
@@ -129,6 +131,7 @@ public class HerdEntryCorrectionService {
         this.audit = audit;
         this.mapper = mapper;
         this.clock = clock;
+        this.growth = growth;
     }
 
     // ------------------------------------------------------------------ void checks
@@ -209,7 +212,7 @@ public class HerdEntryCorrectionService {
 
         Map<String, Object> before = voucherSnapshot(v);
         for (HerdEntry line : valid) {
-            voidLineEffects(line, cattle.get(line.getCattle().getId()), reason);
+            voidLineEffects(ctx, line, cattle.get(line.getCattle().getId()), reason);
         }
         v.setStatus(EntryVoucherStatus.VOIDED);
         v.setVoidReason(reason);
@@ -249,7 +252,7 @@ public class HerdEntryCorrectionService {
 
         Map<String, Object> before = entrySnapshot(entry, cattle);
         before.put("voucher", voucherSnapshot(v));
-        voidLineEffects(entry, cattle, reason);
+        voidLineEffects(ctx, entry, cattle, reason);
         entryRepository.flush();
         v.setCattleAmount(entryRepository.findAllByVoucherIdOrderByLineNoAsc(v.getId()).stream().filter(l -> l.getStatus() == EntryLineStatus.VALID).mapToLong(HerdEntry::getLineAmount).sum());
         voucherRepository.saveAndFlush(v);
@@ -267,8 +270,11 @@ public class HerdEntryCorrectionService {
         );
     }
 
-    /** Line VOID, cattle VOIDED, pen assignment closed, QR tag RETIRED, REM-03 cancelled, farm-born calf back to pending. */
-    private void voidLineEffects(HerdEntry line, Cattle cattle, String reason) {
+    /**
+     * Line VOID, cattle VOIDED, pen assignment closed, QR tag RETIRED, REM-03 cancelled, farm-born calf back to pending,
+     * "Cân lúc nhập" VOIDED (D92).
+     */
+    private void voidLineEffects(FarmContext ctx, HerdEntry line, Cattle cattle, String reason) {
         line.setStatus(EntryLineStatus.VOID);
         entryRepository.save(line);
         cattle.setHerdStatus(HerdStatus.VOIDED);
@@ -286,6 +292,7 @@ public class HerdEntryCorrectionService {
                 qrRepository.save(tag);
             });
         reminders.cancelEntryReminders(line);
+        growth.voidEntryWeighing(ctx, line, reason);
         CalfOutcome calf = line.getCalfOutcome();
         if (calf != null) {
             calf.setRegistrationState("PENDING_CONFIRMATION");
@@ -485,6 +492,11 @@ public class HerdEntryCorrectionService {
             v.setCattleAmount(entryRepository.findAllByVoucherIdOrderByLineNoAsc(v.getId()).stream().filter(l -> l.getStatus() == EntryLineStatus.VALID).mapToLong(HerdEntry::getLineAmount).sum());
         }
         voucherRepository.saveAndFlush(v);
+        // D92: "Cân lúc nhập" theo cân, cơ sở và ngày mới của dòng; đổi ngày nhập thì dời cả các dòng khác của phiếu.
+        for (HerdEntry l : dateChange ? validLines : List.of(entry)) {
+            Cattle owner = locked.get(l.getCattle().getId());
+            growth.syncEntryWeighing(ctx, l, owner, l.getEntryDate(), l.getEntryWeightKg(), l.getWeightBasis(), reason);
+        }
 
         if (v.getCattleAmount() != cattleAmountBefore || v.getTotalPayable() != totalBefore) {
             before.put("voucherCattleAmount", cattleAmountBefore);
@@ -617,11 +629,10 @@ public class HerdEntryCorrectionService {
             """, Vaccination.class).setParameter("c", cattle.getId()).setParameter("recorder", HerdEntryPostingService.PRE_ENTRY_VACCINATOR).getResultList());
         List<Vaccination> matched = new ArrayList<>();
         for (EntryLineRequest.VaccinationItem item : oldDeclaration.items()) {
-            if (item.vaccineId() == null) continue;
             LocalDate expectedDate = item.date() == null ? previousEntryDate : item.date();
             for (int index = 0; index < candidates.size(); index++) {
                 Vaccination candidate = candidates.get(index);
-                if (candidate.getVaccine() == null || !item.vaccineId().equals(candidate.getVaccine().getId())) continue;
+                if (!sameVaccine(item, candidate)) continue;
                 boolean dateMatches = item.date() != null ? Objects.equals(expectedDate, candidate.getVaccinationDate())
                     : candidate.getInformationSource() != null && candidate.getInformationSource().endsWith(HerdEntryPostingService.UNKNOWN_VACCINATION_DATE);
                 if (!dateMatches) continue;
@@ -631,6 +642,18 @@ public class HerdEntryCorrectionService {
             }
         }
         return matched;
+    }
+
+    /**
+     * Mũi khai báo khớp bản ghi "Nhập lịch sử": cùng vắc-xin danh mục, hoặc (D82) cùng tên với mũi gõ tự do không có
+     * vắc-xin danh mục – so tên không phân biệt hoa thường, bỏ khoảng trắng hai đầu.
+     */
+    static boolean sameVaccine(EntryLineRequest.VaccinationItem item, Vaccination candidate) {
+        if (candidate.getVaccine() != null) {
+            return candidate.getVaccine().getId().equals(item.vaccineId());
+        }
+        String name = item.vaccineName() == null ? null : item.vaccineName().trim();
+        return name != null && !name.isEmpty() && candidate.getVaccineNameSnapshot() != null && name.equalsIgnoreCase(candidate.getVaccineNameSnapshot().trim());
     }
 
     // ------------------------------------------------------------------ helpers

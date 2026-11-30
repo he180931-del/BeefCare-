@@ -6,10 +6,20 @@
 | Use case | UC-FE11-01 → UC-FE11-04 |
 | Người phụ trách | TuanPQ (BE + FE + test) · Review BE: AnNT · Review FE: LamKD |
 | Nguồn duy nhất | SRS 28/10/2026: Part I §3.2 (Estrus Event, Breeding Event), §3.4.3 (Table 3.4-3), Part II §11, Part III §11 (SCR-38, SCR-39, 3 popup), MSG-FE11, GBR-08, 30, 48 → 55, 59, 106; REM-02, REM-03, REM-07 |
-| Trạng thái | ĐÃ CHỐT 07/11/2026 – theo `docs/requirements/SRS_2026-10-28.txt` (quyết định D12) |
+| Trạng thái | ĐÃ CHỐT 07/11/2026 theo SRS 28/10 (quyết định D12); từ 28/11/2026 đối chiếu `docs/requirements/SRS_Report3_v1.2.txt` (D90) |
 
 > Mọi dòng lấy từ SRS. Route ở mục 7 lấy theo code hiện có chỉ để nối API; dữ liệu vào / ra và mã lỗi theo SRS. Nhãn VN theo Table 3.4-1 / 3.4-3 và Figma tab 05.
 > SCR-38 và SCR-39 dùng chung với FE-12 (khám thai, mang thai, đẻ). Spec này mô tả toàn bộ hai màn hình; các popup khám thai / cập nhật thai / đẻ ở spec FE-12.
+
+### Tham chiếu chéo FE-11 ↔ FE-12 (D67)
+
+| Muốn biết | Xem |
+|---|---|
+| Bảng trạng thái sinh sản, nút nào hiện ở trạng thái nào | FE-11 §3.3 |
+| Điều kiện phối (tuổi, cân, sức khỏe, sau đẻ) | FE-11 §3.4 |
+| Khám thai, mở / đóng thai, ngày đẻ dự kiến | FE-12 §4 (R-12-01 → R-12-05) |
+| Ghi đẻ, kết quả bê, đăng ký bê | FE-12 §4, SCR-40 |
+| Sửa / hủy bản ghi sinh sản (chung route `reproduction-events/{id}/correction`) | FE-11 R-11-11 và FE-12 R-12-15; thông báo MSG-FE11-07 |
 
 ---
 
@@ -57,11 +67,12 @@
 | Thời điểm phối | Ngày giờ | Có | Không tương lai; không trước lần động dục liên kết | Popup |
 | Nguồn dữ liệu | Enum | — | Quan sát trực tiếp (mặc định) / Sổ trại / Báo cáo bên ngoài | Popup |
 | Phương pháp | Enum | Có | `NATURAL` (Phối tự nhiên) / `AI` (Thụ tinh nhân tạo) | Popup |
-| Nguồn đực giống | Enum | Có | `INTERNAL` (Trong trại) / `EXTERNAL` (Bên ngoài) | Popup |
-| Đực giống trong trại | Bò | Có khi INTERNAL | Bò **đực**, ACTIVE, **khác con**, cùng trại | GBR-48 |
-| Giống đực / giống tinh | Chuỗi hoặc giống | Có khi EXTERNAL | — | Popup |
-| Mã cọng / lô tinh | Chuỗi | Không | ≤ 50 (AI) | Popup |
-| Nhà cung cấp tinh | Chuỗi | Không | ≤ 100 (AI) | Popup |
+| Nguồn đực giống | Enum | Có khi NATURAL | `INTERNAL` (Trong trại) / `EXTERNAL` (Bên ngoài). D95: AI không chọn – luôn `EXTERNAL` | Popup, D95 |
+| Đực giống trong trại | Bò | Có khi NATURAL + INTERNAL | Bò **đực**, ACTIVE, **khác con**, cùng trại | GBR-48 |
+| Giống đực giống | Chuỗi hoặc giống | Có khi NATURAL + EXTERNAL | — | Popup, D95 |
+| Giống tinh | Chuỗi hoặc giống | Có khi AI | — | Popup, D95 |
+| Mã cọng / lô tinh | Chuỗi | Không | ≤ 50; chỉ AI (phối tự nhiên không lưu) | Popup, D95 |
+| Nhà cung cấp tinh | Chuỗi | Không | ≤ 100; chỉ AI (phối tự nhiên không lưu) | Popup, D95 |
 | Người thực hiện | Thành viên hoặc tên ngoài (dẫn tinh viên) | Không | Tên ngoài ≤ 100 | Popup |
 | Động dục liên kết | Tham chiếu | Không | Động dục VALID của bò trong 72 giờ gần nhất | Popup, GBR-50 |
 | Ngày đẻ dự kiến (tạm tính) | Suy ra | — | Thời điểm phối + thời gian mang thai (tham số, mặc định 283 ngày) | GBR-53 |
@@ -97,10 +108,10 @@
 
 ### 3.4 Điều kiện phối (GBR-55) – chỉ khuyến nghị
 
-"Đạt" khi đủ: tuổi tối thiểu (tham số, mặc định 13 tháng), cân tối thiểu (tham số, mặc định 230 kg, dùng cân VALID mới nhất), không có ca sức khỏe OPEN. Ngược lại "Chưa đạt" kèm điều kiện chưa đạt. Hiện cho Chờ phối, Động dục, Sau sinh. **Không chặn** việc ghi phối thật.
+"Đạt" khi đủ: tuổi tối thiểu (tham số, mặc định 13 tháng), cân tối thiểu (tham số, mặc định 230 kg, dùng cân VALID mới nhất), không có ca sức khỏe OPEN, và – với bò đã từng đẻ – đủ số ngày sau đẻ (tham số "Sau sinh", mặc định 45 ngày; tiêu chí `POSTPARTUM_INTERVAL`, D67). Bò chỉ thiếu lần cân thì huy hiệu tổng là "Cần cân lại" (vàng). Ngược lại "Chưa đạt" kèm điều kiện chưa đạt. Hiện cho Chờ phối, Động dục, Sau sinh. **Không chặn** việc ghi phối thật.
 
 ### 3.5 Khung phối (REM-02)
-Thời điểm động dục + 8 giờ → + 12 giờ (tham số trại). Thiếu tham số → MSG-FE11-08, không gợi ý.
+Thời điểm động dục + 8 giờ → + 12 giờ (tham số trại). Thiếu tham số → MSG-FE11-08, không gợi ý. Hiển thị bằng một dòng chữ (khung giờ + "Gợi ý theo tham số trại; thời điểm chịu đực thay đổi theo từng con"), không vẽ thanh 24 giờ (D67).
 
 ### 3.6 Chỉ số sinh sản từng con (GBR-106)
 Tuổi đẻ lứa đầu, khoảng cách lứa gần nhất, số ngày từ lần đẻ cuối, số ngày trống (chu kỳ hiện tại hoặc gần nhất), thành tích thụ thai (ví dụ "3 lần có thai / 5 lần phối"); huy hiệu "Quá hạn thụ thai" khi chưa có thai quá (khoảng sau sinh + 3 × chu kỳ động dục) ngày sau lần đẻ cuối (mặc định 108). Chưa áp dụng → "—". Chỉ dùng sự kiện VALID.
@@ -120,9 +131,9 @@ Tuổi đẻ lứa đầu, khoảng cách lứa gần nhất, số ngày từ l�
 | R-11-07 | Sau phối: ngày đẻ tạm tính = phối + thời gian mang thai; thay ngày tạm tính cũ; tạo REM-03 (phối + 28 ngày). Thiếu tham số → lưu, không có ngày dự kiến (MSG-FE11-08). Động dục mới sau phối → hủy ngày tạm tính. | GBR-53, REM-03 |
 | R-11-08 | Phối lần hai trong cùng chu kỳ động dục được phép; ngày tạm tính theo lần phối mới nhất. | UC-03 AF3 |
 | R-11-09 | Điều kiện phối "Chưa đạt" → cảnh báo MSG-FE11-09, vẫn lưu được. | GBR-55 |
-| R-11-09a | Cân dùng cho điều kiện phối chỉ lấy từ bản ghi cân VALID (GBR-39); cân lúc nhập đàn **không** tính. Chưa có lần cân → tiêu chí cân không đạt, hiện "Chưa có lần cân"; "Cân gần nhất" để trống; việc tiếp theo "Theo dõi cân" (chốt TuanPQ 15/11/2026). | GBR-39, GBR-55 |
+| R-11-09a | Cân dùng cho điều kiện phối chỉ lấy từ bản ghi cân VALID (GBR-39). D92: "Cân lúc nhập" là bản ghi cân VALID nên được tính (thay chốt 15/11/2026 "cân lúc nhập đàn không tính"). Chưa có lần cân → tiêu chí cân không đạt, hiện "Chưa có lần cân"; "Cân gần nhất" để trống; việc tiếp theo "Theo dõi cân" (chốt TuanPQ 15/11/2026). | GBR-39, GBR-55, D92 |
 | R-11-10 | Nút ghi chỉ hiện theo trạng thái (§3.3); bò không thuộc diện → panel "Không áp dụng" kèm lý do và MSG-FE11-11, dòng thời gian vẫn xem được. | GBR-54 |
-| R-11-11 | Sửa / hủy: Owner hoặc Manager (D41), bắt buộc lý do, kèm version; giữ giá trị gốc (Record Revision). Không được làm mồ côi hay mâu thuẫn bản ghi sau (khám thai, thai, cập nhật thai, đẻ, bê đã đăng ký) → MSG-FE11-07 liệt kê các bản ghi đó; không bao giờ xóa dây chuyền. | GBR-59, BR-D15 |
+| R-11-11 | Sửa / xóa (D69: hai nút riêng **Sửa** và **Xóa**; xóa = popup xác nhận, bản ghi đã xóa không hiện ở dòng thời gian): Owner hoặc Manager (D41), ghi chú **không bắt buộc** (D69, như D43 / D53), kèm version; giữ giá trị gốc (Record Revision). Không được làm mồ côi hay mâu thuẫn bản ghi sau (khám thai, thai, cập nhật thai, đẻ, bê đã đăng ký) → MSG-FE11-07 liệt kê các bản ghi đó; không bao giờ xóa dây chuyền. | GBR-59, BR-D15 |
 | R-11-12 | Sau ghi / sửa / hủy: tính lại trạng thái, ngày dự kiến, nhắc việc (REM-02, REM-03, REM-07) qua JOB-01. | UC-02, 03, 04 |
 | R-11-13 | Chỉ số GBR-106: chỉ dùng sự kiện VALID; n < 3 → "Chưa đủ dữ liệu" (ở báo cáo đàn). | GBR-106 |
 
@@ -137,7 +148,7 @@ E1 thiếu thời điểm → MSG-COM-06 · E2 → MSG-COM-07 / 15 · E3 bò EXI
 
 ### UC-FE11-03 Ghi phối giống
 1. Popup: bò cái (tiêu đề có số lần phối trong chu kỳ), điều kiện phối, động dục liên kết đề xuất.
-2. Nhập thời điểm phối, nguồn dữ liệu, phương pháp, nguồn đực giống.
+2. Nhập thời điểm phối, phương pháp. D95: Phối tự nhiên → chọn nguồn đực giống (Trong trại → đực giống trong trại; Ngoài trại → giống đực giống). Thụ tinh nhân tạo → giống tinh (bắt buộc), mã tinh, nhà cung cấp.
 3. Trong trại → chọn bò đực; Bên ngoài / AI → giống, mã cọng tinh, nhà cung cấp.
 4. Người thực hiện, ghi chú; hệ thống hiện ngày đẻ tạm tính.
 5. **Lưu phối giống** → kiểm R-11-01, R-11-04, R-11-05 → lưu → Đã phối, REM-03 → MSG-FE11-02.
@@ -180,17 +191,17 @@ SCR-38 → bấm dòng → SCR-39 của bò cái.
 |---|---|---|---|
 | 1 | Reproductive status / Trạng thái sinh sản | Luôn | Theo §3.3; "Không áp dụng" + lý do + MSG-FE11-11 |
 | 2 | Services in current cycle, Parity, Last calving, Latest weight / Số lần phối chu kỳ này, Số lứa, Lần đẻ cuối, Cân gần nhất | Luôn | Số lứa gồm số lứa khai báo khi nhập (GBR-30) |
-| 3 | Declared at entry / Khai báo khi nhập | Bò mua có khai báo mang thai, chưa khám | "Khai báo mang thai ~n tháng (chưa khám)" + nút "Ghi khám thai" |
-| 4 | Reproduction indicators / Chỉ số sinh sản | Luôn | §3.6 |
+| 3 | Declared at entry / Khai báo khi nhập | Bò mua có khai báo mang thai, chưa khám | "Khai báo mang thai ~n tháng (chưa khám)" + nút "Ghi khám thai" (nút chính). D82: hết hiện khi có khám thai (mọi kết quả) hoặc lần đẻ VALID từ ngày nhập; bấm Ghi phối giống / Ghi động dục thì popup cảnh báo "Nên khám thai trước khi phối" với "Vẫn ghi" / "Ghi khám thai" – không chặn. SCR-38: huy hiệu cùng chữ, Việc cần làm "Khám thai", Thời hạn là hạn REM-03 |
+| 4 | Reproduction indicators / Chỉ số sinh sản | Luôn | §3.6. D79: gập sẵn; dòng tóm tắt hai chỉ số đầu đã có giá trị (thường là số lứa, lần đẻ gần nhất) |
 | 5 | Action buttons / Nút ghi | Owner, Manager | Theo §3.3 |
 | 6 | More actions / Thao tác khác | Manager, bò cái ACTIVE YOUNG_STOCK / ADULT | Ghi khám thai; Ghi đẻ (thai không theo dõi) |
 | 7 | Breeding eligibility / Điều kiện phối | Chờ phối, Động dục, Sau sinh | Kết quả chung; bảng Tiêu chí / Giá trị / Kết quả: tuổi tối thiểu, cân tối thiểu, không có ca sức khỏe OPEN |
 | 8 | Breeding window / Khung phối | Động dục | Thời điểm động dục, khung gợi ý (ví dụ "18/10/2026 06:30 → 14:30–18:30"), thanh thời gian; MSG-FE11-08 khi thiếu tham số |
 | 9 | Latest breeding / Lần phối gần nhất | Đã phối | Phương pháp, đực / tinh, người thực hiện, ngày đẻ tạm tính, số lần khám đã có, khám được từ ngày |
 | 10 | Current pregnancy / Thai hiện tại | Mang thai | Số thai, lần phối liên kết, xác nhận ngày, ngày đẻ dự kiến (CONFIRMED / TENTATIVE / ESTIMATED) + cơ sở, số ngày mang thai |
-| 11 | Reproduction timeline / Dòng thời gian sinh sản | Luôn | Lọc loại sự kiện, từ ngày, đến ngày; dòng: thời điểm, sự kiện, chi tiết, nguồn dữ liệu, người ghi; "Đã sửa"; dòng hủy mờ |
+| 11 | Reproduction timeline / Dòng thời gian sinh sản | Luôn | Lọc loại sự kiện, từ ngày, đến ngày; dòng: thời điểm, sự kiện, chi tiết, nguồn dữ liệu, người ghi; "Đã sửa"; dòng hủy mờ. D79: hiện 5 sự kiện mới nhất, "Xem thêm n sự kiện" mở hết; mở từ dòng thời gian hồ sơ thì không gập |
 | 12 | Actions / Thao tác | Owner, Manager | "Sửa · Hủy" → popup tương ứng (FE-11 hoặc FE-12) |
-| 13 | Calving history / Lịch sử đẻ | Luôn | Ngày đẻ, kết quả bê (ví dụ "Bê 1: Sống · Cái · 22 kg"), đăng ký (mã bò / "Nháp" / "Chết trước khi đăng ký") |
+| 13 | Calving history / Lịch sử đẻ | Luôn | Ngày đẻ, kết quả bê (ví dụ "Bê 1: Sống · Cái · 22 kg"), đăng ký (mã bò / "Nháp" / "Chết trước khi đăng ký"). D79: lứa mới nhất trước, mặc định chỉ lứa gần nhất; "Xem n lứa trước" mở phần còn lại |
 
 ### Popup Ghi động dục
 
@@ -213,14 +224,15 @@ SCR-38 → bấm dòng → SCR-39 của bò cái.
 | 4 | Bred at / Thời điểm phối | Ngày giờ | * | Không tương lai, không trước động dục liên kết | — | MSG-COM-06, MSG-COM-07, MSG-FE11-10 |
 | 5 | Data source / Nguồn dữ liệu | Radio (thu gọn) | — | Quan sát trực tiếp / Sổ trại / Báo cáo bên ngoài | Quan sát trực tiếp | — |
 | 6 | Method / Phương pháp | Radio | * | Phối tự nhiên / Thụ tinh nhân tạo | — | MSG-COM-06 |
-| 7 | Sire source / Nguồn đực giống | Radio | * | Trong trại / Bên ngoài | — | MSG-COM-06 |
-| 8 | Farm sire / Đực giống trong trại | Dropdown | * khi Trong trại | Bò đực ACTIVE của trại | — | MSG-COM-06, MSG-FE11-04 |
-| 9 | Sire breed / semen breed / Giống đực / giống tinh | Ô chữ hoặc giống | * khi Bên ngoài | — | — | MSG-COM-06 |
-| 10 | Semen straw / batch code / Mã cọng / lô tinh | Ô chữ | — | ≤ 50 (AI) | — | MSG-COM-10 |
-| 11 | Semen supplier / Nhà cung cấp tinh | Ô chữ | — | ≤ 100 (AI) | — | MSG-COM-10 |
-| 12 | Performed by / Người thực hiện | Dropdown hoặc chữ | — | Thành viên hoặc tên ngoài ≤ 100 | — | MSG-COM-10 |
+| 7 | Sire source / Nguồn đực giống | Radio | * | D95: chỉ hiện khi Phối tự nhiên; Trong trại / Ngoài trại | Trong trại | MSG-COM-06 |
+| 8 | Farm sire / Đực giống trong trại | Dropdown | * | Chỉ hiện khi Phối tự nhiên + Trong trại; bò đực ACTIVE của trại | — | MSG-COM-06, MSG-FE11-04 |
+| 9a | Sire breed / Giống đực giống | Dropdown giống | * | D95: chỉ hiện khi Phối tự nhiên + Ngoài trại (tách khỏi "Giống tinh") | — | MSG-COM-06 |
+| 9b | Semen breed / Giống tinh | Dropdown giống | * | D95: chỉ hiện khi Thụ tinh nhân tạo | — | MSG-COM-06 |
+| 10 | Semen straw / batch code / Mã cọng / lô tinh | Ô chữ | — | Chỉ hiện khi Thụ tinh nhân tạo; ≤ 50 | — | MSG-COM-10 |
+| 11 | Semen supplier / Nhà cung cấp tinh | Ô chữ | — | Chỉ hiện khi Thụ tinh nhân tạo; ≤ 100 | — | MSG-COM-10 |
+| 12 | Performed by / Người thực hiện | Dropdown | — | D95: chọn thành viên; mục "Khác (nhập tên)" mở ô nhập tên người ngoài ≤ 100 | Tài khoản đang đăng nhập | MSG-COM-10 |
 | 13 | Expected calving date (tentative) / Ngày đẻ dự kiến (tạm tính) | Chỉ đọc | — | Thời điểm phối + thời gian mang thai | — | MSG-FE11-08 khi thiếu tham số |
-| 14 | Note / Ghi chú | Ô chữ dài | — | ≤ 500 | — | MSG-COM-10 |
+| 14 | Note / Ghi chú | Ô chữ dài (nhiều dòng, D95) | — | ≤ 500, ghi "Tối đa 500 ký tự" | — | MSG-COM-10 |
 | 15 | Cancel / Save breeding | Nút | — | — | — | MSG-FE11-05, MSG-COM-13, MSG-COM-02; thành công MSG-FE11-02 |
 
 ### Popup Sửa / Hủy động dục hoặc phối giống
@@ -239,8 +251,8 @@ SCR-38 → bấm dòng → SCR-39 của bò cái.
 
 | # | Thao tác | Vào | Ra | Lỗi | Route (code hiện có) |
 |---|---|---|---|---|---|
-| A1 | Danh sách sinh sản | `tab, q?, penId?, breedId?, eligibility?` | `{tiles {inEstrus, inWindow, checkDue, calving30, postCalvingReady, notEligible}, counts{…}, items[{cattleId, code, earTag, breed, pen, status, statusSince, eligibility {met, failed[]}, latestEvent {type, date, daysAgo}, nextAction, due {date?, windowFrom?, windowTo?}}]}` | COM-03 | `GET /api/farms/{farmId}/reproduction-worklist` |
-| A2 | Tab sinh sản của bò cái | `type?, from?, to?` | `{applicable, notApplicableReason?, status, servicesInCycle, parity, lastCalving, latestWeight, declaredPregnancy?, indicators {ageAtFirstCalving, lastInterval, daysSinceCalving, daysOpen, conceptions, services, overdue}, allowedActions[], eligibility {met, criteria[{name, value, met}]}, window? {estrusAt, from, to, configured}, latestBreeding?, currentPregnancy?, timeline[{eventId, type, at, details, source, recordedBy, corrected, status, version}], calvings[]}` | COM-08 | `GET /api/farms/{farmId}/cattle/{cattleId}/reproduction-history` |
+| A1 | Danh sách sinh sản | `tab, q?, penId?, breedId?, eligibility?` | `{tiles {inEstrus, inWindow, checkDue, calving30, postCalvingReady, notEligible}, counts{…}, items[{cattleId, code, earTag, breed, pen, status, statusSince, eligibility {met, failed[]}, latestEvent {type, date, daysAgo}, nextAction, due {date?, windowFrom?, windowTo?}, declaredPregnancy? {estMonths, entryDate}}]}` (D82: có khai báo mang thai chưa khám thì nextAction = PREGNANCY_CHECK, due.date = hạn REM-03) | COM-03 | `GET /api/farms/{farmId}/reproduction-worklist` |
+| A2 | Tab sinh sản của bò cái | `type?, from?, to?` | `{applicable, notApplicableReason?, status, servicesInCycle, parity, lastCalving, latestWeight, declaredPregnancy? {estMonths, entryDate} (D82), indicators {ageAtFirstCalving, lastInterval, daysSinceCalving, daysOpen, conceptions, services, overdue}, allowedActions[], eligibility {met, criteria[{name, value, met}]}, window? {estrusAt, from, to, configured}, latestBreeding?, currentPregnancy?, timeline[{eventId, type, at, details, source, recordedBy, corrected, status, version}], calvings[]}` | COM-08 | `GET /api/farms/{farmId}/cattle/{cattleId}/reproduction-history` |
 | A3 | Ghi động dục | `observedAt, observerId? \| observerName?, signs[], description?, confirmDuplicate?` + `Idempotency-Key` | `{eventId, status, window? {from, to}, parameterMissing?}` | FE11-03 (cần `confirmDuplicate`), FE11-05, COM-06, COM-07, COM-15, COM-13, COM-17, COM-02 | `POST /api/farms/{farmId}/cattle/{cattleId}/estrus-events` |
 | A4 | Ghi phối | `bredAt, dataSource, method, sireSource, sireCattleId?, sireBreed?, semenCode?, semenSupplier?, performerId? \| performerName?, linkedEstrusId?, note?` + `Idempotency-Key` | `{eventId, status: BRED, tentativeCalvingDate?, parameterMissing?, eligibilityWarning?}` | FE11-04, FE11-05, FE11-10, COM-06, COM-07, COM-13, COM-02 | `POST /api/farms/{farmId}/cattle/{cattleId}/breeding-events` |
 | A5 | Sửa | `changes{…}, reason, version` + `Idempotency-Key` | Sự kiện + trạng thái mới | FE11-07 (`{dependents[]}`), FE11-04, FE11-10, COM-06, COM-05 | `POST /api/farms/{farmId}/reproduction-events/{eventId}/correction` |
@@ -256,7 +268,7 @@ SCR-38 → bấm dòng → SCR-39 của bò cái.
 | MSG-FE11-02 | Toast thành công | Đã ghi phối giống cho {cattle_code}. Ngày đẻ dự kiến (tạm tính): {date}. |
 | MSG-FE11-03 | Hộp thoại xác nhận | Đã có {event_type} tương tự của {cattle_code} lúc {time}. Vẫn lưu? |
 | MSG-FE11-04 | Dưới trường | Đực giống phải là một bò đực khác của trại này. |
-| MSG-FE11-05 | Trong hộp thoại | {cattle_code} đang có thai đã xác nhận. Hãy xem lại trạng thái sinh sản trước khi ghi. |
+| MSG-FE11-05 | Trong hộp thoại | {cattle_code} đang có thai đã xác nhận nên không ghi động dục / phối. Nếu bò có biểu hiện lên giống khi đang mang thai, hãy ghi ở "Diễn biến thai" (loại Theo dõi). (D67) |
 | MSG-FE11-06 | Toast thành công | Bản ghi đã được {action}. Bản gốc được giữ trong lịch sử. |
 | MSG-FE11-07 | Hộp thoại | Bản ghi này đang được các bản ghi sau dùng ({records}). Hãy sửa hoặc hủy các bản ghi đó trước. |
 | MSG-FE11-08 | Trong panel | Chưa cấu hình tham số {parameter}, nên không có gợi ý hay ngày dự kiến. |
@@ -291,6 +303,8 @@ SCR-38 → bấm dòng → SCR-39 của bò cái.
 | TC-11-19 | Sửa đực giống từ A sang B | Lưu | Được (nếu không mâu thuẫn bản ghi sau) | I | UC-04 |
 | TC-11-20 | Technician | Gọi ghi động dục / phối | 403 | H | §2 |
 | TC-11-21 | Bò cái mua khai báo mang thai ~4 tháng | Mở SCR-39 | "Khai báo mang thai ~4 tháng (chưa khám)" + nút Ghi khám thai | E | §6 |
+| TC-11-21a | Bò TC-11-21 (D82) | Bấm Ghi phối giống | Popup cảnh báo; "Vẫn ghi" mở popup ghi phối, "Ghi khám thai" mở popup khám thai | E | §6 |
+| TC-11-21b | Bò TC-11-21 (D82) | Ghi khám thai (kết quả bất kỳ) | Khối khai báo biến mất ở SCR-39 và huy hiệu ở SCR-38 | I | §6 |
 | TC-11-22 | 5 lần phối, 3 lần có thai | Chỉ số | "3 lần có thai / 5 lần phối" | U | GBR-106 |
 | TC-11-23 | Đẻ 01/07, chưa có thai, hôm nay 20/10 (111 ngày) | Chỉ số | Huy hiệu "Quá hạn thụ thai" (> 108) | U | GBR-106 |
 | TC-11-24 | SCR-38 | Bấm một dòng | Mở SCR-39; không có nút ghi trên SCR-38 | E | SCR-38 |
@@ -316,3 +330,10 @@ SCR-38 → bấm dòng → SCR-39 của bò cái.
 | 07/11/2026 | 28/10/2026 | Nhóm chốt SRS 28/10 và bộ spec làm nguồn yêu cầu (D12). Câu hỏi mục 10 theo dõi tại `OPEN_QUESTIONS.md` | Tuấn |
 | 07/11/2026 | 28/10/2026 | Chốt các câu hỏi mục 10 (cột Quyết định), ghi tại `OPEN_QUESTIONS.md` | Tuấn |
 | 15/11/2026 | 28/10/2026 | Việc 6a: A1–A6 đã nối đủ trường mục 7; chốt P1–P7 (D36): người quan sát / thực hiện có thể là thành viên hoặc tên ngoài, kiểm trùng 12 giờ cho cả động dục và phối (trừ cùng `linkedEstrusId`), phụ thuộc → MSG-FE11-07 `{records, dependents[]}`, thiếu tham số → `parameterMissing` (không mặc định 283 ngày) | Tuấn |
+| 24/11/2026 | 28/10/2026 | D67: điều kiện phối thêm tiêu chí sau đẻ (bò đã từng đẻ), "Cần cân lại" khi chỉ thiếu lần cân; khung phối hiện bằng chữ; MSG-FE11-05 chỉ đường ghi lên giống giả ở Diễn biến thai; bảng tham chiếu chéo FE-11 ↔ FE-12 | Tuấn |
+| 24/11/2026 | 28/10/2026 | D68: SCR-39 theo Bento – hàng 1: khối trạng thái (tên trạng thái, từ ngày, "việc tiếp theo" kèm thanh tiến độ khi có, nút ghi) cạnh khối ngữ cảnh (Điều kiện xét phối / Lần phối gần nhất / Thai kỳ hiện tại); hàng 2: Chỉ số sinh sản (chỉ chỉ số có giá trị) cạnh Lịch sử sinh bê; cửa sổ phối nằm trong khối trạng thái | Tuấn |
+| 24/11/2026 | 28/10/2026 | D69: dòng thời gian Sinh sản có hai nút Sửa / Xóa; popup Sửa bỏ ô chọn hành động, "Lý do *" → "Ghi chú" không bắt buộc; Xóa là popup xác nhận (vẫn hỏi lại khi bản ghi đang được liên kết); bản ghi đã xóa ẩn khỏi dòng thời gian; backend lưu ghi chú trống là null | Tuấn |
+| 24/11/2026 | 28/10/2026 | D70: bỏ trường "Nguồn dữ liệu" (Quan sát trực tiếp / Sổ trại / Báo cáo ngoài) khỏi các popup ghi / sửa, màn Ghi đẻ và cột của dòng thời gian; mọi bản ghi lưu Quan sát trực tiếp; API giữ `dataSource` tùy chọn | Tuấn |
+| 24/11/2026 | 28/10/2026 | D71: SCR-38 theo Bento (Việc cần làm / Cần chú ý / Đang mang thai, một khối danh sách); popup Xóa báo thẳng khi có bản ghi phụ thuộc; popup ghi bỏ ô Bò cái chỉ đọc | Tuấn |
+| 26/11/2026 | 28/10/2026 | D79: SCR-39 – chỉ số sinh sản và lịch sử chỉnh sửa gập sẵn; lịch sử sinh bê chỉ lứa gần nhất; dòng thời gian sinh sản 5 sự kiện mới nhất | Tuấn |
+| 29/11/2026 | Report 3 v1.2 | D95: popup Ghi phối giống ẩn / hiện theo phương pháp – Phối tự nhiên mới chọn nguồn đực giống; Thụ tinh nhân tạo bắt buộc Giống tinh, hiện mã tinh, nhà cung cấp; Người thực hiện là ô chọn; Ghi chú nhiều dòng; ẩn nút "Thêm" khi menu rỗng | Tuấn |

@@ -156,12 +156,22 @@ test('A4: phối đực trong trại → INTERNAL + sireCattleId; tinh ngoài �
   assert.deepEqual([body.method, body.sireSource, body.sireBreedId, body.sireBreed, body.semenCode, body.performerName, body.linkedEstrusId], ['AI', 'EXTERNAL', 4, null, 'ST-9', 'Dẫn tinh viên A', null])
 })
 
+test('D95: thụ tinh nhân tạo luôn gửi EXTERNAL, không gửi bò đực trong trại; phối tự nhiên không gửi mã tinh', async () => {
+  const { api, calls } = setup({ '/api/farms/1/cattle/87/breeding-events': { eventId: 101 } })
+  await api.recordEvent('BC-087', { type: 'BREEDING', occurredAt: '2026-11-05T09:00', method: 'ARTIFICIAL_INSEMINATION', sireSource: 'FARM', farmSireId: '301', externalSireBreed: 'Brahman', semenCode: 'ST-9' })
+  const ai = sent(calls, '/breeding-events')
+  assert.deepEqual([ai.sireSource, ai.sireCattleId, ai.sireBreedId, ai.semenCode], ['EXTERNAL', null, 4, 'ST-9'])
+  await api.recordEvent('BC-087', { type: 'BREEDING', occurredAt: '2026-11-05T10:00', method: 'NATURAL_SERVICE', sireSource: 'EXTERNAL', externalSireBreed: 'Brahman', semenCode: 'ST-9', semenSupplier: 'Trạm' })
+  const natural = sent(calls, '/breeding-events')
+  assert.deepEqual([natural.sireSource, natural.sireBreedId, natural.semenCode, natural.semenSupplier], ['EXTERNAL', 4, null, null])
+})
+
 test('TC-11-13 / TC-11-08 / TC-11-07 / BR-D14: lỗi backend thành câu tiếng Việt và ô lỗi', () => {
   const sire = mapReproductionError(backendError(422, 'MSG-FE11-04', { field: 'sireCattleId' })) as ReproductionValidationError
   assert.deepEqual(sire.issues, [{ field: 'sireCattleId', message: 'Đực giống phải là một bò đực khác của trại này.' }])
   const early = mapReproductionError(backendError(422, 'MSG-FE11-10', { event: 'động dục', time: '05/11/2026 06:30', field: 'bredAt' })) as ReproductionValidationError
   assert.deepEqual(early.issues, [{ field: 'occurredAt', message: 'Thời điểm không được sớm hơn động dục liên kết (05/11/2026 06:30).' }])
-  assert.equal((mapReproductionError(backendError(422, 'MSG-FE11-05', { cattle_code: 'BC-087' })) as Error).message, 'BC-087 đang có thai đã xác nhận. Hãy xem lại trạng thái sinh sản trước khi ghi.')
+  assert.equal((mapReproductionError(backendError(422, 'MSG-FE11-05', { cattle_code: 'BC-087' })) as Error).message, 'BC-087 đang có thai đã xác nhận nên không ghi động dục / phối. Nếu bò có biểu hiện lên giống khi đang mang thai, hãy ghi ở "Diễn biến thai" (loại Theo dõi).')
   const entry = mapReproductionError(backendError(422, 'MSG-COM-15', { date: '2026-10-25', field: 'observedAt' })) as ReproductionValidationError
   assert.equal(entry.issues[0].message, 'Thời điểm không được trước ngày nhập đàn (25/10/2026).')
   assert.equal((mapReproductionError(backendError(422, 'MSG-FE11-11', { reason: 'PURPOSE' })) as Error).message, 'Con này không được theo dõi sinh sản. Nếu thực sự đã khám thai hoặc đẻ, hãy ghi từ Thao tác khác.')

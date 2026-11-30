@@ -34,8 +34,9 @@ export function useEntryList(filters: EntryListPageFilters) {
   const imports = view?.rows ?? []
   const rows = imports.filter((row) => (
     (filters.tab === 'Tất cả' || row.status === filters.tab) &&
-    (row.date ?? '') >= filters.from &&
-    (row.date ?? '') <= filters.to
+    // An empty end is "no limit" (SCR-23 "Tất cả thời gian").
+    (!filters.from || (row.date ?? '') >= filters.from) &&
+    (!filters.to || (row.date ?? '') <= filters.to)
   ))
 
   return {

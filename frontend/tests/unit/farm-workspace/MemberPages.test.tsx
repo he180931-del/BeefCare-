@@ -31,13 +31,11 @@ describe('Members and Roles', () => {
     expect(screen.getByRole('button', { name: 'Kích hoạt lại' })).toBeInTheDocument()
   })
 
-  it('shows Table III-2 for the three roles, also to a Manager', async () => {
+  it('does not show the role-permissions table on the members page, for the Owner or a Manager', async () => {
     renderAs(manager, '/thanh-vien')
-    await screen.findByText('Quyền theo vai trò')
-    const table = screen.getAllByRole('table')[1]
-    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Nhóm quyền', 'Chủ trại', 'Quản lý', 'Kỹ thuật viên'])
-    const reports = within(table).getByText('Tổng quan & báo cáo').closest('tr')!
-    expect(within(reports).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Tổng quan & báo cáo', 'Xem', 'Xem', '—'])
+    expect(await screen.findByText(/Chế độ xem chỉ đọc/)).toBeInTheDocument()
+    expect(screen.queryByText('Quyền theo vai trò')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('table')).toHaveLength(1)
   })
 
   it('is read-only for a Manager: no actions, no invitations, no inactive tab or members', async () => {
@@ -87,7 +85,7 @@ describe('Farm Invitations', () => {
     expect(within(dialog).getByRole('button', { name: 'Gửi lời mời' })).toBeEnabled()
     await user.type(within(dialog).getByLabelText('Email người nhận *'), 'phamtuan.kt@gmail.com')
     await user.click(within(dialog).getByRole('button', { name: 'Kỹ thuật viên' }))
-    expect(within(dialog).getByLabelText(/Tiêm phòng/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Tiêm phòng/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Gửi lời mời' }))
     expect(await screen.findByText(/Đã tạo lời mời tới phamtuan.kt@gmail.com\. Hệ thống đang gửi email/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Đang chờ (3)' })).toBeInTheDocument()

@@ -29,8 +29,22 @@ it('shows the persisted summary and prefills the shared history editor for a pos
   expect(screen.getByText(/Tiêm: Có · 1 vắc-xin/)).toHaveTextContent('Sinh sản: Có · 2 lứa · mang thai ~4 tháng')
   await user.click(screen.getByRole('button', { name: 'Sửa khai báo lịch sử' }))
   await user.click(screen.getByRole('button', { name: 'Chi tiết tiêm phòng' }))
-  expect(screen.getByLabelText('Tên vaccine tự do')).toHaveValue('LMLM')
+  expect(screen.getByLabelText('Tên vaccine')).toHaveValue('LMLM')
   expect(screen.getByLabelText('Ngày tiêm 1')).toHaveValue('2026-03-01')
+  // The vaccination date is picked from a calendar, not typed as free text.
+  expect(screen.getByLabelText('Ngày tiêm 1')).toHaveAttribute('type', 'date')
+})
+
+it('opens a legacy month-only vaccination date as the first day and rejects a future picked date', async () => {
+  const legacy = { ...line, hist: { ...history, vaccineItems: [{ vaccineId: 1, vaccineName: 'LMLM', vaccineDate: '03/2026' }] } }
+  open(record, legacy); const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Sửa khai báo lịch sử' }))
+  await user.click(screen.getByRole('button', { name: 'Chi tiết tiêm phòng' }))
+  const date = screen.getByLabelText('Ngày tiêm 1')
+  expect(date).toHaveValue('2026-03-01')
+  fireEvent.change(date, { target: { value: '2999-01-01' } })
+  await user.click(screen.getByRole('button', { name: 'Lưu chi tiết' }))
+  expect(screen.getAllByText('Ngày tiêm không được ở tương lai.').length).toBeGreaterThan(0)
 })
 
 it('validates a KNOWN disease, sends only its changed block and preserves the observed versions', async () => {
