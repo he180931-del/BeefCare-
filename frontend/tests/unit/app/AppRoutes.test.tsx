@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import App from '../../../src/app/routes/AppRoutes'
 import { SessionContext, type Session } from '../../../src/app/session/sessionContext'
@@ -34,6 +34,20 @@ describe('application route smoke', () => {
     render(<MemoryRouter initialEntries={['/terms']}><App /></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: 'Điều khoản sử dụng' })).toBeInTheDocument()
     expect(screen.queryByText(/SRS 28\/10\/2026/)).not.toBeInTheDocument()
+  })
+})
+
+describe('after accepting the terms of a first Google sign-in (UC-FE01-02 step 6)', () => {
+  beforeEach(() => sessionStorage.clear())
+  const newOwner: Session = { role: 'OWNER', fullName: 'Mới', email: 'moi@example.test', farmId: null, farmName: null, farmCount: 0, ownerRegistrationCompleted: false, logout: async () => {} }
+
+  it.each([
+    ['a new account to the owner registration that leads to adding a farm', newOwner, '/owner-registration'],
+    ['an account that already completed it to Select Farm', { ...newOwner, ownerRegistrationCompleted: true }, '/chon-trai'],
+  ])('sends %s', async (_label, session, target) => {
+    render(<SessionContext.Provider value={session}><MemoryRouter initialEntries={['/chap-nhan-dieu-khoan']}><App /><Where /></MemoryRouter></SessionContext.Provider>)
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(target))
+    expect(screen.queryByText('Màn hình này đang được phát triển.')).not.toBeInTheDocument()
   })
 })
 
