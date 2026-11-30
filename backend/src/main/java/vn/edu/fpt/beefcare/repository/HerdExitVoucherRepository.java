@@ -23,6 +23,9 @@ public interface HerdExitVoucherRepository extends JpaRepository<HerdExitVoucher
         @Param("to") java.time.LocalDate to
     );
 
+    @Query("select v from HerdExitVoucher v where v.farm.id = :farmId and v.exitDate <= :to order by v.exitDate desc, v.id desc")
+    java.util.List<HerdExitVoucher> findAllUpTo(@Param("farmId") Long farmId, @Param("to") java.time.LocalDate to);
+
     long countByFarmIdAndStatus(Long farmId, vn.edu.fpt.beefcare.domain.enumeration.ExitVoucherStatus status);
 
     Optional<HerdExitVoucher> findFirstBySourceHealthCaseIdAndStatusIn(

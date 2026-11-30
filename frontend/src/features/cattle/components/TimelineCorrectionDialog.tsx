@@ -29,8 +29,9 @@ const sourceFields: Record<string, { path: string; fields: FieldDefinition[] }> 
     { key: 'performedBy', label: 'Người thực hiện', max: 255 },
   ] },
   PREGNANCY_CHECK: { path: '/reproduction-events', fields: [
-    occurredAt, { key: 'method', label: 'Phương pháp', options: [['ULTRASOUND', 'Siêu âm'], ['RECTAL', 'Khám trực tràng'], ['OTHER', 'Khác']] },
-    { key: 'result', label: 'Kết quả', options: [['PREGNANT', 'Có thai'], ['NOT_PREGNANT', 'Không có thai'], ['INCONCLUSIVE', 'Chưa kết luận']] },
+    // D95: như popup Ghi khám thai – có "Quan sát lên giống", kết quả chỉ Có thai / Không có thai.
+    occurredAt, { key: 'method', label: 'Phương pháp', options: [['ULTRASOUND', 'Siêu âm'], ['RECTAL', 'Khám trực tràng'], ['OBSERVATION', 'Quan sát lên giống'], ['OTHER', 'Khác']] },
+    { key: 'result', label: 'Kết quả', options: [['PREGNANT', 'Có thai'], ['NOT_PREGNANT', 'Không có thai']] },
     { key: 'examiner', label: 'Người khám', max: 255 },
   ] },
   PREGNANCY_UPDATE: { path: '/pregnancy-updates', fields: [
@@ -39,9 +40,7 @@ const sourceFields: Record<string, { path: string; fields: FieldDefinition[] }> 
   CALVING_EVENT: { path: '/calvings', fields: [
     { key: 'birthTime', label: 'Thời điểm đẻ', kind: 'datetime-local' },
     { key: 'source', label: 'Nguồn ghi nhận', options: [['DIRECT_OBSERVATION', 'Quan sát trực tiếp'], ['FARM_NOTEBOOK', 'Sổ trại'], ['EXTERNAL_REPORT', 'Báo cáo bên ngoài']] },
-    { key: 'course', label: 'Diễn biến', options: [['NORMAL', 'Bình thường'], ['ASSISTED', 'Có hỗ trợ'], ['CAESAREAN', 'Mổ đẻ']] },
-    { key: 'damCondition', label: 'Tình trạng bò mẹ', options: [['GOOD', 'Tốt'], ['NEEDS_MONITORING', 'Cần theo dõi'], ['CRITICAL', 'Nguy kịch']] },
-    { key: 'retainedPlacenta', label: 'Sót nhau', kind: 'boolean', options: [['true', 'Có'], ['false', 'Không']] },
+    // D95: kiểu đẻ, tình trạng bò mẹ, sót nhau không còn nhập / sửa.
     { key: 'attendant', label: 'Người hỗ trợ', max: 255 },
   ] },
 }

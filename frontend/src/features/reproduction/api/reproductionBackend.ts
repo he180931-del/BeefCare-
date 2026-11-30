@@ -100,14 +100,16 @@ export function createReproductionBackend({ farmId, transport }: { farmId: strin
         dataSource: command.dataSource ?? 'DIRECT_OBSERVATION', confirmDuplicate: command.confirmDuplicate === true,
       })
     } else if (command.type === 'BREEDING') {
-      const internal = command.sireSource === 'FARM'
+      // D95: thụ tinh nhân tạo luôn là tinh ngoài trại; mã tinh, nhà cung cấp chỉ gửi khi thụ tinh nhân tạo.
+      const insemination = command.method === 'ARTIFICIAL_INSEMINATION'
+      const internal = !insemination && command.sireSource === 'FARM'
       const breed = internal ? undefined : command.externalSireBreed?.trim()
       const sireBreedId = await breedId(breed)
       await transport.command(path(`/cattle/${id}/breeding-events`), {
         expectedCattleVersion: current.version, bredAt: instant(command.occurredAt), dataSource: command.dataSource ?? 'DIRECT_OBSERVATION',
         method: METHOD_OUT[command.method] ?? command.method, sireSource: internal ? 'INTERNAL' : 'EXTERNAL',
         sireCattleId: internal ? num(command.farmSireId) ?? null : null, sireBreedId: sireBreedId ?? null, sireBreed: sireBreedId ? null : breed || null,
-        semenCode: command.semenCode?.trim() || null, semenSupplier: command.semenSupplier?.trim() || null,
+        semenCode: insemination ? command.semenCode?.trim() || null : null, semenSupplier: insemination ? command.semenSupplier?.trim() || null : null,
         ...await person(command.performer, 'performerId', 'performerName'), linkedEstrusId: backendId(command.linkedEstrusId, 'event') ?? null,
         note: command.note?.trim() || null, confirmDuplicate: command.confirmDuplicate === true,
       })
@@ -139,8 +141,9 @@ export function createReproductionBackend({ farmId, transport }: { farmId: strin
       damId, expectedCattleVersion: current.version, episodeId: episodeId ?? null,
       expectedEpisodeVersion: episodeId !== undefined ? current.openPregnancy?.version ?? null : null, noTrackedPregnancy: episodeId === undefined,
       birthAt: instant(command.birthAt), dataSource: command.dataSource ?? 'DIRECT_OBSERVATION', ...await person(command.attendant, 'attendantId', 'attendantName'),
-      course: command.course, damCondition: command.damCondition === 'MONITORING' ? 'NEEDS_MONITORING' : command.damCondition,
-      retainedPlacenta: command.retainedPlacenta,
+      // D95: kiểu đẻ, tình trạng bò mẹ, sót nhau không còn nhập; gửi khi có (dữ liệu cũ), không thì để trống.
+      course: command.course ?? null, damCondition: command.damCondition === 'MONITORING' ? 'NEEDS_MONITORING' : command.damCondition ?? null,
+      retainedPlacenta: command.retainedPlacenta ?? false,
       calves: command.calves.map((calf) => {
         const live = calf.outcome === 'LIVE'
         return {

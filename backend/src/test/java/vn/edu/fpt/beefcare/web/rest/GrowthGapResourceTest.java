@@ -97,13 +97,15 @@ class GrowthGapResourceTest extends DomainTestSupport {
     }
 
     @Test
-    void theHerdListAnswersTheActiveCountOfTheWholeFarm() throws Exception {
+    void theHerdListAnswersTheScopeCountOfTheFilteredHerd() throws Exception {
         cattle(farm, breed(farm), purpose(farm, PurposeType.BREEDING), Sex.FEMALE, LifeStage.ADULT);
         em.flush();
         mvc.perform(get("/api/farms/" + farm.getId() + "/growth?herdGroup=FATTENING").with(as(owner.getEmail())))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.total").value(1))
-            .andExpect(jsonPath("$.activeCount").value(2));
+            .andExpect(jsonPath("$.scopeCount").value(1))
+            .andExpect(jsonPath("$.weighingIntervalDays").value(30))
+            .andExpect(jsonPath("$.activeCount").doesNotExist());
     }
 
     @Test

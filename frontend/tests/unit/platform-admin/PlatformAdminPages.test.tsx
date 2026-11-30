@@ -178,10 +178,15 @@ describe('Tài khoản người dùng', () => {
 })
 
 describe('Quyền nhân viên nền tảng trên SCR-16 (UC9, D33)', () => {
-  it('nút Quyền nền tảng mở popup trên SCR-16; cấp quyền CS có lý do 5–500 và hiện MSG-FE03-19', async () => {
-    const user = userEvent.setup()
+  it('khung chi tiết SCR-16 đang tạm ẩn nút Quyền nền tảng (SHOW_PLATFORM_ACCESS_BUTTON = false)', async () => {
     renderAt('/nen-tang/tai-khoan/7')
-    await user.click(await screen.findByRole('button', { name: /Quyền nền tảng/ }))
+    expect(await screen.findByRole('button', { name: /Tạm ngưng tài khoản/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Quyền nền tảng/ })).not.toBeInTheDocument()
+  })
+
+  it('popup mở trên SCR-16 bằng ?m=access; cấp quyền CS có lý do 5–500 và hiện MSG-FE03-19', async () => {
+    const user = userEvent.setup()
+    renderAt('/nen-tang/tai-khoan/7?m=access')
     const dialog = await screen.findByRole('dialog', { name: 'Quyền nhân viên nền tảng' })
     expect(within(dialog).getByText(/khang\.nm@beefcare\.vn · chưa có vai trò/)).toBeInTheDocument()
     expect(within(dialog).getByText(/không thể thu hồi hay đổi vai trò của System Admin đang hoạt động cuối cùng/)).toBeInTheDocument()

@@ -94,8 +94,11 @@ export function reproductionIssues(
       const estrus = context.profile.events.find((event) => event.id === command.linkedEstrusId && event.type === 'ESTRUS' && event.status === 'VALID')
       if (estrus && command.occurredAt < estrus.occurredAt) add('occurredAt', 'Ngày phối không được trước sự kiện động dục đã chọn.')
     }
-    if (command.sireSource === 'FARM' && !command.farmSireId?.trim()) add('sireCattleId', 'Chọn bò đực giống trong trại.')
-    if (command.sireSource === 'EXTERNAL' && !command.externalSireBreed?.trim()) add('sireBreed', 'Nhập giống bò đực hoặc giống tinh ngoài trại.')
+    // D95: thụ tinh nhân tạo bắt buộc giống tinh; phối tự nhiên bắt buộc bò đực trong trại hoặc giống bò đực ngoài trại.
+    const insemination = command.method === 'ARTIFICIAL_INSEMINATION'
+    if (insemination && !command.externalSireBreed?.trim()) add('sireBreed', 'Chọn giống tinh.')
+    if (!insemination && command.sireSource === 'FARM' && !command.farmSireId?.trim()) add('sireCattleId', 'Chọn bò đực giống trong trại.')
+    if (!insemination && command.sireSource === 'EXTERNAL' && !command.externalSireBreed?.trim()) add('sireBreed', 'Chọn giống đực giống.')
     if (command.semenCode && command.semenCode.length > 50) add('semenCode', 'Mã lô tinh tối đa 50 ký tự.')
     if (command.performer && command.performer.length > 100) add('performerName', 'Người thực hiện tối đa 100 ký tự.')
   }
@@ -193,7 +196,6 @@ export function calvingIssues(command: CalvingCommand, context: CalvingContext):
     }
     if (calf.weightKg != null) {
       if (!Number.isFinite(calf.weightKg) || calf.weightKg < 1 || calf.weightKg > 80) add('weight', `${label}: cân nặng phải từ 1 đến 80 kg.`)
-      if (!calf.weightBasis) add('weightBasis', `${label}: chọn cơ sở cân.`)
     }
   }
   return issues

@@ -9,7 +9,7 @@ import {
 } from '../domain/reproductionRules'
 import type { CheckMethod, DataSource, ReproductionCommand, ReproductionFemale } from '../types'
 import {
-  CHECK_METHOD_OPTIONS, DateTimeField, FieldMessage, PersonInput, RESULT_OPTIONS, RadioField, ReadOnlyField, SIGNS,
+  CHECK_METHOD_OPTIONS, DateTimeField, FieldMessage, PersonSelect, RECORD_RESULT_OPTIONS, RadioField, ReadOnlyField, SIGNS,
   UPDATE_TYPE_OPTIONS, nowLocal, parseIntegerText,
 } from './reproductionFields'
 import { useReproductionOptions } from './reproductionOptions'
@@ -154,8 +154,9 @@ export function BreedingDialog({ profile, onClose, onRecord }: Props) {
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
   const linkedEstrusId = linked ?? estrusOptions[0]?.id ?? ''
   const score = profile.eligibility ? eligibilityScore(profile.eligibility) : null
-  const external = sireSource === 'EXTERNAL'
   const insemination = method === 'ARTIFICIAL_INSEMINATION'
+  // D95: chỉ phối tự nhiên mới chọn nguồn đực giống; thụ tinh nhân tạo luôn là tinh từ ngoài trại.
+  const farmSire = !insemination && sireSource === 'FARM'
   const save = () => {
     const near = state.confirm ? null : findNearbyEvent(profile, 'BREEDING', occurredAt)
     // P2: phối cùng động dục liên kết với lần phối trước là phối lần hai có chủ ý, không hỏi trùng.
@@ -163,10 +164,11 @@ export function BreedingDialog({ profile, onClose, onRecord }: Props) {
       state.setConfirm({ text: `Đã có bản ghi phối giống của ${profile.cattleCode} lúc ${formatDateTime(near.occurredAt)}. Vẫn lưu?`, yes: 'Vẫn lưu', no: 'Không' })
       return
     }
+    // Chỉ gửi các trường đang hiện; trường bị ẩn khi đổi phương pháp / nguồn không đi theo lệnh.
     void state.send({
-      type: 'BREEDING', occurredAt, linkedEstrusId: linkedEstrusId || null, dataSource: SOURCE, method, sireSource,
-      farmSireId: external ? '' : farmSireId, externalSireBreed: breed, semenCode: insemination ? semenCode : '',
-      semenSupplier: insemination ? supplier : '', performer, note, confirmDuplicate: !!state.confirm,
+      type: 'BREEDING', occurredAt, linkedEstrusId: linkedEstrusId || null, dataSource: SOURCE, method,
+      sireSource: insemination ? 'EXTERNAL' : sireSource, farmSireId: farmSire ? farmSireId : '', externalSireBreed: farmSire ? '' : breed,
+      semenCode: insemination ? semenCode : '', semenSupplier: insemination ? supplier : '', performer, note, confirmDuplicate: !!state.confirm,
     })
   }
   return (
@@ -182,45 +184,67 @@ export function BreedingDialog({ profile, onClose, onRecord }: Props) {
         </Field>
         <DateTimeField label="Thời điểm phối *" value={occurredAt} onChange={setOccurredAt} hint="Không trước lúc động dục" error={state.fieldErrors.occurredAt} />
         <RadioField label="Phương pháp *" name="Phương pháp" value={method} onChange={(value) => setMethod(value as typeof method)} options={Object.entries(METHOD_TEXT)} />
-        <RadioField label="Nguồn đực giống *" name="Nguồn đực giống" value={sireSource} onChange={(value) => setSireSource(value as typeof sireSource)} options={[['FARM', 'Trong trại'], ['EXTERNAL', 'Ngoài trại']]} />
-        <Field label="Đực giống trong trại" id="repro-sire" hint="Chỉ khi nguồn Trong trại">
-          <Select id="repro-sire" aria-label="Đực giống trong trại" disabled={external} value={farmSireId} onChange={(event) => setFarmSireId(event.target.value)}>
-            <option value="">Chọn mã bò đực</option>
-            {options.sires.map((sire) => <option key={sire.id} value={sire.id}>{sire.label}</option>)}
-          </Select>
-          <FieldMessage>{state.fieldErrors.sireCattleId}</FieldMessage>
-        </Field>
-        <Field label={external ? 'Giống tinh / đực giống *' : 'Giống tinh / đực giống'} id="repro-sire-breed">
-          <Select id="repro-sire-breed" aria-label="Giống tinh / đực giống" value={breed} onChange={(event) => setBreed(event.target.value)}>
-            <option value="">Chọn giống</option>
-            {options.breeds.map((item) => <option key={item} value={item}>{item}</option>)}
-          </Select>
-          <FieldMessage>{state.fieldErrors.sireBreed}</FieldMessage>
-        </Field>
-        <Field label="Mã ống tinh / lô tinh" id="repro-semen" hint={insemination ? undefined : 'Chỉ thụ tinh nhân tạo'}>
-          <input id="repro-semen" aria-label="Mã ống tinh / lô tinh" disabled={!insemination} maxLength={50} className={inputCls} value={semenCode} onChange={(event) => setSemenCode(event.target.value)} />
-          <FieldMessage>{state.fieldErrors.semenCode}</FieldMessage>
-        </Field>
-        <Field label="Nhà cung cấp tinh" id="repro-supplier">
-          <input id="repro-supplier" aria-label="Nhà cung cấp tinh" disabled={!insemination} maxLength={100} className={inputCls} value={supplier} onChange={(event) => setSupplier(event.target.value)} />
-        </Field>
-        <Field label="Người thực hiện" id="repro-performer" hint="Hoặc nhập tên người ngoài">
-          <PersonInput id="repro-performer" label="Người thực hiện" value={performer} onChange={setPerformer} />
+        {!insemination && (
+          <>
+            <RadioField label="Nguồn đực giống *" name="Nguồn đực giống" value={sireSource} onChange={(value) => setSireSource(value as typeof sireSource)} options={[['FARM', 'Trong trại'], ['EXTERNAL', 'Ngoài trại']]} />
+            {farmSire ? (
+              <Field label="Đực giống trong trại *" id="repro-sire">
+                <Select id="repro-sire" aria-label="Đực giống trong trại" value={farmSireId} onChange={(event) => setFarmSireId(event.target.value)}>
+                  <option value="">Chọn mã bò đực</option>
+                  {options.sires.map((sire) => <option key={sire.id} value={sire.id}>{sire.label}</option>)}
+                </Select>
+                <FieldMessage>{state.fieldErrors.sireCattleId}</FieldMessage>
+              </Field>
+            ) : <BreedField label="Giống đực giống *" value={breed} onChange={setBreed} breeds={options.breeds} error={state.fieldErrors.sireBreed} />}
+          </>
+        )}
+        {insemination && (
+          <>
+            <BreedField label="Giống tinh *" value={breed} onChange={setBreed} breeds={options.breeds} error={state.fieldErrors.sireBreed} />
+            <Field label="Mã ống tinh / lô tinh" id="repro-semen">
+              <input id="repro-semen" aria-label="Mã ống tinh / lô tinh" maxLength={50} className={inputCls} value={semenCode} onChange={(event) => setSemenCode(event.target.value)} />
+              <FieldMessage>{state.fieldErrors.semenCode}</FieldMessage>
+            </Field>
+            <Field label="Nhà cung cấp tinh" id="repro-supplier">
+              <input id="repro-supplier" aria-label="Nhà cung cấp tinh" maxLength={100} className={inputCls} value={supplier} onChange={(event) => setSupplier(event.target.value)} />
+              <FieldMessage>{state.fieldErrors.semenSupplier}</FieldMessage>
+            </Field>
+          </>
+        )}
+        <Field label="Người thực hiện" id="repro-performer">
+          <PersonSelect id="repro-performer" label="Người thực hiện" value={performer} onChange={setPerformer} />
           <FieldMessage>{state.fieldErrors.performerName}</FieldMessage>
         </Field>
         <ReadOnlyField label="Ngày dự kiến đẻ (tạm tính)" value={formatDate(expectedCalvingDate(occurredAt))} hint="Thời điểm phối + 283 ngày" />
-        <Field label="Ghi chú" id="repro-note">
-          <input id="repro-note" aria-label="Ghi chú" maxLength={500} className={inputCls} value={note} onChange={(event) => setNote(event.target.value)} />
-        </Field>
+        {/* Ghi chú cùng kiểu với các popup khác: ô nhiều dòng, ghi giới hạn ký tự, trải hết chiều ngang. */}
+        <div className="sm:col-span-2">
+          <Field label="Ghi chú" id="repro-note" hint="Tối đa 500 ký tự">
+            <Textarea id="repro-note" aria-label="Ghi chú" rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
+            <FieldMessage>{state.fieldErrors.note}</FieldMessage>
+          </Field>
+        </div>
       </div>
     </Shell>
+  )
+}
+
+/** Ô chọn giống của lần phối: "Giống tinh" (thụ tinh nhân tạo) hoặc "Giống đực giống" (bò đực ngoài trại) – D95. */
+function BreedField({ label, value, onChange, breeds, error }: { label: string; value: string; onChange: (value: string) => void; breeds: string[]; error?: string }) {
+  return (
+    <Field label={label} id="repro-sire-breed">
+      <Select id="repro-sire-breed" aria-label={label.replace(' *', '')} value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Chọn giống</option>
+        {breeds.map((item) => <option key={item} value={item}>{item}</option>)}
+      </Select>
+      <FieldMessage>{error}</FieldMessage>
+    </Field>
   )
 }
 
 /** {@code observed}: mở từ nút "Xác nhận có thai (quan sát)" – điền sẵn Có thai, phương pháp Quan sát, liên kết lần phối gần nhất (D67). */
 export function PregnancyCheckDialog({ profile, onClose, onRecord, observed = false }: Props & { observed?: boolean }) {
   const [occurredAt, setOccurredAt] = useState(nowLocal)
-  const [result, setResult] = useState<'PREGNANT' | 'NOT_PREGNANT' | 'INCONCLUSIVE'>('PREGNANT')
+  const [result, setResult] = useState<'PREGNANT' | 'NOT_PREGNANT'>('PREGNANT')
   const [method, setMethod] = useState<CheckMethod>(observed ? 'OBSERVATION' : 'ULTRASOUND')
   const session = useSession()
   const [examiner, setExaminer] = useState(session?.fullName ?? '')
@@ -235,8 +259,8 @@ export function PregnancyCheckDialog({ profile, onClose, onRecord, observed = fa
   // D51: gõ sai số tháng (chữ, số thập phân) thành NaN để báo dưới ô, không coi như chưa nhập.
   const monthCount = parseIntegerText(months)
   const expected = result !== 'PREGNANT' ? null
-    : linkedBreeding ? { date: expectedCalvingDate(linkedBreeding.occurredAt), basis: 'Theo lần phối liên kết (CONFIRMED)', hint: 'Theo lần phối liên kết + 283 ngày' }
-      : monthCount != null && Number.isInteger(monthCount) && monthCount >= 1 && monthCount <= 9 ? { date: addDaysText(occurredAt, 283 - monthCount * 30), basis: 'Ước tính theo số tháng (ESTIMATED)', hint: 'Ngày khám + 283 ngày − số tháng × 30' }
+    : linkedBreeding ? { date: expectedCalvingDate(linkedBreeding.occurredAt), hint: 'Theo lần phối liên kết + 283 ngày' }
+      : monthCount != null && Number.isInteger(monthCount) && monthCount >= 1 && monthCount <= 9 ? { date: addDaysText(occurredAt, 283 - monthCount * 30), hint: 'Ngày khám + 283 ngày − số tháng × 30' }
         : null
   const save = () => void state.send({
     type: 'PREGNANCY_CHECK', occurredAt, linkedBreedingId: linkedBreeding?.id ?? null, dataSource: SOURCE, result, method,
@@ -254,24 +278,30 @@ export function PregnancyCheckDialog({ profile, onClose, onRecord, observed = fa
           </Field>
         </div>
         <DateTimeField label="Thời điểm khám *" value={occurredAt} onChange={setOccurredAt} error={state.fieldErrors.occurredAt} />
-        <div className="sm:col-span-2"><RadioField label="Kết quả *" name="Kết quả" value={result} onChange={(value) => setResult(value as typeof result)} options={RESULT_OPTIONS} /></div>
+        <div className="sm:col-span-2"><RadioField label="Kết quả *" name="Kết quả" value={result} onChange={(value) => setResult(value as typeof result)} options={RECORD_RESULT_OPTIONS} /></div>
         <Field label="Phương pháp" id="repro-check-method">
           <Select id="repro-check-method" aria-label="Phương pháp" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}>
             {CHECK_METHOD_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </Select>
         </Field>
-        <Field label="Người khám" id="repro-examiner" hint="Hoặc nhập tên người ngoài">
-          <PersonInput id="repro-examiner" label="Người khám" value={examiner} onChange={setExaminer} />
+        {/* D95: người khám là ô chọn, mặc định tài khoản đang đăng nhập; "Khác" để nhập tên người ngoài. */}
+        <Field label="Người khám" id="repro-examiner">
+          <PersonSelect id="repro-examiner" label="Người khám" value={examiner} onChange={setExaminer} />
+          <FieldMessage>{state.fieldErrors.examinerName}</FieldMessage>
         </Field>
-        <Field label="Số tháng chửa (ước tính)" id="repro-months" hint="1 – 9">
-          <input id="repro-months" aria-label="Số tháng chửa" type="text" inputMode="numeric" disabled={result !== 'PREGNANT'} className={inputCls} value={months} onChange={(event) => setMonths(event.target.value)} />
-          <FieldMessage>{state.fieldErrors.estimatedMonths}</FieldMessage>
-        </Field>
-        <ReadOnlyField label="Cơ sở ngày dự kiến đẻ" value={expected?.basis ?? 'Chưa đủ dữ liệu'} />
-        {result === 'PREGNANT' && <div className="sm:col-span-2"><ReadOnlyField label="Ngày dự kiến đẻ" value={expected ? formatDate(expected.date) : '—'} hint={expected?.hint ?? 'Cần lần phối liên kết hoặc số tháng chửa'} /></div>}
+        {/* D95: bỏ ô "Cơ sở ngày dự kiến đẻ" – cơ sở đã ghi ở dòng phụ của Ngày dự kiến đẻ; chỉ hiện khi có thai. */}
+        {result === 'PREGNANT' && (
+          <>
+            <Field label="Số tháng chửa (ước tính)" id="repro-months" hint="1 – 9">
+              <input id="repro-months" aria-label="Số tháng chửa" type="text" inputMode="numeric" className={inputCls} value={months} onChange={(event) => setMonths(event.target.value)} />
+              <FieldMessage>{state.fieldErrors.estimatedMonths}</FieldMessage>
+            </Field>
+            <ReadOnlyField label="Ngày dự kiến đẻ" value={expected ? formatDate(expected.date) : '—'} hint={expected?.hint ?? 'Cần lần phối liên kết hoặc số tháng chửa'} />
+          </>
+        )}
         <div className="sm:col-span-2">
-          <Field label="Ghi chú" id="repro-check-note">
-            <input id="repro-check-note" aria-label="Ghi chú" maxLength={500} className={inputCls} value={note} onChange={(event) => setNote(event.target.value)} />
+          <Field label="Ghi chú" id="repro-check-note" hint="Tối đa 500 ký tự">
+            <Textarea id="repro-check-note" aria-label="Ghi chú" rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
             <FieldMessage>{state.fieldErrors.note}</FieldMessage>
           </Field>
         </div>

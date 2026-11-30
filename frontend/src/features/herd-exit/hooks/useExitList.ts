@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '../../../shared/hooks/useQuery'
 import { businessDate } from '../../../shared/lib/date/farmTime'
 import { herdExitApi } from '../api/index'
-import { exitPeriodPresets } from '../domain/exitListPeriod'
+import { ALL_TIME, exitPeriodPresets, previousQuarterStart } from '../domain/exitListPeriod'
 import type { ExitListResult, ExitStatusCountKey, ExitType, HerdExit } from '../types'
 
 export const EXIT_TABS: Array<{ value: string; counts: ExitStatusCountKey[]; match: (row: HerdExit) => boolean }> = [
@@ -14,7 +14,8 @@ export const EXIT_TABS: Array<{ value: string; counts: ExitStatusCountKey[]; mat
 ]
 
 export type ExitSort = { key: 'id' | 'date'; descending: boolean }
-export type ExitPeriod = { from: string; to: string }
+/** `all`: "Tất cả thời gian", no lower bound (an empty `from` alone means the server default). */
+export type ExitPeriod = { from: string; to: string; all?: boolean }
 
 /** SCR-41 #9 / #10: sort by voucher code or exit date; equal dates fall back to the code. */
 export function sortExitRows(rows: ReadonlyArray<HerdExit>, sort: ExitSort): HerdExit[] {
@@ -35,19 +36,29 @@ export function useExitList(isOwner: boolean) {
   const [type, setType] = useState<ExitType | ''>('')
   const [tab, setTab] = useState('Tất cả')
   const [sort, setSort] = useState<ExitSort>({ key: 'date', descending: true })
-  const query = useQuery<ExitListResult>(() => herdExitApi.listPage({ ...applied, type }), [applied.from, applied.to, type])
+  const query = useQuery<ExitListResult>(
+    () => herdExitApi.listPage({ from: applied.from, to: applied.to, type, ...(applied.all ? { all: true } : {}) }),
+    [applied.from, applied.to, applied.all, type],
+  )
   const result = query.data
-  const shown: ExitPeriod = { from: period.from || result?.from || '', to: period.to || result?.to || '' }
+  const shown: ExitPeriod = period.all
+    ? { from: period.from, to: period.to || result?.to || '', all: true }
+    : { from: period.from || result?.from || '', to: period.to || result?.to || '' }
   const periodError = shown.from && shown.to && shown.from > shown.to ? PERIOD_ERROR : ''
   const setPeriod = (next: ExitPeriod) => {
     setPeriodState(next)
     if (!(next.from && next.to && next.from > next.to)) setApplied(next)
   }
   const presets = exitPeriodPresets(today)
-  const preset = presets.find((item) => item.from === shown.from && item.to === shown.to)?.value ?? 'custom'
+  // No date picked = the server default (previous quarter start → today), or the same range typed by hand.
+  const isDefault = !period.all && ((!period.from && !period.to) || (shown.from === previousQuarterStart(today) && shown.to === today))
+  const preset = shown.all && !shown.from
+    ? ALL_TIME
+    : presets.find((item) => item.value !== ALL_TIME && item.from === shown.from && item.to === shown.to)?.value ?? (isDefault ? 'default' : 'custom')
   const choosePreset = (value: string) => {
+    if (value === 'default') return setPeriod({ from: '', to: '' })
     const match = presets.find((item) => item.value === value)
-    if (match) setPeriod({ from: match.from, to: match.to })
+    if (match) setPeriod({ from: match.from, to: match.to, ...(match.value === ALL_TIME ? { all: true } : {}) })
   }
   const toggleSort = (key: ExitSort['key']) => setSort((current) => current.key === key ? { key, descending: !current.descending } : { key, descending: key === 'date' })
   const currentTab = EXIT_TABS.find((item) => item.value === tab) ?? EXIT_TABS[0]

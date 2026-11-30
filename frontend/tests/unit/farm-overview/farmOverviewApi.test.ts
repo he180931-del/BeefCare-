@@ -341,7 +341,7 @@ describe('backend mode', () => {
       sourceTarget: { type: 'GROWTH_RECORD', id: 12 }, to: null, openLabel: null,
     })
     expect(list.items[1]).toMatchObject({ to: '/herd-entry/22', openLabel: 'Xem phiếu nhập' })
-    expect(list.items[2]).toMatchObject({ to: '/herd-exit/47', openLabel: 'Xem phiếu' })
+    expect(list.items[2]).toMatchObject({ to: '/herd-exit/PX-2026-0047', openLabel: 'Xem phiếu' })
     expect(list.items[4]).toMatchObject({ profileTo: null, to: null, openLabel: null })
 
     const technicianList = await api.listReminders('TECHNICIAN')

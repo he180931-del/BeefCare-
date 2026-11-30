@@ -136,7 +136,8 @@ public class CattleStateService {
         criteria.add(new BreedingCriterion("MINIMUM_AGE", minAge == null ? null : String.valueOf(minAge), ageMonths == null ? null : String.valueOf(ageMonths), ageMet));
         BigDecimal weight = em.createQuery("select g.weightKg from Growth g where g.cattle.id=:id and upper(g.status)='VALID' and g.weightKg is not null order by g.checkDate desc, g.id desc", BigDecimal.class)
             .setParameter("id", cattleId).setMaxResults(1).getResultStream().findFirst().orElse(null);
-        // Chốt 15/11/2026 (TuanPQ): chỉ bản ghi cân VALID (GBR-39) tính là lần cân; cân lúc nhập đàn không tính.
+        // Chỉ bản ghi cân VALID (GBR-39) tính là lần cân. D92: "Cân lúc nhập" là một bản ghi cân VALID nên cũng tính
+        // (thay chốt 15/11/2026 "cân lúc nhập đàn không tính").
         // Chưa có lần cân → tiêu chí không đạt với giá trị "Chưa có lần cân".
         boolean weightMet = weight != null && (minWeight == null || weight.compareTo(minWeight) >= 0);
         criteria.add(new BreedingCriterion("MINIMUM_WEIGHT", minWeight == null ? null : minWeight.stripTrailingZeros().toPlainString(),

@@ -64,7 +64,7 @@ export function SearchInput({ className, ...p }: InputHTMLAttributes<HTMLInputEl
  * Pass it whenever the field has a visible label, since an aria-label would otherwise hide that label.
  */
 /** `compact` làm ô ngày cao bằng FilterSelect (38px) để đứng cùng hàng bộ lọc. */
-export function DateInput({ value, onChange, className, readOnly, id, label, compact }: { value: string; onChange?: (value: string) => void; className?: string; readOnly?: boolean; id?: string; label?: string; compact?: boolean }) {
+export function DateInput({ value, onChange, className, readOnly, id, label, compact, max }: { value: string; onChange?: (value: string) => void; className?: string; readOnly?: boolean; id?: string; label?: string; compact?: boolean; max?: string }) {
   const ref = useRef<HTMLInputElement>(null)
   const [y, m, d] = value ? value.split('-') : []
   return (
@@ -79,6 +79,7 @@ export function DateInput({ value, onChange, className, readOnly, id, label, com
           ref={ref}
           id={id}
           type="date"
+          max={max}
           value={value || ''}
           onChange={(e: ChangeEvent<HTMLInputElement>) => onChange?.(e.target.value)}
           onClick={() => ref.current?.showPicker?.()}

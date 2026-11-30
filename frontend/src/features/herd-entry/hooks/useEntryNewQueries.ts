@@ -17,7 +17,8 @@ export function useEntryNewQueries({ draftId, editingIndex, isBuy }: { draftId?:
 export function useEntryCatalogues({ editingIndex, isBuy, entryDate }: { editingIndex: number; isBuy: boolean; entryDate: string }) {
   const { data: vaccines } = useQuery(() => editingIndex >= 0 ? listEntryVaccines() : Promise.resolve([]), [editingIndex])
   const { data: breeds } = useQuery(() => (editingIndex >= 0 || !isBuy) ? listEntryBreeds() : Promise.resolve([]), [editingIndex, isBuy])
-  const { data: purposes } = useQuery(() => editingIndex >= 0 ? listEntryPurposes() : Promise.resolve([]), [editingIndex])
+  // Purchase popup and the farm-born calf table both choose from the farm's ACTIVE production purposes.
+  const { data: purposes } = useQuery(() => (editingIndex >= 0 || !isBuy) ? listEntryPurposes() : Promise.resolve([]), [editingIndex, isBuy])
   // Stage ages of the parameter version effective on the entry date (FE-18 "Giai đoạn sống"); null while loading or failed.
   const { data: stageAges, error: stageAgesError } = useQuery(() => editingIndex >= 0 && entryDate ? getEntryLifeStageAges(entryDate) : Promise.resolve(null), [editingIndex, entryDate])
   // null is loading/failed backend data; undefined is the explicit legacy demo boundary.

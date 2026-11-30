@@ -21,6 +21,12 @@ public class Growth implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** Bản ghi người dùng ghi ở tab Tăng trưởng &amp; BCS. */
+    public static final String SOURCE_MANUAL = "MANUAL";
+
+    /** Bản ghi "Cân lúc nhập" tạo khi ghi sổ phiếu nhập; chỉ sửa / hủy qua phiếu nhập (D92). */
+    public static final String SOURCE_HERD_ENTRY = "HERD_ENTRY";
+
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "sequenceGenerator")
     @SequenceGenerator(name = "sequenceGenerator")
@@ -98,6 +104,17 @@ public class Growth implements Serializable {
     @NotNull
     @JsonIgnoreProperties(value = { "farm", "breed", "purpose", "dam", "sire", "herdEntry", "herdExit" }, allowSetters = true)
     private Cattle cattle;
+
+    /** Nguồn bản ghi: {@link #SOURCE_MANUAL} hoặc {@link #SOURCE_HERD_ENTRY} (D92). */
+    @NotNull
+    @Size(max = 20)
+    @Column(name = "source", length = 20, nullable = false)
+    private String source = SOURCE_MANUAL;
+
+    /** Dòng phiếu nhập sinh ra bản ghi "Cân lúc nhập"; {@code null} với bản ghi ghi ở tab Tăng trưởng. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "herd_entry_id")
+    private HerdEntry herdEntry;
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
@@ -236,6 +253,31 @@ public class Growth implements Serializable {
     public Growth cattle(Cattle cattle) {
         this.setCattle(cattle);
         return this;
+    }
+
+    public String getSource() {
+        return this.source;
+    }
+
+    public void setSource(String source) {
+        this.source = source;
+    }
+
+    public HerdEntry getHerdEntry() {
+        return this.herdEntry;
+    }
+
+    public void setHerdEntry(HerdEntry herdEntry) {
+        this.herdEntry = herdEntry;
+    }
+
+    /**
+     * Bản ghi "Cân lúc nhập" (D92): sinh từ phiếu nhập nên chỉ sửa / hủy qua phiếu nhập.
+     *
+     * @return {@code true} khi bản ghi có nguồn {@link #SOURCE_HERD_ENTRY}
+     */
+    public boolean isFromHerdEntry() {
+        return SOURCE_HERD_ENTRY.equals(this.source);
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here

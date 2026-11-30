@@ -39,7 +39,7 @@ describe('farm cash flow report', () => {
 
     expect((await screen.findAllByText((text) => text.includes('125.000'))).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Thu xuất đàn').length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('link', { name: 'Xem chứng từ PX-2026-0045' }).every((link) => link.getAttribute('href') === '/herd-exit/45')).toBe(true)
+    expect(screen.getAllByRole('link', { name: 'Xem chứng từ PX-2026-0045' }).every((link) => link.getAttribute('href') === '/herd-exit/PX-2026-0045')).toBe(true)
   })
 
   it('hides subscription sources from managers and distinguishes retryable errors from empty results', async () => {

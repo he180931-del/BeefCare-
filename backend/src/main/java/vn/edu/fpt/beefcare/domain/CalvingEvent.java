@@ -28,14 +28,14 @@ public class CalvingEvent implements Serializable {
     @Column(name = "birth_time", nullable = false)
     private Instant birthTime;
 
-    @NotNull
+    /** Kiểu đẻ; D95: không còn nhập nên lần đẻ ghi mới để trống, chỉ bản ghi cũ có. */
     @Size(max = 30)
-    @Column(name = "course", length = 30, nullable = false)
+    @Column(name = "course", length = 30)
     private String course;
 
-    @NotNull
+    /** Tình trạng bò mẹ sau đẻ; D95: không còn nhập nên lần đẻ ghi mới để trống, chỉ bản ghi cũ có. */
     @Size(max = 30)
-    @Column(name = "dam_condition", length = 30, nullable = false)
+    @Column(name = "dam_condition", length = 30)
     private String damCondition;
 
     @NotNull

@@ -124,6 +124,7 @@ class HerdEntryPostingServiceUnitTest {
     @Mock AuditService audit;
     @Mock EntryVoucherMapper mapper;
     @Mock AttachmentService attachments;
+    @Mock GrowthAssessmentService growth;
     @Mock EntityManager em;
 
     private HerdEntryPostingService service;
@@ -146,7 +147,7 @@ class HerdEntryPostingServiceUnitTest {
         FarmClock clock = new FarmClock(Clock.fixed(NOW, ZoneOffset.UTC));
         service = new HerdEntryPostingService(vouchers, entries, cattleRepository, qrTags, declarations, vaccinations, access,
             new EntryVoucherRules(lineValidator, pens, clock), catalog, new PenOccupancyService(pens, assignments), penAssignments, codes, payments,
-            reminders, audit, mapper, clock, attachments);
+            reminders, audit, mapper, clock, attachments, growth);
         ReflectionTestUtils.setField(service, "em", em);
 
         farm = new Farm();

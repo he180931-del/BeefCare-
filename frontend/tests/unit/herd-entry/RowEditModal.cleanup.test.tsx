@@ -42,11 +42,11 @@ it('stage proposal follows month edits until the user overrides it',()=>{
  fireEvent.change(document.querySelector('#entry-cow-stage')!,{target:{value:'ADULT'}});
  pickMonth('2026-09');expect(document.querySelector('#entry-cow-stage')).toHaveValue('ADULT')
 })
-it('stage proposal and option ranges follow the farm stage-age parameters, not fixed 6/12/24 months',()=>{
+it('stage options show names only; the proposal follows the farm stage-age parameters, not fixed 6/12/24 months',()=>{
  // entry 2026-11: born 2026-06 is 5 months old, born 2025-03 is 20 months old
  setup({stage:'',dob:''},'kg',{weaningAgeMonths:4,youngStockAgeMonths:10,adultAgeMonths:18});
- expect(screen.getByRole('option',{name:'Bê cai sữa (4–9 tháng)'})).toBeInTheDocument();
- expect(screen.getByRole('option',{name:'Bò trưởng thành (từ 18 tháng)'})).toBeInTheDocument();
+ expect([...document.querySelectorAll('#entry-cow-stage option')].map(o=>o.textContent).filter(Boolean)).toEqual(expect.arrayContaining(['Bê chưa cai sữa','Bê cai sữa','Bò tơ','Bò trưởng thành']));
+ expect(document.querySelector('#entry-cow-stage')!.textContent).not.toMatch(/tháng/);
  pickMonth('2026-06');expect(document.querySelector('#entry-cow-stage')).toHaveValue('WEANED_CALF');
  expect(screen.getByText('Gợi ý theo tuổi và tham số trại: Bê cai sữa')).toBeInTheDocument();
  pickMonth('2025-03');expect(document.querySelector('#entry-cow-stage')).toHaveValue('ADULT')

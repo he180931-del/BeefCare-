@@ -1252,3 +1252,65 @@ DucNV chốt trong phiên: bỏ `docs/requirements/SRS_2026-10-28.txt`, dùng Re
 9. **Tài liệu đã gỡ.** Khi tài liệu còn lại cần dẫn tới bằng chứng đã gỡ khỏi repo, ghi dạng `<commit>:<đường dẫn>` (ví dụ `879cf0f7^:docs/reviews/FE19_UC05_REVIEW.md`, `cc64a5ba:docs/agent-context/FE-11-12-progress.md`) và mở bằng `git show <commit>:<đường dẫn>`.
 
 Không đổi API, DTO, DB hay hành vi.
+### D91 — FE-08: ADG trên tab Tăng trưởng & BCS dễ hiểu khi bò sụt cân hoặc cân nhiều lần trong ngày (29/11/2026)
+
+Lỗi QA: bò cân 3 lần trong ngày 29/11 (150 → 350 → 100 kg). Tab hiện ADG −4,10 ở ô tổng nhưng cột ADG từng dòng lại ra −7,13 hoặc "—" không rõ lý do; "Cân tới ≈ −23 kg"; "≈ −123 kg/tháng"; dự kiến xuất bán báo "Chưa đủ số lần cân" dù có 5 lần cân; biểu đồ thành vạch thẳng đứng.
+
+1. **Một định nghĩa ADG.** ADG chỉ còn ở ô tổng (GBR-39: cân cuối − cân đầu trong kỳ, cách ≥ 14 ngày). Frontend tính theo ngày cân, bỏ giờ, như backend (trước đây tính cả giờ nên lệch số). Nhãn ghi kỳ ("Tăng cân bình quân (ADG) · 60 ngày"; khối của bò không Vỗ béo "· 90 ngày"). Dòng phụ ghi đúng hai lần cân dùng để tính thay cho "n lần cân": hai dòng "342 kg (01/10) → 99 kg (29/11)" / "Giảm 243 kg trong 59 ngày". Số âm dùng dấu "−". Bỏ quy đổi kg/tháng.
+1a. **Ô "Tính theo" của dự kiến xuất bán** đổi nhãn thành "Tính theo ADG" và chỉ ghi "−4,12 kg/ngày" trên một dòng; số ngày và hai lần cân đã có ở ô ADG.
+1b. **Tiến độ vỗ béo** = cân hiện tại ÷ cân mục tiêu (tối đa 100%), nhãn dưới số % là "cân mục tiêu". Trước đây tính theo chặng (phần đã tăng ÷ (mục tiêu − cân đầu)) nên bò sụt cân hiện 0% cạnh "99 / 450 kg". Nhãn dưới ghi "Đã tăng n kg từ dd/mm" (bỏ "/ kế hoạch kg") hoặc "Giảm n kg so với dd/mm".
+2. **Lịch sử đo:** cột "ADG (kg/ngày)" đổi thành "Thay đổi": "+n kg" / "−n kg" so với lần cân hợp lệ trước, dòng phụ "so với HH:mm" (cùng ngày) hoặc "so với dd/mm". Lần cân đầu ghi "Lần cân đầu", lần chỉ chấm BCS ghi "—". Bỏ dòng chú thích "ADG của từng dòng…".
+3. **ADG ≤ 0:** không ngoại suy cân ở ô "Cân tới" (ghi "Cân không tăng nên không ước tính"), bỏ quy đổi kg/tháng, ô ADG tô màu cảnh báo; nhãn "Giảm n kg" ở tiến độ vỗ béo dùng màu cảnh báo thay màu xanh.
+4. **Dự kiến xuất bán:** backend vẫn trả `INSUFFICIENT_WEIGHTS` cho cả hai trường hợp; giao diện phân biệt bằng `adg60`: có ADG mà ≤ 0 thì ghi "Cân không tăng trong 60 ngày gần nhất nên chưa dự kiến được.", còn lại giữ "Chưa đủ số lần cân hợp lệ để dự kiến."
+5. **Biểu đồ:** vẽ mọi lần cân hợp lệ, bỏ giới hạn 120 ngày (bò cân thưa chỉ còn 1 điểm); mỗi ngày một điểm là lần cân cuối cùng trong ngày (cùng mốc ADG dùng làm cân cuối kỳ). Mọi lần cân vẫn có trong lịch sử đo. Tab kỹ thuật viên đổi tiêu đề "Cân nặng 3 tháng" thành "Cân nặng theo thời gian".
+6. Giữ nguyên: không chặn hay gộp nhiều lần cân trong một ngày; cảnh báo lệch > 20% (MSG-FE08-04) giữ nguyên.
+
+Chỉ đổi frontend. Không đổi API, DTO, DB hay backend.
+### D92 — FE-06 / FE-08 / FE-11: cân lúc nhập đàn là lần cân đầu tiên của bò (29/11/2026)
+
+Lỗi QA: cân trên phiếu nhập chỉ nằm ở phiếu, tab Tăng trưởng & BCS không biết tới nên bò mua về phải tự ghi lại lần cân đầu; ADG, biểu đồ và tiến độ vỗ béo bắt đầu từ lần cân tay đầu tiên.
+
+1. **Ghi sổ phiếu nhập** (FE-06 R-06-02): dòng có cân tạo một bản ghi cân VALID nguồn `HERD_ENTRY` ("Cân lúc nhập"): ngày = ngày nhập của dòng (bê sinh tại trại: ngày sinh, cân sơ sinh), cân điện tử khi cơ sở là thực tế, ước lượng khác khi ước tính, người đo = người ghi sổ. Dòng không có cân thì không tạo.
+2. **Sửa dòng nhập** (R-06-12): bản ghi đổi theo cân / cơ sở / ngày mới, lưu lịch sử sửa kèm lý do sửa phiếu; đổi ngày nhập của phiếu mua dời bản ghi của mọi dòng; bỏ cân thì loại trừ. **Hủy dòng / phiếu** (R-06-14, R-06-15): bản ghi VOIDED; bản ghi này không tính là sự kiện chặn hủy (giống mũi "Nhập lịch sử", D82).
+3. **Tab Tăng trưởng** (FE-08 R-08-11): bản ghi tính như mọi lần cân VALID. Lịch sử đo ghi "Cân lúc nhập · thực tế / ước tính", thay Sửa / Xóa bằng "Sửa qua phiếu nhập"; API sửa / xóa trả MSG-FE08-07 "Cân lúc nhập chỉ sửa hoặc xóa được qua phiếu nhập." (popup).
+4. **Điều kiện phối** (FE-11 R-11-09a): "Cân lúc nhập" được tính như lần cân VALID – thay chốt 15/11/2026 "cân lúc nhập đàn không tính" (TuanPQ chốt lại 29/11).
+5. **Dữ liệu cũ:** migration mới `20261129000100` thêm `growth.source` (mặc định MANUAL), `growth.herd_entry_id` (khóa ngoại, duy nhất), ràng buộc `ck_growth_source`, và bù "Cân lúc nhập" cho mọi dòng phiếu đã ghi sổ còn hiệu lực có cân, bò chưa bị hủy nhập (chỉ thêm, không sửa hay xóa dữ liệu có sẵn). Không sửa migration đã áp dụng.
+
+API: A2 `history[].source` (`MANUAL` | `HERD_ENTRY`). Mã mới MSG-FE08-07.
+### D93 — FE-08: danh sách tăng trưởng đàn rõ số liệu hơn (29/11/2026)
+
+Theo góp ý giao diện SCR-29 (mục 1–8 được duyệt; giữ quy tắc "ADG dưới trung bình chuồng" của SRS, không gộp bộ lọc Nhóm đàn / Giai đoạn).
+
+1. **Tình trạng "Chưa cân":** bò chưa có lần cân nào và chưa đến hạn không còn ghi "Bình thường".
+2. **Ngày cân** kèm "Hôm nay" / "n ngày trước", tô cam khi quá hạn cân.
+3. **Cân gần nhất** bỏ chữ "· thực tế" lặp ở mọi dòng; chỉ ghi "ước tính" khi cân là ước tính.
+4. **ADG trống** nêu lý do theo số lần cân hợp lệ trong kỳ: "Chưa cân trong kỳ" / "1 lần cân trong kỳ" / "Cách nhau dưới 14 ngày". Bỏ dòng chú thích cuối trang.
+5. **Cân gần nhất** kèm thay đổi so với lần cân hợp lệ trước ("+25 kg" xanh, "−12 kg" đỏ), cùng cách với cột "Thay đổi" của hồ sơ (D91).
+6. **Tháng tuổi** trong dòng phụ của cột Bò (khi có ngày sinh).
+7. **Ô "Cần cân lại":** "bò quá hạn cân (chu kỳ n ngày)" với n là tham số chu kỳ cân của trại (trước ghi cứng 30); dòng dưới "Đã cân x/y con (p%) trong n ngày" thay "số lượt cân trong 30 ngày".
+8. **Ô "Đang nuôi" thành "ADG TB đàn · kỳ"** kèm "y bò · BCS TB b". Số đếm, phạm vi và trung bình theo bộ lọc nhưng không theo tab (D74). Chữ trong ô "Cần chú ý" gọn lại để không xuống dòng: "bò BCS dưới 2,5", "bò ADG dưới TB chuồng".
+
+API A1 (`GET /growth`): thêm `scopeCount`, `weighingIntervalDays`, `averageAdg`, `averageBcs`, `summary.WEIGHED_RECENTLY`, và mỗi dòng `ageMonths`, `changeKg`, `windowWeighings`; bỏ `activeCount` (GAP-FE08-03, nay là `scopeCount`) và `summary.WEIGHINGS_30_DAYS`. Không đổi DB.
+### D94 — FE-08: ghi cân chỉ bằng cân điện tử, popup gọn (29/11/2026)
+
+1. **Bỏ ô Phương pháp và thước dây** ở popup Ghi nhận cân và popup Sửa bản ghi cân. Lần cân ghi mới luôn là cân điện tử (`SCALE`, cơ sở thực tế); chỉ chấm BCS lưu `OTHER` như trước. Bỏ công thức thước dây (88,4 × vòng ngực² × dài thân) ở frontend và backend.
+2. **Bản ghi cũ** đo bằng thước dây / ước lượng khác vẫn hiện đúng phương pháp và số đo trong lịch sử. Sửa bản ghi đó mà không đổi số cân (chỉ BCS, thời điểm) thì giữ nguyên phương pháp, cơ sở và số đo; đổi số cân thì thành cân điện tử và bỏ số đo thước dây.
+3. **BCS** là ô chọn ("Không chấm", 1,0 … 5,0) cùng hàng với ô Cân, thay dải 9 nút chiếm cả chiều ngang.
+4. "Cân lúc nhập" (D92) giữ cơ sở theo phiếu nhập (ước tính → `OTHER`).
+5. **Ngày đo thay Thời điểm đo:** không chọn giờ phút, mặc định hôm nay. Đo hôm nay thì tự lấy giờ hiện tại; chọn ngày trước đó thì lấy đầu ngày (không biết giờ thật). Popup sửa giữ nguyên thời điểm cũ khi không đổi ngày. Lịch sử đo hiện giờ khi có; lần đo chỉ có ngày (00:00) chỉ hiện ngày; cột "Thay đổi" so với lần trước cùng ngày ghi giờ khi có, không có giờ thì ghi "lần trước cùng ngày".
+
+API A3 / A4 `Measurement`: bỏ `method`, `heartGirthCm`, `bodyLengthCm` (backend bỏ qua nếu client cũ vẫn gửi). Không đổi DB; cột `heart_girth_cm`, `body_length_cm` giữ cho bản ghi cũ.
+### D95 — FE-11 / FE-12: popup Ghi phối giống và Ghi khám thai gọn, ẩn / hiện theo lựa chọn (29/11/2026)
+
+1. **Phối tự nhiên:** hiện "Nguồn đực giống" (mặc định Trong trại). Trong trại → "Đực giống trong trại *" (bò đực ACTIVE của trại). Ngoài trại → "Giống đực giống *". Không hiện mã tinh, nhà cung cấp; backend không lưu hai trường này cho phối tự nhiên.
+2. **Thụ tinh nhân tạo:** không hiện nguồn đực giống – backend luôn lưu `EXTERNAL` (tinh từ ngoài trại), bỏ qua `sireSource` / `sireCattleId` client gửi. Hiện "Giống tinh *" (bắt buộc), "Mã ống tinh / lô tinh", "Nhà cung cấp tinh".
+3. Tách nhãn "Giống tinh / đực giống" thành hai ô riêng theo phương pháp; chỉ gửi các trường đang hiện.
+4. **Người thực hiện:** ô chọn thành viên, mặc định tài khoản đang đăng nhập; mục "Khác (nhập tên)" mở ô nhập tên người ngoài.
+5. **Sửa lần phối:** thụ tinh nhân tạo không được gắn bò đực trong trại (`sireSource` không hợp lệ); đổi sang phối tự nhiên thì bỏ mã tinh và nhà cung cấp.
+6. **Ghi chú** ở popup Ghi phối giống và Ghi khám thai đồng bộ với các popup khác: ô nhiều dòng, "Tối đa 500 ký tự", trải hết chiều ngang.
+7. **Nút "Thêm"** ở tab Sinh sản ẩn khi mọi thao tác trong menu (Ghi khám thai, Ghi sự kiện đẻ) đã có nút riêng – không mở menu rỗng.
+8. **Popup Ghi khám thai (FE-12):** kết quả chỉ còn Có thai / Không có thai (bỏ "Chưa xác định"; bản ghi cũ vẫn đọc được, popup Sửa không cho chọn lại); phương pháp `OBSERVATION` đổi nhãn thành "Quan sát lên giống"; người khám là ô chọn như Người thực hiện; bỏ ô "Cơ sở ngày dự kiến đẻ" (cơ sở đã ở dòng phụ của Ngày dự kiến đẻ); số tháng chửa và ngày dự kiến đẻ chỉ hiện khi Có thai.
+9. **Ô chọn người** (Người thực hiện, Người khám, Người đỡ đẻ) chỉ hiện tên thành viên, không kèm chức vụ.
+10. **Trang Ghi sự kiện đẻ (FE-12 SCR-40):** bỏ "Sót nhau", "Kiểu đẻ", "Tình trạng bò mẹ sau đẻ" và "Cơ sở cân" của bê; người đỡ đẻ là ô chọn mặc định tài khoản đang dùng. Ô "Mã thẻ tai / QR" đổi nhãn thành "Số thẻ tai", bỏ chú thích dưới ô. Bố cục: khối thông tin một hàng 4 ô (Bò mẹ · Thai liên kết · Thời điểm đẻ · Người đỡ đẻ); mỗi bê hàng 1 Kết quả · Giới tính · Cân sơ sinh · Hình thức đăng ký, hàng 2 (bê sống) Mã thẻ · Chuồng · Giống · Mục đích. Cân sơ sinh không kèm cơ sở là cân thực tế (backend mặc định `MEASURED`). Lần đẻ mới để trống kiểu đẻ / tình trạng bò mẹ (migration mới `20261129000200` bỏ NOT NULL, không gán sẵn "Bình thường" / "Tốt"); sót nhau lưu `false`. Popup Sửa lần đẻ (tab Sinh sản và dòng thời gian) chỉ còn sửa thời điểm đẻ, người đỡ đẻ; sửa cân bê thì cơ sở là cân thực tế. Bản ghi cũ giữ nguyên các giá trị đã có.
+
+API A4 giữ nguyên trường; chỉ đổi quy tắc bắt buộc theo phương pháp. Không đổi DB.

@@ -72,7 +72,7 @@ class GrowthAssessmentServiceUnitTest {
             mock(AuditService.class), mock(RecordRevisionService.class), mock(OutboxService.class)
         );
         GrowthDtos.Measurement request = new GrowthDtos.Measurement(
-            measuredAt, null, "SCALE", new BigDecimal("340.0"), null, null, null, null, false
+            measuredAt, null, new BigDecimal("340.0"), null, null, false
         );
 
         GrowthDtos.Record result = service.record(farmId, cattleId, request);

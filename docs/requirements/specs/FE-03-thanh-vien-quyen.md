@@ -130,7 +130,7 @@ Duy nhất: tối đa 1 lời mời `PENDING` cho mỗi cặp trại + email (BR
 | Tài khoản, vai trò platform, trạng thái quyền (`ACTIVE ⇄ REVOKED`), lý do, người đổi, thời điểm | Mỗi tài khoản tối đa 1 vai trò platform ACTIVE; luôn còn ít nhất 1 SA ACTIVE (BR-D06); độc lập với membership trại; lưu lịch sử mọi lần đổi |
 | Lịch sử quyền (`platform_access_change`, D33) | Chỉ thêm: hành động GRANT / CHANGE / REVOKE / RESTORE, vai trò và trạng thái trước / sau (trước là trống ở lần cấp đầu), lý do (5–500), SA thực hiện, thời điểm; cùng transaction với quyền và audit. Migration `20261114000500` chép các mục audit `PLATFORM_ACCESS_*` cũ (người làm có thể trống) |
 
-### 3.4 Bảng quyền theo vai trò trại (Table III-2 – hiển thị ở SCR-08, SCR-13, popup Mời, SCR-15)
+### 3.4 Bảng quyền theo vai trò trại (Table III-2 – hiển thị ở SCR-08, popup Mời, SCR-15; không còn ở SCR-13, xem SCR-13 trường 9)
 
 > D41 (người dùng xác nhận 18/11/2026): Chủ trại có toàn bộ quyền của Quản lý và Kỹ thuật viên; các ô của Chủ trại ở tăng trưởng, tiêm phòng, sức khỏe, sinh sản, danh mục, nhắc việc và sổ cho ăn đổi theo. Quyền của Quản lý và Kỹ thuật viên không đổi.
 
@@ -298,7 +298,7 @@ E1 không có quyền SA ACTIVE → MSG-COM-01 · E2 email chưa xác minh → M
 | 6 | Status / Trạng thái | Huy hiệu | Tất cả | ACTIVE "Đang hoạt động" / INACTIVE "Đã ngưng" |
 | 7 | Joined / Tham gia | Cột | Tất cả | mm/yyyy của `joinedAt` theo UTC+07:00 (D29) |
 | 8 | Actions / Thao tác | Nút | Owner | ACTIVE: "Đổi vai trò · Ngưng"; INACTIVE: "Kích hoạt lại"; không có trên dòng Owner; khóa khi không có trong `actions` (D29) |
-| 9 | Permissions by role / Quyền theo vai trò | Bảng chỉ đọc | Tất cả | Đủ Table III-2: 17 nhóm × Chủ trại / Quản lý / Kỹ thuật viên (D29) |
+| 9 | ~~Permissions by role / Quyền theo vai trò~~ | — | — | Đã bỏ khỏi SCR-13 (yêu cầu 29/11/2026): không hiện bảng Table III-2 cạnh danh sách thành viên. Quyền của vai trò vẫn xem được ở popup Mời (chọn vai trò) và SCR-15 |
 | 10 | Pagination / Phân trang | Điều hướng | Tất cả | 20 dòng/trang (Table III-1) |
 | 11 | Refresh / Làm mới | Nút | Tất cả | Đọc lại A1, không polling (D29) |
 

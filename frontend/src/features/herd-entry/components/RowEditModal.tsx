@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DateInput, Field, Modal, ModalButton, ModalFooter, MoneyInput, Note, NumberInput, Select } from '../../../shared/ui'
 import { PURPOSE_OPTIONS } from '../constants/entryOptions'
-import { ENTRY_LIFE_STAGES, entryLifeStageCode, entryLifeStageLabel, entryLifeStageRange, proposeEntryLifeStage, type LifeStageAges } from '../domain/entryLifeStage'
+import { ENTRY_LIFE_STAGES, entryLifeStageCode, entryLifeStageLabel, proposeEntryLifeStage, type LifeStageAges } from '../domain/entryLifeStage'
 import { money } from '../../../shared/lib/format'
 import { RadioRow } from './parts'
 import EntryHistoryDeclarationForm from './EntryHistoryDeclarationForm'
@@ -58,11 +58,11 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
   const [validationError, setValidationError] = useState<string | null>(null)
   const warningReason = String(cow.warningReason ?? '')
   const set = (p: Partial<EditCow>) => { setC((x) => ({ ...x, ...p })); setInvalidField(''); setValidationError(null) }
-  // The four stages of LifeStage; each option shows its age range from the farm parameters.
+  // The four stages of LifeStage, by name only (An 29/11/2026); the proposal still follows the farm stage ages.
   const availableStages = useMemo(() => c.sex.trim()
-    ? ENTRY_LIFE_STAGES.map((stage) => ({ value: stage.value, label: stageAges ? `${stage.label} (${entryLifeStageRange(stage.value, stageAges)})` : stage.label }))
-    : [], [c.sex, stageAges])
-  const cataloguePurposes = useMemo(() => purposes?.filter(p => p.available && p.purposeType !== 'UNDECIDED' && (p.purposeType !== 'SIRE' || c.sex === 'Đực') && (p.purposeType !== 'BREEDING' || c.sex === 'Cái')) ?? [], [purposes,c.sex])
+    ? ENTRY_LIFE_STAGES.map((stage) => ({ value: stage.value, label: stage.label }))
+    : [], [c.sex])
+  const cataloguePurposes = useMemo(() => purposes?.filter(p => p.available && (p.purposeType !== 'SIRE' || c.sex === 'Đực') && (p.purposeType !== 'BREEDING' || c.sex === 'Cái')) ?? [], [purposes,c.sex])
   const availablePurposes = useMemo(() => purposes ? cataloguePurposes.map(p => p.name) : purposesForSex(c.sex), [purposes,cataloguePurposes,c.sex])
   const selectedPurpose = cataloguePurposes.find(p => p.id === Number(c.purposeId))
   const setHist = (patch: Partial<EditCow['hist']>) => set({ hist: { ...c.hist, ...patch } })
