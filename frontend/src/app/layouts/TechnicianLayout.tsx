@@ -22,15 +22,20 @@ export default function TechnicianLayout({ title, sub, hero = false, back, actio
 }) {
   const navigate = useNavigate()
   const backIcon = <Icon name="chevron-left" size={22} label="Quay lại" />
+  // Cùng đích và nhãn với mục cuối menu chọn trại của Chủ trại / Quản lý (FarmPlatformLayout).
+  const farmList = (className: string, content: ReactNode) => (
+    <Link to="/chon-trai" aria-label="Quản lý trang trại" title="Quản lý trang trại" className={`shrink-0 rounded-xl border no-underline ${className}`}>{content}</Link>
+  )
   return (
     <div className={`mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-page ${wide ? 'sm:max-w-[1240px]' : ''}`}>
       {hero ? (
         <header className="flex items-center gap-2.5 bg-side px-4 py-3.5">
           <img src={logo} alt="" className="size-[38px] rounded-[10px] object-cover" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="m-0 truncate text-xl font-bold leading-[25px] text-white">{title}</h1>
-            {sub && <p className="m-0 mt-0.5 truncate text-[11px] leading-[14px] text-[#c7ded1]">{sub}</p>}
+            {sub && <p className="m-0 mt-0.5 text-[11px] leading-[14px] text-[#c7ded1]">{sub}</p>}
           </div>
+          {farmList('flex h-9 items-center gap-1.5 border-white/30 px-2.5 text-[11px] font-semibold text-white', <><Icon name="building-warehouse" size={16} />Quản lý trang trại</>)}
         </header>
       ) : (
         <header className="flex min-h-[52px] items-center gap-2.5 bg-white px-4 py-3">
@@ -41,6 +46,7 @@ export default function TechnicianLayout({ title, sub, hero = false, back, actio
             {sub && <p className="m-0 mt-0.5 truncate text-[11px] leading-[14px] text-muted">{sub}</p>}
           </div>
           {actions}
+          {farmList('grid size-9 place-items-center border-field text-brand-dark', <Icon name="building-warehouse" size={18} />)}
         </header>
       )}
       <main className="flex min-w-0 flex-1 flex-col gap-3 px-4 pb-[69px] pt-3">{children}</main>
