@@ -113,6 +113,8 @@ export default function AppRoutes() {
         <Route path="/terms" element={<Legal kind="terms" />} />
         <Route path="/data-policy" element={<Legal kind="policy" />} />
         <Route path="/" element={<HomeRedirect />} />
+        {/* Google sends a first sign-in here; SessionProvider shows the terms on top, then this picks the real destination. */}
+        <Route path="/chap-nhan-dieu-khoan" element={<HomeRedirect />} />
         <Route path="/tong-quan" element={desk(<FarmDashboard />)} />
         <Route path="/nhac-viec" element={desk(<Reminders />)} />
         <Route path="/bao-cao" element={desk(<ManagementReport />)} />
