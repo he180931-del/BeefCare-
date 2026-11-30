@@ -123,8 +123,8 @@ export default function PickModal({ id, herdExits, candidates: availableCattle, 
               <Td className={TH}>
                 {recentOrder.has(c.code) && <Badge tone="ok">Vừa quét</Badge>}
                 {selected.has(c.code) && <Badge tone="ok">Đã chọn</Badge>}
-                {c.withdrawalUntil && <Badge tone="err" icon="ban">Ngưng GM → {c.withdrawalUntil.slice(8)}/{c.withdrawalUntil.slice(5, 7)}</Badge>}
-                {c.openCase && <Badge tone="warn">Ca mở {c.openCase}</Badge>}
+                {c.withdrawalUntil && <Badge tone="err" icon="ban">Ngưng giết mổ đến {c.withdrawalUntil.slice(8)}/{c.withdrawalUntil.slice(5, 7)}</Badge>}
+                {c.openCase && <Badge tone="warn">Đang có ca bệnh {c.openCase}</Badge>}
                 {!recentOrder.has(c.code) && !selected.has(c.code) && !c.withdrawalUntil && !c.openCase && '—'}
               </Td>
             </tr>
