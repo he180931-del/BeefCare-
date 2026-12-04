@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
+import { useSession } from '../../../app/session/sessionContext'
+import { useIsMobileViewport } from '../../../shared/hooks/useIsMobileViewport'
+import { useCanRecordCare } from '../../authorization'
 import { Badge, Button, DateInput, EmptyBlock, Icon, inputCls, Metric, Note, PageHeader, Select, Table, Td, Th } from '../../../shared/ui'
 import { userFacingError } from '../../../shared/api/userFacingError'
 import { useFeedRationList } from '../hooks/useFeedRationList'
@@ -38,6 +41,10 @@ function effectiveText(row: FeedRation) {
 export default function FeedRationPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const canManage = useCanRecordCare()
+  const session = useSession()
+  const isMobile = useIsMobileViewport()
+  const isMobileTechnician = session?.role === 'TECHNICIAN' && isMobile
   const [params, setParams] = useSearchParams()
   const query = useFeedRationList()
   const [status, setStatus] = useState<FeedRationStatusFilter>('CURRENT')
@@ -67,11 +74,13 @@ export default function FeedRationPage() {
 
   return (
     <Layout title="Thức ăn › Khẩu phần" user="manager">
-      <PageHeader title="Khẩu phần" sub="Lượng từng thức ăn / con / cữ, áp dụng cho chuồng theo nhóm đàn">
-        {!isLoadedEmpty && <Button variant="primary" onClick={() => navigate('/thuc-an/khau-phan/moi')}>
-          <span className="inline-flex items-center gap-1.5"><Icon name="circle-plus" size={16} />Tạo khẩu phần</span>
-        </Button>}
-      </PageHeader>
+      {!isMobileTechnician && (
+        <PageHeader title="Khẩu phần" sub="Lượng từng thức ăn / con / cữ, áp dụng cho chuồng theo nhóm đàn">
+          {canManage && !isLoadedEmpty && <Button variant="primary" onClick={() => navigate('/thuc-an/khau-phan/moi')}>
+            <span className="inline-flex items-center gap-1.5"><Icon name="circle-plus" size={16} />Tạo khẩu phần</span>
+          </Button>}
+        </PageHeader>
+      )}
       <FeedManagementTabs />
       {message && <Note tone="ok">{message}</Note>}
 
@@ -103,12 +112,12 @@ export default function FeedRationPage() {
           <label className="sr-only" htmlFor="feed-ration-search">Tìm mã, tên khẩu phần</label>
           <input id="feed-ration-search" type="search" value={queryText} onChange={(event) => setQueryText(event.target.value)} placeholder="Tìm mã, tên khẩu phần…" className={`${inputCls} sm:w-[260px]`} />
           <span className="flex-1" />
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <label htmlFor="feed-ration-from" className="sr-only">Từ ngày</label>
-            <DateInput id="feed-ration-from" value={from} onChange={setFrom} className="w-[150px]" />
+            <DateInput id="feed-ration-from" value={from} onChange={setFrom} className="min-w-0 flex-1 sm:w-[150px] sm:flex-none" />
             <span aria-hidden="true" className="text-muted">–</span>
             <label htmlFor="feed-ration-to" className="sr-only">Đến ngày</label>
-            <DateInput id="feed-ration-to" value={to} onChange={setTo} className="w-[150px]" />
+            <DateInput id="feed-ration-to" value={to} onChange={setTo} className="min-w-0 flex-1 sm:w-[150px] sm:flex-none" />
           </div>
         </div>
 
@@ -130,7 +139,7 @@ export default function FeedRationPage() {
           <EmptyBlock
             variant="panel"
             title="Chưa có khẩu phần cho trại này."
-            action={<Button variant="primary" onClick={() => navigate('/thuc-an/khau-phan/moi')}>Tạo khẩu phần</Button>}
+            action={canManage ? <Button variant="primary" onClick={() => navigate('/thuc-an/khau-phan/moi')}>Tạo khẩu phần</Button> : undefined}
           />
         )}
         {!query.loading && !error && rows.length > 0 && visibleRows.length === 0 && (
@@ -153,9 +162,15 @@ export default function FeedRationPage() {
                   return (
                     <tr key={row.id} className={`${row.status === 'SCHEDULED' ? 'bg-[#eef4ef]' : ''} ${row.status === 'ENDED' || row.status === 'CANCELLED' ? 'opacity-60' : ''}`}>
                       <Td>
-                        <Link to={`/thuc-an/khau-phan/${row.id}`} className="whitespace-nowrap font-semibold text-brand no-underline hover:underline">
-                          {row.rationCode} · {row.name}{versionCount(row.rationCode) > 1 ? ` (v${row.versionNo})` : ''}
-                        </Link>
+                        {canManage ? (
+                          <Link to={`/thuc-an/khau-phan/${row.id}`} className="whitespace-nowrap font-semibold text-brand no-underline hover:underline">
+                            {row.rationCode} · {row.name}{versionCount(row.rationCode) > 1 ? ` (v${row.versionNo})` : ''}
+                          </Link>
+                        ) : (
+                          <span className="whitespace-nowrap font-semibold text-ink">
+                            {row.rationCode} · {row.name}{versionCount(row.rationCode) > 1 ? ` (v${row.versionNo})` : ''}
+                          </span>
+                        )}
                         <div className="text-[11px] text-muted">{rationGroupLabel(row.herdGroup)}</div>
                       </Td>
                       <Td className="min-w-[100px]">{penCodes(row).length ? `Chuồng ${penCodes(row).join(', ')}` : '—'}</Td>
@@ -167,10 +182,10 @@ export default function FeedRationPage() {
                       <Td className="whitespace-nowrap">{badge ? <Badge tone={badge.tone}>{badge.label}</Badge> : <Badge tone="outline">{row.status}</Badge>}</Td>
                       <Td>
                         <div className="flex items-center gap-2 whitespace-nowrap">
-                          <Button variant="link" size="sm" aria-label={`Sửa ${row.rationCode} v${row.versionNo}`} onClick={() => navigate(`/thuc-an/khau-phan/${row.id}`)}>Sửa</Button>
+                          {canManage && <Button variant="link" size="sm" aria-label={`Sửa ${row.rationCode} v${row.versionNo}`} onClick={() => navigate(`/thuc-an/khau-phan/${row.id}`)}>Sửa</Button>}
                           <Link to={`/thuc-an/khau-phan/${row.id}/in`} aria-label={`In ${row.rationCode} v${row.versionNo}`} className="text-xs font-semibold text-brand no-underline hover:underline">In</Link>
-                          {row.status === 'SCHEDULED' && <Button variant="link" size="sm" aria-label={`Hủy phiên bản ${row.rationCode} v${row.versionNo}`} onClick={() => open('huy', row)}>Hủy phiên bản</Button>}
-                          {row.status === 'EFFECTIVE' && <Button variant="link" size="sm" aria-label={`${row.effectiveTo ? 'Đổi ngày ngừng' : 'Ngừng'} ${row.rationCode} v${row.versionNo}`} onClick={() => open('ngung', row)}>{row.effectiveTo ? 'Đổi ngày ngừng' : 'Ngừng'}</Button>}
+                          {canManage && row.status === 'SCHEDULED' && <Button variant="link" size="sm" aria-label={`Hủy phiên bản ${row.rationCode} v${row.versionNo}`} onClick={() => open('huy', row)}>Hủy phiên bản</Button>}
+                          {canManage && row.status === 'EFFECTIVE' && <Button variant="link" size="sm" aria-label={`${row.effectiveTo ? 'Đổi ngày ngừng' : 'Ngừng'} ${row.rationCode} v${row.versionNo}`} onClick={() => open('ngung', row)}>{row.effectiveTo ? 'Đổi ngày ngừng' : 'Ngừng'}</Button>}
                         </div>
                       </Td>
                     </tr>
@@ -186,8 +201,8 @@ export default function FeedRationPage() {
         )}
         {rows.length > 0 && query.data && summary.plannedDailyCost === null && <Note tone="warn">Chưa đủ dữ liệu giá bình quân để tính chi phí cho một số khẩu phần.</Note>}
       </section>
-      {dialog === 'huy' && dialogRow?.status === 'SCHEDULED' && <FeedRationCancelDialog row={dialogRow} onClose={close} onDone={done} cancelVersion={query.cancel} />}
-      {dialog === 'ngung' && dialogRow?.status === 'EFFECTIVE' && <FeedRationStopDialog row={dialogRow} onClose={close} onDone={done} stopVersion={query.stop} />}
+      {canManage && dialog === 'huy' && dialogRow?.status === 'SCHEDULED' && <FeedRationCancelDialog row={dialogRow} onClose={close} onDone={done} cancelVersion={query.cancel} />}
+      {canManage && dialog === 'ngung' && dialogRow?.status === 'EFFECTIVE' && <FeedRationStopDialog row={dialogRow} onClose={close} onDone={done} stopVersion={query.stop} />}
     </Layout>
   )
 }

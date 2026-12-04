@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, Checkbox, ErrorBlock, Icon, LoadingBlock, Modal, Note } from '../../../shared/ui'
 import { cattleError } from '../api/cattleError'
 import { useCattleTimelineQuery } from '../hooks/useCattleQueries'
@@ -60,6 +60,7 @@ export function timelineGroups(events: CattleEvent[], cat: string, showCorrectio
  */
 export default function TimelineTab({ cow }: { cow: CowSeed }) {
   const nav = useNavigate()
+  const { pathname } = useLocation()
   const role = useSession()?.role
   const [chosen, setChosen] = useState<string>()
   const [showCorrections, setShowCorrections] = useState(false)
@@ -94,7 +95,7 @@ export default function TimelineTab({ cow }: { cow: CowSeed }) {
       params.set('m', 'correct')
       params.set('from', 'timeline')
     }
-    return `${role === 'TECHNICIAN' ? '/kt/dan-bo' : '/cattle'}/${code}?${params}`
+    return `${pathname.startsWith('/cattle') ? '/cattle' : role === 'TECHNICIAN' ? '/kt/dan-bo' : '/cattle'}/${code}?${params}`
   }
 
   const openSource = (e: CattleEvent) => {

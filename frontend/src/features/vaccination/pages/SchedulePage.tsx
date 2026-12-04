@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Button, Checkbox, EmptyBlock, ErrorBlock, Icon, LoadingBlock, Note, NoticeDialog, PageHeader, Pagination, Panel, SearchInput, Select, Table, Tabs, Td, Th } from '../../../shared/ui'
 import { cx } from '../../../shared/ui/cx'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
+import { useSession } from '../../../app/session/sessionContext'
 import { userFacingError } from '../../../shared/api/userFacingError'
+import { useIsMobileViewport } from '../../../shared/hooks/useIsMobileViewport'
 import { useDemoState } from '../../../demo/demoModules'
 import { DoseStatusBadge, profilePath, recordPath, useCanWrite, useNotice } from '../components/vaccinationParts'
 import { fmtDate } from '../domain/vaccinationFormat'
@@ -35,6 +37,9 @@ const cardInfo = (c: ScheduleCard) => {
 
 export default function SchedulePage() {
   const navigate = useNavigate()
+  const session = useSession()
+  const isMobile = useIsMobileViewport()
+  const isMobileTechnician = session?.role === 'TECHNICIAN' && isMobile
   const canWrite = useCanWrite()
   const demo = useDemoState()
   const [notice] = useNotice()
@@ -66,11 +71,17 @@ export default function SchedulePage() {
   return (
     <Layout title={TITLE}>
       <div className="flex flex-col gap-5">
-        <PageHeader title={TITLE} sub={`${running.length} lịch đang chạy · chọn mũi để ghi nhận hàng loạt`}>
-          <Button onClick={() => navigate('/tiem-phong/lich-su')}><Icon name="history" />Lịch sử tiêm</Button>
-          {canWrite && <Button onClick={() => navigate('/tiem-phong/quan-ly')}>Quản lý lịch</Button>}
-          {canWrite && <Button variant="primary" onClick={recordPicked}><Icon name="circle-plus" />Ghi nhận tiêm</Button>}
-        </PageHeader>
+        {!isMobileTechnician ? (
+          <PageHeader title={TITLE} sub={canWrite ? `${running.length} lịch đang chạy · chọn mũi để ghi nhận hàng loạt` : `${running.length} lịch đang chạy · chế độ chỉ xem`}>
+            <Button onClick={() => navigate('/tiem-phong/lich-su')}><Icon name="history" />Lịch sử tiêm</Button>
+            {canWrite && <Button onClick={() => navigate('/tiem-phong/quan-ly')}>Quản lý lịch</Button>}
+            {canWrite && <Button variant="primary" onClick={recordPicked}><Icon name="circle-plus" />Ghi nhận tiêm</Button>}
+          </PageHeader>
+        ) : (
+          <div className="flex items-center justify-end">
+            <Button onClick={() => navigate('/tiem-phong/lich-su')}><Icon name="history" />Lịch sử tiêm</Button>
+          </div>
+        )}
         {notice && <Note tone="ok">{notice}</Note>}
         {hint && <NoticeDialog title="Chưa ghi nhận được" message={hint} onClose={() => setHint(null)} />}
         <div className="grid gap-4 md:grid-cols-3">

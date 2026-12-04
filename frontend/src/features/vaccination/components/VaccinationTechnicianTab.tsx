@@ -5,7 +5,7 @@ import { fmtDate, fmtDateTime, fmtMonthYear } from '../domain/vaccinationFormat'
 import { useCattleVaccination } from '../hooks/useVaccinationUseCase'
 import { DoseStatusBadge } from './vaccinationParts'
 
-const cardCls = 'flex flex-col gap-2 rounded-lg border border-edge bg-white p-3'
+const cardCls = 'flex flex-col gap-2 rounded-2xl border border-field bg-white p-4'
 const heading = 'm-0 text-[10px] font-semibold uppercase tracking-wide text-brand'
 
 /** Bản đọc cho điện thoại, hiển thị trong hồ sơ bò của kỹ thuật viên (không có khung riêng). */

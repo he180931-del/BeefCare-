@@ -4,6 +4,7 @@ import { Button, Icon, inputCls, Note, PageHeader, Select } from '../../../share
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import TechnicianLayout from '../../../app/layouts/TechnicianLayout'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
+import { useIsMobileViewport } from '../../../shared/hooks/useIsMobileViewport'
 import { penError } from '../api/penError'
 import { useSession } from '../../../app/session/sessionContext'
 import type { PenCattle } from '../api/penApi'
@@ -33,6 +34,7 @@ export default function BarnList() {
   const navigate = useNavigate()
   const session = useSession()
   const technician = session?.role === 'TECHNICIAN'
+  const useMobileShell = technician && useIsMobileViewport()
   // Không có session (vd. test từng trang) thì không ẩn nút; quyền thật do backend kiểm tra.
   const canManage = !session || session.role === 'OWNER' || session.role === 'MANAGER'
   const [params, setParams] = useSearchParams()
@@ -109,13 +111,16 @@ export default function BarnList() {
     navigate(`/cattle?pen=${encodeURIComponent(pen)}`)
   }
 
+  const summary = `${header.penCount} chuồng · ${header.used}/${header.total} chỗ`
   const content = (
     <>
-      <PageHeader title="Chuồng trại" sub={`${header.penCount} chuồng · ${header.used}/${header.total} chỗ`}>
-        {canManage && (
-          <Button variant="primary" className="!border-0" onClick={() => openModal('create')}><Icon name="circle-plus" size={16} />Tạo chuồng</Button>
-        )}
-      </PageHeader>
+      {!useMobileShell && (
+        <PageHeader title="Chuồng trại" sub={summary}>
+          {canManage && (
+            <Button variant="primary" className="!border-0" onClick={() => openModal('create')}><Icon name="circle-plus" size={16} />Tạo chuồng</Button>
+          )}
+        </PageHeader>
+      )}
 
       <div className="flex flex-wrap gap-2.5">
         <input
@@ -156,7 +161,7 @@ export default function BarnList() {
               onEdit={() => openModal('edit')}
               onToggle={() => openModal('disable')}
               onMove={(cattle) => setMoving(cattle)}
-              onViewAll={technician ? undefined : viewAll}
+              onViewAll={useMobileShell ? undefined : viewAll}
             />
           )}
         </div>
@@ -183,7 +188,7 @@ export default function BarnList() {
       )}
     </>
   )
-  return technician
-    ? <TechnicianLayout title="Chuồng trại" back="/kt" wide>{content}</TechnicianLayout>
+  return useMobileShell
+    ? <TechnicianLayout title="Chuồng trại" sub={summary} back="/kt" wide>{content}</TechnicianLayout>
     : <Layout title="Chuồng trại – danh sách & chi tiết" user="manager">{content}</Layout>
 }

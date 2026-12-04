@@ -57,9 +57,14 @@ export default function ReproductionWorklistPage({ role }: { role?: Reproduction
   if (error) return <Layout title={title}><ErrorBlock message={reproductionError(error, 'Không tải được danh sách sinh sản.')} onRetry={refetch} /></Layout>
 
   return (
-    <Layout title={title} user={effective === 'OWNER' ? 'owner' : 'manager'}>
+    <Layout title={title} user={effective === 'OWNER' ? 'owner' : effective === 'TECHNICIAN' ? 'technician' : 'manager'}>
       <div className="flex flex-col gap-5 leading-[normal]">
-        <PageHeader title={title} sub={`${tracked.length} bò cái đang theo dõi · nhấn một dòng để ghi trong tab Sinh sản của bò`} />
+        <PageHeader
+          title={title}
+          sub={effective === 'TECHNICIAN'
+            ? `${tracked.length} bò cái đang theo dõi · nhấn một dòng để xem trong tab Sinh sản của bò`
+            : `${tracked.length} bò cái đang theo dõi · nhấn một dòng để ghi trong tab Sinh sản của bò`}
+        />
         <section aria-label="Chỉ số sinh sản" className="@container">
           {/* Bento một hàng 5 + 4 + 3 từ 1.024 px (như Sức khỏe); một cột trên điện thoại theo thứ tự đọc. */}
           <div className="grid gap-4 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-12">

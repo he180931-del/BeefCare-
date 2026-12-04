@@ -34,7 +34,7 @@ export const chipIcon = (label: string): IconName | undefined => CHIP_ICONS[labe
  */
 export function Seg({ options, value, onChange, scroll }: { options: ReadonlyArray<readonly [string, string]>; value: string; onChange: (value: string) => void; scroll?: boolean }) {
   return (
-    <div className={cx('inline-flex max-w-full gap-[3px] rounded-[5px] bg-chip p-[3px]', scroll ? 'flex-nowrap overflow-x-auto [scrollbar-width:none]' : 'flex-wrap')}>
+    <div className={cx('inline-flex max-w-full gap-[3px] rounded-[5px] bg-chip p-[3px]', scroll ? 'no-scrollbar flex-nowrap overflow-x-auto' : 'flex-wrap')}>
       {options.map(([v, label]) => (
         <button
           key={v}
