@@ -3,4 +3,6 @@
 export const loadCowListPage = () => import('./pages/CowList')
 export const loadCowProfilePage = () => import('./pages/CowProfile')
 export const loadTechnicianCattleRoutes = () => import('./pages/TechnicianCattleRoutes')
+export const loadTechnicianHerdPage = () => import('./pages/TechnicianHerdPage')
+export const loadTechnicianProfilePage = () => import('./pages/TechnicianProfilePage')
 export const loadScanQrPage = () => import('./pages/ScanQrPage')

@@ -56,15 +56,24 @@ export default function TechnicianHomePage() {
 
   return (
     <TechnicianLayout title={`Chào ${given}`} sub={sub} hero>
-      <Button variant="primary" block onClick={() => navigate('/kt/quet-qr')}><Icon name="qrcode" size={16} /> Quét thẻ tai QR</Button>
+      <Button variant="primary" size="bento" block onClick={() => navigate('/kt/quet-qr')}><Icon name="qrcode" size={16} /> Quét thẻ tai QR</Button>
       <form onSubmit={open}>
         <Field label="Mở hồ sơ bò" id="open-cattle">
-          <input id="open-cattle" className={inputCls} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Nhập mã bò hoặc số thẻ tai" enterKeyHint="go" />
+          <div className="flex gap-2">
+            <input id="open-cattle" className={`${inputCls} min-w-0 flex-1`} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Nhập mã bò hoặc số thẻ tai" enterKeyHint="go" />
+            <Button type="submit" size="bento" disabled={!code.trim()}>Mở</Button>
+          </div>
         </Field>
       </form>
-      <section className={card} aria-label="Tra cứu trại">
-        {cardHead('Chuồng trại', '/pens', 'Xem chuồng')}
-        {cardHead('Danh mục trại', '/danh-muc', 'Xem danh mục')}
+      <section className={`${card} gap-0 divide-y divide-field py-2`} aria-label="Tra cứu trại">
+        <Link to="/pens" className="flex min-h-11 items-center justify-between gap-2 text-sm font-semibold text-[#212121] no-underline">
+          <span>Chuồng trại</span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand">Xem chuồng<Icon name="chevron-right" size={15} /></span>
+        </Link>
+        <Link to="/danh-muc" className="flex min-h-11 items-center justify-between gap-2 text-sm font-semibold text-[#212121] no-underline">
+          <span>Danh mục trại</span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand">Xem danh mục<Icon name="chevron-right" size={15} /></span>
+        </Link>
       </section>
 
       <section className={card} aria-label="Thông báo mới">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import TechnicianLayout from '../../../app/layouts/TechnicianLayout'
 import { Button, EmptyBlock, ErrorBlock, Icon, LoadingBlock, SearchInput } from '../../../shared/ui'
 import { useTechnicianHerdQuery } from '../hooks/useCattleQueries'
@@ -14,6 +14,8 @@ const FILTERS = [
 
 // Danh sách đàn bò trên điện thoại của Kỹ thuật viên (chỉ xem).
 export default function TechnicianHerd() {
+  const { pathname } = useLocation()
+  const base = pathname.startsWith('/kt') ? '/kt/dan-bo' : '/cattle'
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
@@ -33,7 +35,7 @@ export default function TechnicianHerd() {
   return (
     <TechnicianLayout title="Đàn bò" sub={data ? `${total} con đang nuôi` : undefined}>
       <SearchInput aria-label="Tìm bò" placeholder="Tìm mã bò, số tai" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div><Seg options={FILTERS} value={filter} onChange={value => { setFilter(value); setPage(0) }} /></div>
+      <div><Seg scroll options={FILTERS} value={filter} onChange={value => { setFilter(value); setPage(0) }} /></div>
       {data && (search || filter !== 'all') && <p className="m-0 text-xs text-muted">Tìm thấy {data.total} con</p>}
       {loading && !data && <LoadingBlock />}
       {error ? <ErrorBlock message={data ? 'Không tải thêm được bò. Danh sách đã tải được giữ nguyên.' : 'Không tải được danh sách đàn bò.'} onRetry={refetch} /> : null}
@@ -41,7 +43,7 @@ export default function TechnicianHerd() {
       {rows.map((c) => {
         const badge = c.repro ?? c.health
         return (
-          <Link key={c.code} to={`/kt/dan-bo/${c.code}`} className="flex items-center gap-3 rounded-lg border border-edge bg-white p-[15px] text-inherit no-underline">
+          <Link key={c.code} to={`${base}/${c.code}`} className="flex items-center gap-3 rounded-2xl border border-field bg-white p-4 text-inherit no-underline active:bg-[#f4f8f5]">
             <span className="flex min-w-0 flex-1 flex-col gap-1 leading-[normal]">
               <span className="text-sm font-semibold text-[#212121]">{c.code}</span>
               <span className="truncate text-[11px] text-muted">{[c.breed, c.sex, c.ageShort, c.barn].filter(Boolean).join(' · ')}</span>
@@ -52,7 +54,7 @@ export default function TechnicianHerd() {
         )
       })}
       {data && loading && <p role="status" className="m-0 text-xs text-muted">Đang tải thêm bò…</p>}
-      {data && data.items.length < data.total && !error && <Button disabled={loading || searching} onClick={() => setPage(value => value + 1)}>Tải thêm</Button>}
+      {data && data.items.length < data.total && !error && <Button block size="bento" disabled={loading || searching} onClick={() => setPage(value => value + 1)}>Tải thêm</Button>}
     </TechnicianLayout>
   )
 }

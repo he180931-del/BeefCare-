@@ -51,9 +51,11 @@ export default function AnnouncementListPage() {
     }
   }, [list.data])
   const requestedItem = list.data?.find((a) => a.id === requested)
-  const activeTab: Tab = requestedItem
-    ? requestedItem.state === 'DRAFT' ? 'drafts' : requestedItem.isReceived ? 'received' : 'authored'
-    : tab
+  const activeTab: Tab = !writer
+    ? 'received'
+    : requestedItem
+      ? requestedItem.state === 'DRAFT' ? 'drafts' : requestedItem.isReceived ? 'received' : 'authored'
+      : tab
   const items = groups[activeTab]
   const computedSelectedId = requested ?? (hasRequestedTarget ? null : items[0]?.id ?? null)
   const versionIdParam = params.get('versionId')
@@ -95,16 +97,18 @@ export default function AnnouncementListPage() {
   if (list.loading && !list.data) return <Layout title={TITLE}><LoadingBlock /></Layout>
   if (list.error || !list.data) return <Layout title={TITLE}><ErrorBlock message={messageOf(list.error, 'Không tải được thông báo.')} onRetry={list.refetch} /></Layout>
 
-  const tabs = [
-    { value: 'received', label: `Đã nhận (${groups.received.length})` },
-    { value: 'authored', label: `Tôi đã viết (${groups.authored.length})` },
-    ...(writer ? [{ value: 'drafts', label: `Bản nháp (${groups.drafts.length})` }] : []),
-  ]
+  const tabs = writer
+    ? [
+        { value: 'received', label: `Đã nhận (${groups.received.length})` },
+        { value: 'authored', label: `Tôi đã viết (${groups.authored.length})` },
+        { value: 'drafts', label: `Bản nháp (${groups.drafts.length})` },
+      ]
+    : [{ value: 'received', label: `Đã nhận (${groups.received.length})` }]
 
   return (
     <Layout title={TITLE}>
       <div className="flex flex-col gap-4">
-        <PageHeader title="Thông báo trại" sub="Đọc thông báo đã nhận hoặc đã viết, xem phiên bản và tình trạng nhận.">
+        <PageHeader title="Thông báo trại" sub={writer ? 'Đọc thông báo đã nhận hoặc đã viết, xem phiên bản và tình trạng nhận.' : 'Đọc thông báo đã nhận và xem lịch sử phiên bản.'}>
           {writer && <Button variant="primary" onClick={() => navigate('/thong-bao/moi')}>Soạn thông báo</Button>}
         </PageHeader>
         <Segmented options={tabs} value={activeTab} onChange={(v) => pickTab(v as Tab)} />
