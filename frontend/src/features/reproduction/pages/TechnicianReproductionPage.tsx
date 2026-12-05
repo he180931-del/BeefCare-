@@ -27,8 +27,8 @@ export default function TechnicianReproductionPage() {
     <TechnicianLayout title="Sinh sản" sub={session?.farmName ?? undefined}>
       <div className="flex flex-col gap-3">
         <input aria-label="Tìm bò" className="h-11 w-full rounded-xl border border-field bg-white px-3 text-sm outline-none focus:border-brand" placeholder="Tìm mã bò, số tai" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <div className="overflow-x-auto">
-          <Segmented value={tab} onChange={(value) => setTab(value as WorklistTab)} options={TABS.map((item) => ({ value: item.value, label: `${item.label} (${counts[item.value]})` }))} />
+        <div className="no-scrollbar max-w-full overflow-x-auto">
+          <Segmented value={tab} onChange={(value) => setTab(value as WorklistTab)} className="w-max max-w-none! flex-nowrap! [&>button]:min-h-9" options={TABS.map((item) => ({ value: item.value, label: `${item.label} (${counts[item.value]})` }))} />
         </div>
         {loading && !data ? <LoadingBlock /> : error ? <ErrorBlock message={reproductionError(error, 'Không tải được danh sách sinh sản.')} onRetry={refetch} /> : shown.length === 0 ? <EmptyBlock title="Không có bò nào" sub="Đổi tab hoặc từ khóa tìm kiếm." /> : shown.map((row) => {
           const info = technicianRowInfo(row, now())

@@ -71,7 +71,7 @@ function sourceIdMatchesTarget(rule: string, sourceType: string | null, sourceId
 function reminderSourceAction(rule: string, sourceType: string | null, sourceId: string | null, target: ReminderTarget | null, cattleId: number | null, role: ViewerRole): { to: string | null; openLabel: string | null } {
   if (!target || target.cattleId !== null && cattleId !== null && target.cattleId !== cattleId) return { to: null, openLabel: null }
   if ((role === 'OWNER' || role === 'MANAGER') && target.type === 'HERD_ENTRY' && sourceIdMatchesTarget(rule, sourceType, sourceId, target) && target.id !== null) return { to: `/herd-entry/${target.id}`, openLabel: 'Xem phiếu nhập' }
-  if ((role === 'OWNER' || role === 'MANAGER') && target.type === 'DEATH_VOUCHER' && sourceIdMatchesTarget(rule, sourceType, sourceId, target) && target.id !== null && target.code) return { to: `/herd-exit/${target.id}`, openLabel: 'Xem phiếu' }
+  if ((role === 'OWNER' || role === 'MANAGER') && target.type === 'DEATH_VOUCHER' && sourceIdMatchesTarget(rule, sourceType, sourceId, target) && target.id !== null && target.code) return { to: `/herd-exit/${encodeURIComponent(target.code)}`, openLabel: 'Xem phiếu' }
   if (target.type === 'FEEDING_LOG' && sourceIdMatchesTarget(rule, sourceType, sourceId, target) && target.penId !== null && target.date && target.sessionNo !== null && target.code) {
     const query = new URLSearchParams({ date: target.date }); if (role === 'TECHNICIAN') query.set('readOnly', '1')
     return { to: `/thuc-an/nhat-ky?${query.toString()}`, openLabel: 'Mở nhật ký cho ăn' }

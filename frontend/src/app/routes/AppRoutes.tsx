@@ -1,13 +1,13 @@
 import { lazy, Suspense, type ReactElement } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { loadImportDetailPage, loadImportListPage, loadImportNewPage } from '../../features/herd-entry/routes'
 import { loadExportDetailPage, loadExportListPage, loadExportNewPage } from '../../features/herd-exit/routes'
-import { loadCowListPage, loadCowProfilePage, loadScanQrPage, loadTechnicianCattleRoutes } from '../../features/cattle/routes'
+import { loadCowListPage, loadCowProfilePage, loadScanQrPage, loadTechnicianCattleRoutes, loadTechnicianHerdPage, loadTechnicianProfilePage } from '../../features/cattle/routes'
 import { loadPenListPage } from '../../features/pen-management/routes'
 import { loadFeedCataloguePage, loadFeedConsumptionReportPage, loadFeedFeedingPage, loadFeedFeedingPrintPage, loadFeedRationFormPage, loadFeedRationPage, loadFeedRationPrintPage, loadFeedReceiptFormPage, loadFeedReceiptPage, loadFeedStockAdjustmentFormPage, loadFeedStockAdjustmentPage, loadFeedStockPage, loadFeedTodayRationsPage } from '../../features/feed-stock/routes'
 import { loadCalvingPage, loadReproductionWorklistPage, loadTechnicianReproductionPage } from '../../features/reproduction/routes'
 import { loadAcceptInvitationPage, loadFarmInformationPage, loadFarmRegistrationPage, loadFarmSelectPage, loadInvitationsPage, loadMembersPage, loadOwnerRegistrationPage } from '../../features/farm-workspace/routes'
-import { loadCashFlowReportPage, loadFarmDashboardPage, loadManagementReportPage, loadRemindersPage, loadTechnicianHomePage, loadTechnicianRemindersPage } from '../../features/farm-overview/routes'
+import { loadCashFlowReportPage, loadFarmDashboardPage, loadManagementReportPage, loadRemindersPage, loadTechnicianDesktopHomePage, loadTechnicianHomePage, loadTechnicianRemindersPage } from '../../features/farm-overview/routes'
 import { loadAnnouncementRoutes, loadTechnicianAnnouncementRoutes } from '../../features/farm-announcements/routes'
 import { loadGrowthRoutes } from '../../features/growth/routes'
 import { loadVaccinationRoutes } from '../../features/vaccination/routes'
@@ -21,6 +21,8 @@ import { loadFarmServiceRoutes, loadPaymentReconciliationRoutes, loadPlanPriceRo
 import { loadCashReportRoutes, loadManualFinanceRoutes, loadPmSupportNoticePage, loadReceiptRoutes, loadReconciliationNoticePage } from '../../features/platform-finance/routes'
 import { loadAdminNoticePage, loadAuditRoutes, loadStaffAccessRoutes, loadUserAccountRoutes } from '../../features/platform-admin/routes'
 import { AccountRouteRedirect, HomeRedirect, RoleGate, type AppRole } from '../../features/authorization'
+import { useIsMobileViewport } from '../../shared/hooks/useIsMobileViewport'
+import { useSession } from '../session/sessionContext'
 import { RequireFarm } from './RequireFarm'
 import { loadLegalPage } from '../../features/authentication/routes'
 
@@ -36,6 +38,8 @@ const CowList = lazy(loadCowListPage)
 const CowProfile = lazy(loadCowProfilePage)
 const ScanQr = lazy(loadScanQrPage)
 const TechnicianCattle = lazy(loadTechnicianCattleRoutes)
+const TechnicianHerd = lazy(loadTechnicianHerdPage)
+const TechnicianProfile = lazy(loadTechnicianProfilePage)
 const FeedStock = lazy(loadFeedStockPage)
 const FeedReceipts = lazy(loadFeedReceiptPage)
 const FeedReceiptForm = lazy(loadFeedReceiptFormPage)
@@ -64,6 +68,7 @@ const Reminders = lazy(loadRemindersPage)
 const ManagementReport = lazy(loadManagementReportPage)
 const CashFlowReport = lazy(loadCashFlowReportPage)
 const TechnicianHome = lazy(loadTechnicianHomePage)
+const TechnicianDesktopHome = lazy(loadTechnicianDesktopHomePage)
 const TechnicianReminders = lazy(loadTechnicianRemindersPage)
 const Announcements = lazy(loadAnnouncementRoutes)
 const TechnicianAnnouncements = lazy(loadTechnicianAnnouncementRoutes)
@@ -106,6 +111,21 @@ const cs = (element: ReactElement) => only(['CS'], element)
 const pm = (element: ReactElement) => only(['PM'], element)
 const sa = (element: ReactElement) => only(['SA'], element)
 
+function TechnicianAdaptive({ desktop, mobile }: { desktop: ReactElement; mobile: ReactElement }) {
+  const session = useSession()
+  const isMobile = useIsMobileViewport()
+  return session?.role === 'TECHNICIAN' && isMobile ? mobile : desktop
+}
+
+function TechnicianKtRoute({ desktopTo, mobile, preserveWildcard = false }: { desktopTo: string; mobile: ReactElement; preserveWildcard?: boolean }) {
+  const isMobile = useIsMobileViewport()
+  const location = useLocation()
+  const splat = useParams()['*']
+  if (isMobile) return mobile
+  const pathname = preserveWildcard && splat ? `${desktopTo}/${splat}` : desktopTo
+  return <Navigate to={{ pathname, search: location.search }} replace />
+}
+
 export default function AppRoutes() {
   return (
     <Suspense fallback={null}>
@@ -113,11 +133,13 @@ export default function AppRoutes() {
         <Route path="/terms" element={<Legal kind="terms" />} />
         <Route path="/data-policy" element={<Legal kind="policy" />} />
         <Route path="/" element={<HomeRedirect />} />
+        {/* Google sends a first sign-in here; SessionProvider shows the terms on top, then this picks the real destination. */}
+        <Route path="/chap-nhan-dieu-khoan" element={<HomeRedirect />} />
         <Route path="/tong-quan" element={desk(<FarmDashboard />)} />
-        <Route path="/nhac-viec" element={desk(<Reminders />)} />
+        <Route path="/nhac-viec" element={farmMember(<TechnicianAdaptive desktop={<Reminders />} mobile={<TechnicianReminders />} />)} />
         <Route path="/bao-cao" element={desk(<ManagementReport />)} />
         <Route path="/bao-cao-thu-chi" element={desk(<CashFlowReport />)} />
-        <Route path="/thong-bao/*" element={desk(<Announcements />)} />
+        <Route path="/thong-bao/*" element={farmMember(<TechnicianAdaptive desktop={<Announcements />} mobile={<TechnicianAnnouncements />} />)} />
         <Route path="/herd-entry" element={desk(<ImportList />)} />
         <Route path="/herd-entry/new" element={desk(<ImportNew />)} />
         <Route path="/herd-entry/:id" element={desk(<ImportDetail />)} />
@@ -125,14 +147,14 @@ export default function AppRoutes() {
         <Route path="/herd-exit/new" element={desk(<ExportNew />)} />
         <Route path="/herd-exit/:id" element={desk(<ExportDetail />)} />
         <Route path="/pens" element={farmMember(<BarnList />)} />
-        <Route path="/cattle" element={desk(<CowList />)} />
+        <Route path="/cattle" element={farmMember(<TechnicianAdaptive desktop={<CowList />} mobile={<TechnicianHerd />} />)} />
         <Route path="/cattle/:code/sinh-san/de" element={desk(<Calving />)} />
-        <Route path="/cattle/:code" element={desk(<CowProfile />)} />
-        <Route path="/quet-qr" element={desk(<ScanQr />)} />
-        <Route path="/can-nang/*" element={desk(<Growth />)} />
-        <Route path="/tiem-phong/*" element={desk(<Vaccination />)} />
-        <Route path="/suc-khoe/*" element={desk(<Health />)} />
-        <Route path="/sinh-san" element={desk(<ReproductionWorklist />)} />
+        <Route path="/cattle/:code" element={farmMember(<TechnicianAdaptive desktop={<CowProfile />} mobile={<TechnicianProfile />} />)} />
+        <Route path="/quet-qr" element={farmMember(<ScanQr />)} />
+        <Route path="/can-nang/*" element={farmMember(<Growth />)} />
+        <Route path="/tiem-phong/*" element={farmMember(<Vaccination />)} />
+        <Route path="/suc-khoe/*" element={farmMember(<Health />)} />
+        <Route path="/sinh-san" element={farmMember(<TechnicianAdaptive desktop={<ReproductionWorklist />} mobile={<TechnicianReproduction />} />)} />
         <Route path="/thuc-an" element={desk(<FeedStock />)} />
         <Route path="/thuc-an/hom-nay" element={farmMember(<FeedTodayRations />)} />
         <Route path="/thuc-an/phieu-nhap" element={desk(<FeedReceipts />)} />
@@ -141,10 +163,10 @@ export default function AppRoutes() {
         <Route path="/thuc-an/kiem-ke" element={desk(<FeedStockAdjustments />)} />
         <Route path="/thuc-an/kiem-ke/moi" element={desk(<FeedStockAdjustmentForm />)} />
         <Route path="/thuc-an/kiem-ke/:id" element={desk(<FeedStockAdjustmentForm />)} />
-        <Route path="/thuc-an/khau-phan" element={desk(<FeedRations />)} />
+        <Route path="/thuc-an/khau-phan" element={farmMember(<FeedRations />)} />
         <Route path="/thuc-an/khau-phan/moi" element={desk(<FeedRationForm />)} />
         <Route path="/thuc-an/khau-phan/:id" element={desk(<FeedRationForm />)} />
-        <Route path="/thuc-an/khau-phan/:id/in" element={desk(<FeedRationPrint />)} />
+        <Route path="/thuc-an/khau-phan/:id/in" element={farmMember(<FeedRationPrint />)} />
         <Route path="/thuc-an/nhat-ky" element={farmMember(<FeedFeeding />)} />
         <Route path="/thuc-an/nhat-ky/in" element={farmMember(<FeedFeedingPrint />)} />
         <Route path="/thuc-an/danh-muc" element={desk(<FeedCatalogue />)} />
@@ -165,13 +187,13 @@ export default function AppRoutes() {
         <Route path="/quyen-theo-vai-tro" element={<Navigate to="/" replace />} />
         <Route path="/ho-so" element={<Navigate to="/" replace />} />
 
-        <Route path="/kt" element={technician(<TechnicianHome />)} />
-        <Route path="/kt/nhac-viec" element={technician(<TechnicianReminders />)} />
-        <Route path="/kt/thong-bao/*" element={technician(<TechnicianAnnouncements />)} />
-        <Route path="/kt/dan-bo/*" element={technician(<TechnicianCattle />)} />
-        <Route path="/kt/quet-qr" element={technician(<ScanQr />)} />
-        <Route path="/kt/sinh-san" element={technician(<TechnicianReproduction />)} />
-        <Route path="/kt/thuc-an" element={technician(<FeedTodayRations />)} />
+        <Route path="/kt" element={technician(<TechnicianAdaptive desktop={<TechnicianDesktopHome />} mobile={<TechnicianHome />} />)} />
+        <Route path="/kt/nhac-viec" element={technician(<TechnicianKtRoute desktopTo="/nhac-viec" mobile={<TechnicianReminders />} />)} />
+        <Route path="/kt/thong-bao/*" element={technician(<TechnicianKtRoute desktopTo="/thong-bao" preserveWildcard mobile={<TechnicianAnnouncements />} />)} />
+        <Route path="/kt/dan-bo/*" element={technician(<TechnicianKtRoute desktopTo="/cattle" preserveWildcard mobile={<TechnicianCattle />} />)} />
+        <Route path="/kt/quet-qr" element={technician(<TechnicianKtRoute desktopTo="/quet-qr" mobile={<ScanQr />} />)} />
+        <Route path="/kt/sinh-san" element={technician(<TechnicianKtRoute desktopTo="/sinh-san" mobile={<TechnicianReproduction />} />)} />
+        <Route path="/kt/thuc-an" element={technician(<TechnicianKtRoute desktopTo="/thuc-an/hom-nay" mobile={<FeedTodayRations />} />)} />
         <Route path="/kt/tai-khoan" element={<Navigate to="/" replace />} />
 
         <Route path="/nen-tang/ho-tro/*" element={cs(<SupportDesk />)} />

@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import TechnicianLayout from '../../../app/layouts/TechnicianLayout'
 import { useSession } from '../../../app/session/sessionContext'
+import { useIsMobileViewport } from '../../../shared/hooks/useIsMobileViewport'
 import { PageHeader, Segmented } from '../../../shared/ui'
 
 export const TABS = [
@@ -28,21 +29,24 @@ export default function CatalogueShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const technician = useSession()?.role === 'TECHNICIAN'
+  const useMobileShell = technician && useIsMobileViewport()
   const tab = TABS.find((t) => pathname.split('/')[2] === t.value)?.value ?? 'giong'
   const content = (
     <div className="flex min-w-0 flex-col gap-4">
-      <PageHeader title="Danh mục & Tham số trại" sub="Giống, thuốc và mục đích chỉ sửa hoặc ngừng/dùng lại. Chỉ xóa vắc-xin chưa từng dùng.">
-        <div ref={setSlot} className="flex flex-wrap items-center gap-2" />
-      </PageHeader>
-      <div className="max-w-full overflow-x-auto">
+      {!useMobileShell && (
+        <PageHeader title="Danh mục & Tham số trại" sub="Giống, thuốc và mục đích chỉ sửa hoặc ngừng/dùng lại. Chỉ xóa vắc-xin chưa từng dùng.">
+          <div ref={setSlot} className="flex flex-wrap items-center gap-2" />
+        </PageHeader>
+      )}
+      <div className="no-scrollbar max-w-full overflow-x-auto">
         <div className="w-fit">
-          <Segmented options={TABS} value={tab} onChange={(value) => navigate(`/danh-muc/${value}`)} />
+          <Segmented options={TABS} value={tab} onChange={(value) => navigate(`/danh-muc/${value}`)} className={useMobileShell ? 'w-max max-w-none! flex-nowrap! [&>button]:min-h-9' : undefined} />
         </div>
       </div>
       <SlotContext.Provider value={slot}>{children}</SlotContext.Provider>
     </div>
   )
-  return technician
+  return useMobileShell
     ? <TechnicianLayout title="Danh mục trại" back="/kt" wide>{content}</TechnicianLayout>
     : <Layout title="Danh mục & Tham số trại">{content}</Layout>
 }

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        D92 (FE-06 R-06-02, FE-08): cân trên phiếu nhập trở thành lần cân đầu tiên của bò ("Cân lúc nhập").
+        - source: MANUAL (ghi ở tab Tăng trưởng) hoặc HERD_ENTRY (tạo khi ghi sổ phiếu nhập, chỉ sửa qua phiếu nhập).
+        - herd_entry_id: dòng phiếu nhập sinh ra bản ghi; mỗi dòng nhiều nhất một bản ghi.
+        Bản ghi cũ đều là MANUAL nên giá trị mặc định đủ, không phải chuyển đổi.
+    -->
+    <changeSet id="20261129000100-growth-entry-source" author="beefcare">
+        <addColumn tableName="growth">
+            <column name="source" type="varchar(20)" defaultValue="MANUAL"><constraints nullable="false"/></column>
+            <column name="herd_entry_id" type="bigint">
+                <constraints foreignKeyName="fk_growth_herd_entry" referencedTableName="herd_entry" referencedColumnNames="id"/>
+            </column>
+        </addColumn>
+        <createIndex tableName="growth" indexName="ux_growth_herd_entry" unique="true">
+            <column name="herd_entry_id"/>
+        </createIndex>
+        <sql dbms="postgresql,h2">
+            ALTER TABLE growth ADD CONSTRAINT ck_growth_source CHECK (
+                (source = 'MANUAL' AND herd_entry_id IS NULL) OR (source = 'HERD_ENTRY' AND herd_entry_id IS NOT NULL)
+            );
+        </sql>
+        <rollback>
+            <sql dbms="postgresql,h2">ALTER TABLE growth DROP CONSTRAINT ck_growth_source;</sql>
+            <dropIndex tableName="growth" indexName="ux_growth_herd_entry"/>
+            <!-- Không tự xóa bản ghi "Cân lúc nhập": dừng ở đây nếu đã có để người vận hành xử lý trước. -->
+            <dropColumn tableName="growth" columnName="herd_entry_id"/>
+            <dropColumn tableName="growth" columnName="source"/>
+        </rollback>
+    </changeSet>
+
+    <!--
+        Bù "Cân lúc nhập" cho bò đã nhập trước D92: mỗi dòng phiếu nhập đã ghi sổ, còn hiệu lực, có cân và bò chưa bị
+        hủy nhập. Ngày cân là ngày nhập của dòng (bê sinh tại trại: ngày sinh, cân là cân sơ sinh). Cơ sở cân theo phiếu
+        (thiếu cơ sở coi là ước tính). Người đo là người ghi sổ phiếu. Chỉ thêm, không sửa hay xóa dữ liệu có sẵn.
+    -->
+    <changeSet id="20261129000100-growth-entry-backfill" author="beefcare" dbms="postgresql">
+        <sql>
+            INSERT INTO growth (id, check_date, entry_time, weight_kg, weight_type, method, status, cattle_id,
+                                measured_by_id, is_corrected, version, source, herd_entry_id)
+            SELECT nextval('sequence_generator'),
+                   e.entry_date,
+                   COALESCE(v.posted_at, v.updated_at),
+                   e.entry_weight_kg,
+                   CASE WHEN e.weight_basis = 'MEASURED' THEN 'MEASURED' ELSE 'ESTIMATED' END,
+                   CASE WHEN e.weight_basis = 'MEASURED' THEN 'SCALE' ELSE 'OTHER' END,
+                   'VALID', c.id, v.posted_by_id, FALSE, 0, 'HERD_ENTRY', e.id
+            FROM herd_entry e
+            JOIN herd_entry_voucher v ON v.id = e.voucher_id
+            JOIN cattle c ON c.id = e.cattle_id
+            WHERE v.status = 'POSTED'
+              AND e.status = 'VALID'
+              AND e.entry_weight_kg IS NOT NULL
+              AND c.herd_status &lt;&gt; 'VOIDED'
+              AND NOT EXISTS (SELECT 1 FROM growth g WHERE g.herd_entry_id = e.id);
+        </sql>
+        <rollback>
+            <sql>DELETE FROM growth WHERE source = 'HERD_ENTRY';</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

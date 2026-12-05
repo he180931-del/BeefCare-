@@ -42,18 +42,16 @@ describe('calving rules (GBR-57, GBR-58, MSG-FE12-06/07/08, MSG-FE05-12)', () =>
     expect(calvingIssues(command([{ ...live, earTag: 'T'.repeat(51) }]), context)[0]).toMatchObject({ calf: 0, field: 'earTag' })
   })
 
-  it('needs a weight basis with a weight and keeps the weight between 1 and 80 kg', () => {
-    expect(calvingIssues(command([{ ...live, weightBasis: null }]), context)[0]).toMatchObject({ field: 'weightBasis' })
+  it('D95: no weight basis is needed; the weight stays between 1 and 80 kg', () => {
+    expect(calvingIssues(command([{ ...live, weightBasis: null }]), context)).toEqual([])
     expect(calvingIssues(command([{ ...live, weightKg: 81 }]), context)[0]).toMatchObject({ field: 'weight' })
   })
 
-  it('TC-12-12: reports out-of-range live-calf weights and missing weight basis', () => {
+  it('TC-12-12: reports out-of-range live-calf weights', () => {
     for (const weightKg of [0.5, 80.1]) {
       expect(calvingIssues(command([{ ...live, weightKg }]), context)[0])
         .toMatchObject({ field: 'weight', message: 'Bê số 1: cân nặng phải từ 1 đến 80 kg.' })
     }
-    expect(calvingIssues(command([{ ...live, weightKg: 25, weightBasis: null }]), context)[0])
-      .toMatchObject({ field: 'weightBasis', message: 'Bê số 1: chọn cơ sở cân.' })
   })
 
   it('refuses a SIRE purpose for a female calf and a BREEDING purpose for a male calf', () => {

@@ -1,6 +1,7 @@
 import { asRecord, asRows, nullableNumber, numberValue, textValue } from '../../../shared/api/parse'
 import type { EntryCalf, EntryDetail, EntryDocument, EntryDraft, EntryPayment, EntryStatus, EntryType, HerdEntry } from '../types'
 import { formatEntryHistoryItem } from '../domain/entryVoucherHistory'
+import { entryLifeStageCode } from '../domain/entryLifeStage'
 import { mapVoucherPayments } from '../../../shared/api/voucherPayments'
 
 // Entry voucher DTO ↔ screen model mapping (EntryVoucherResource, PendingCalfResource), moved out of herdEntryBackendApi.ts.
@@ -19,7 +20,8 @@ export const birthAccuracy = (value: unknown) => value === 'Chính xác' || valu
 export { fullDate } from '../domain/entryDate'
 export const lifeStage = (value: unknown, farmBorn = false) => {
   const normalized = textValue(value).toLowerCase()
-  if (['UNWEANED_CALF', 'WEANED_CALF', 'YOUNG_STOCK', 'ADULT'].includes(textValue(value))) return textValue(value)
+  const known = entryLifeStageCode(value)
+  if (known) return known
   if (farmBorn && normalized.includes('bê')) return 'UNWEANED_CALF'
   if (normalized.includes('theo mẹ') || normalized.includes('sơ sinh')) return 'UNWEANED_CALF'
   if (normalized.includes('bê')) return 'WEANED_CALF'

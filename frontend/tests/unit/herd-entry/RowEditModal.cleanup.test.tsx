@@ -2,12 +2,14 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import RowEditModal from '../../../src/features/herd-entry/components/RowEditModal'
 import type { EntryCow } from '../../../src/features/herd-entry/types'
+import type { LifeStageAges } from '../../../src/features/herd-entry/domain/entryLifeStage'
 
-const base: EntryCow = { tag: '', name: '', breed: 'Sind', sex: 'Cái', dob: '2025-04-17', dobAccuracy: 'EXACT', stage: 'Bò tơ', purpose: 'Sinh sản', weight: 450, weightBasis: 'ESTIMATED', estimated: true, barn: 'A1', unitPrice: 85000, hist: { vaccine: 'Không rõ', disease: 'Không rõ', repro: 'Không rõ' } }
+const base: EntryCow = { tag: '', name: '', breed: 'Sind', sex: 'Cái', dob: '2025-04-17', dobAccuracy: 'EXACT', stage: 'YOUNG_STOCK', purpose: 'Sinh sản', weight: 450, weightBasis: 'ESTIMATED', estimated: true, barn: 'A1', unitPrice: 85000, hist: { vaccine: 'Không rõ', disease: 'Không rõ', repro: 'Không rõ' } }
 const pickMonth = (value: string) => { fireEvent.change(screen.getByLabelText('Năm sinh'), { target: { value: value.slice(0, 4) } }); fireEvent.change(screen.getByLabelText('Tháng sinh'), { target: { value: value.slice(5, 7) } }) }
-function setup(patch: Partial<EntryCow> = {}, pricing: 'kg' | 'con' = 'kg') {
+const DEFAULT_AGES: LifeStageAges = { weaningAgeMonths: 6, youngStockAgeMonths: 12, adultAgeMonths: 24 }
+function setup(patch: Partial<EntryCow> = {}, pricing: 'kg' | 'con' = 'kg', stageAges: LifeStageAges | null = DEFAULT_AGES, stageAgesFailed = false) {
  const save = vi.fn()
- render(<RowEditModal cow={{...base,...patch}} index={0} recordId="PN1" dateIso="2026-11-23" pricing={pricing} others={[]} pens={[{code:'A1',name:'A1',count:0,capacity:20,status:'ACTIVE',cows:[]}]} onSave={save} onRemove={vi.fn()} onClose={vi.fn()}/>);
+ render(<RowEditModal cow={{...base,...patch}} index={0} recordId="PN1" dateIso="2026-11-23" pricing={pricing} stageAges={stageAges} stageAgesFailed={stageAgesFailed} others={[]} pens={[{code:'A1',name:'A1',count:0,capacity:20,status:'ACTIVE',cows:[]}]} onSave={save} onRemove={vi.fn()} onClose={vi.fn()}/>);
  return save
 }
 it('optional tag saves and untouched EXACT day / ESTIMATED weight survive', () => {
@@ -34,11 +36,26 @@ it('quarantine validates the entry date and shortcuts use that date',()=>{
  fireEvent.click(screen.getByRole('button',{name:'+21 ngày'}));fireEvent.click(screen.getByRole('button',{name:'Lưu con #1'}));expect(save).toHaveBeenCalledWith(expect.objectContaining({quarantineUntil:'2026-12-14'}))
 })
 it('stage proposal follows month edits until the user overrides it',()=>{
- setup({stage:'Bò cái',dob:'2023-03-17'});
- pickMonth('2026-09');expect(document.querySelector('#entry-cow-stage')).toHaveValue('Bê theo mẹ');
- pickMonth('2025-05');expect(document.querySelector('#entry-cow-stage')).toHaveValue('Bò tơ');
- fireEvent.change(document.querySelector('#entry-cow-stage')!,{target:{value:'Bò cái'}});
- pickMonth('2026-09');expect(document.querySelector('#entry-cow-stage')).toHaveValue('Bò cái')
+ setup({stage:'ADULT',dob:'2023-03-17'},'kg',DEFAULT_AGES);
+ pickMonth('2026-09');expect(document.querySelector('#entry-cow-stage')).toHaveValue('UNWEANED_CALF');
+ pickMonth('2025-05');expect(document.querySelector('#entry-cow-stage')).toHaveValue('YOUNG_STOCK');
+ fireEvent.change(document.querySelector('#entry-cow-stage')!,{target:{value:'ADULT'}});
+ pickMonth('2026-09');expect(document.querySelector('#entry-cow-stage')).toHaveValue('ADULT')
+})
+it('stage options show names only; the proposal follows the farm stage-age parameters, not fixed 6/12/24 months',()=>{
+ // entry 2026-11: born 2026-06 is 5 months old, born 2025-03 is 20 months old
+ setup({stage:'',dob:''},'kg',{weaningAgeMonths:4,youngStockAgeMonths:10,adultAgeMonths:18});
+ expect([...document.querySelectorAll('#entry-cow-stage option')].map(o=>o.textContent).filter(Boolean)).toEqual(expect.arrayContaining(['Bê chưa cai sữa','Bê cai sữa','Bò tơ','Bò trưởng thành']));
+ expect(document.querySelector('#entry-cow-stage')!.textContent).not.toMatch(/tháng/);
+ pickMonth('2026-06');expect(document.querySelector('#entry-cow-stage')).toHaveValue('WEANED_CALF');
+ expect(screen.getByText('Gợi ý theo tuổi và tham số trại: Bê cai sữa')).toBeInTheDocument();
+ pickMonth('2025-03');expect(document.querySelector('#entry-cow-stage')).toHaveValue('ADULT')
+})
+it('without the farm stage ages nothing is proposed and the user picks the stage',()=>{
+ setup({stage:'',dob:''},'kg',null,true);
+ pickMonth('2026-06');expect(document.querySelector('#entry-cow-stage')).toHaveValue('');
+ expect(screen.getByText('Chưa tải được mốc tuổi từ Tham số trại, hãy chọn giai đoạn.')).toBeInTheDocument();
+ expect(screen.getByRole('option',{name:'Bê cai sữa'})).toBeInTheDocument()
 })
 it('catalogue purpose uses its ID and biological type rather than guessing its name',()=>{
  const save=vi.fn();render(<RowEditModal cow={{...base,purpose:'Cũ',purposeId:11}} index={0} recordId="PN1" dateIso="2026-11-23" others={[]} pens={[{code:'A1',name:'A1',count:0,capacity:20,status:'ACTIVE',cows:[]}]} purposes={[

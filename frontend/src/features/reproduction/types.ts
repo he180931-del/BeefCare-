@@ -102,8 +102,9 @@ export interface CalvingRecord {
   attendant?: string
   dataSource: DataSource
   pregnancyId: string | null
-  course: 'NORMAL' | 'ASSISTED' | 'CAESAREAN'
-  damCondition: 'GOOD' | 'MONITORING' | 'CRITICAL'
+  /** D95: không còn nhập; chỉ bản ghi cũ có. */
+  course?: 'NORMAL' | 'ASSISTED' | 'CAESAREAN'
+  damCondition?: 'GOOD' | 'MONITORING' | 'CRITICAL'
   retainedPlacenta: boolean
   calves: CalfOutcome[]
   status: ReproductionEventStatus
@@ -222,9 +223,10 @@ export interface CalvingCommand {
   pregnancyId?: string | null
   dataSource?: DataSource
   attendant?: string
-  course: 'NORMAL' | 'ASSISTED' | 'CAESAREAN'
-  damCondition: 'GOOD' | 'MONITORING' | 'CRITICAL'
-  retainedPlacenta: boolean
+  /** D95: không còn nhập ở trang Ghi sự kiện đẻ; chỉ bản ghi cũ có. */
+  course?: 'NORMAL' | 'ASSISTED' | 'CAESAREAN'
+  damCondition?: 'GOOD' | 'MONITORING' | 'CRITICAL'
+  retainedPlacenta?: boolean
   calves: Array<{
     outcome: CalfOutcomeType
     sex: 'MALE' | 'FEMALE' | 'UNKNOWN'

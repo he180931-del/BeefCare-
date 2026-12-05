@@ -1,6 +1,7 @@
 import { useFarmRegistration } from '../hooks/useFarmRegistration'
 import { Button, Card, Field, Icon, inputCls, Modal, ModalButton, ModalFooter, Note, Select } from '../../../shared/ui'
 import { BreedMultiSelect } from '../components/BreedMultiSelect'
+import { ProvinceWardFields } from '../components/ProvinceWardFields'
 import SetupLayout from '../components/SetupLayout'
 import { FieldError, Stepper } from '../components/WorkspaceUi'
 import { HERD_SIZES, PROVINCES } from '../constants/provinces'
@@ -23,8 +24,7 @@ export default function FarmRegistrationPage() {
           {error && <Note tone="err">{error}</Note>}
           <Field label="Tên trại *" id="farm-name"><input id="farm-name" aria-invalid={errors.name ? true : undefined} autoComplete="organization" maxLength={150} placeholder="Trại Tản Lĩnh" value={form.name} onChange={(event) => set('name', event.target.value)} className={inputCls} /><FieldError>{errors.name}</FieldError></Field>
           <div className="grid gap-4 @min-[440px]:grid-cols-2">
-            <Field label="Tỉnh/Thành *" id="farm-province"><Select className="[&_select]:!bg-white" id="farm-province" aria-invalid={errors.province ? true : undefined} value={form.province} onChange={(event) => set('province', event.target.value)}><option value="">Chọn tỉnh/thành</option>{PROVINCES.map((name) => <option key={name} value={name}>{name}</option>)}</Select><FieldError>{errors.province}</FieldError></Field>
-            <Field label="Xã/Phường *" id="farm-commune"><input id="farm-commune" aria-invalid={errors.commune ? true : undefined} autoComplete="address-level2" maxLength={150} placeholder="Xã Tản Lĩnh, Ba Vì" value={form.commune} onChange={(event) => set('commune', event.target.value)} className={inputCls} /><FieldError>{errors.commune}</FieldError></Field>
+            <ProvinceWardFields idPrefix="farm" provinces={PROVINCES} province={form.province} commune={form.commune} errors={errors} inputClassName={inputCls} onProvinceChange={(value) => set('province', value)} onCommuneChange={(value) => set('commune', value)} />
           </div>
           <Field label="Địa chỉ chi tiết (không bắt buộc)" id="farm-address"><input id="farm-address" aria-invalid={errors.detailedAddress ? true : undefined} autoComplete="street-address" maxLength={255} placeholder="Thôn Bơn, xã Tản Lĩnh" value={form.detailedAddress} onChange={(event) => set('detailedAddress', event.target.value)} className={inputCls} /><FieldError>{errors.detailedAddress}</FieldError></Field>
           <div className="grid gap-4 @min-[440px]:grid-cols-2">

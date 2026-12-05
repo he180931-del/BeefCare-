@@ -7,7 +7,7 @@ import { EntryStatusBadge } from '../components/parts'
 import { dm, dmy, kg, money } from '../../../shared/lib/format'
 import { herdEntryError } from '../api/herdEntryError'
 import { useEntryList } from '../hooks/useEntryList'
-import { previousQuarterStart } from '../domain/entryDateFilters'
+import { entryPeriodLabel, previousQuarterStart } from '../domain/entryDateFilters'
 import { DEFAULT_ENTRY_SORT, entryPage, sortEntryRows, type EntrySort, type EntrySortField } from '../domain/entryListPaging'
 import type { HerdEntry } from '../types'
 
@@ -65,12 +65,13 @@ export default function ImportList() {
 
   const count = (t: string) => t === 'Tất cả' ? (counts.ALL ?? rows.length) : t === 'Nháp' ? (counts.DRAFT ?? 0) : t === 'Đã nhập' ? (counts.POSTED ?? 0) : (counts.VOIDED ?? 0)
 
-  const applyDate = () => {
-    setFrom(draftFrom)
-    setTo(draftTo)
+  const applyPeriod = (nextFrom: string, nextTo: string) => {
+    setFrom(nextFrom)
+    setTo(nextTo)
     setDateOpen(false)
     setPageNumber(1)
   }
+  const applyDate = () => applyPeriod(draftFrom, draftTo)
 
   return (
     <Layout title="Phiếu nhập – Danh sách" user="manager">
@@ -93,7 +94,7 @@ export default function ImportList() {
               }}
               className={`${inputCls} flex h-[38px] w-[240px] cursor-pointer items-center gap-1.5 whitespace-nowrap py-0 text-left text-xs`}
             >
-              <span className="min-w-0 flex-1">{`${dmy(from)} – ${dmy(to)}`}</span>
+              <span className="min-w-0 flex-1">{entryPeriodLabel(from, to, dmy)}</span>
               <Icon name="calendar-event" className="text-[#66756b]" />
             </button>
             {dateOpen && (
@@ -107,6 +108,11 @@ export default function ImportList() {
                   <input type="date" className={inputCls} value={draftTo} onChange={(e) => setDraftTo(e.target.value)} />
                 </label>
                 <Button variant="primary" block onClick={applyDate}>Áp dụng</Button>
+                <div className="flex gap-2">
+                  <Button block onClick={() => applyPeriod('', '')}>Tất cả thời gian</Button>
+                  <Button block onClick={() => applyPeriod(DEFAULT_FROM, DEFAULT_TO)}>Mặc định</Button>
+                </div>
+                <span className="text-[11px] text-muted">Mặc định: từ đầu quý trước đến hôm nay. Chọn "Tất cả thời gian" để xem cả phiếu cũ còn nợ.</span>
               </div>
             )}
           </div>
@@ -127,7 +133,7 @@ export default function ImportList() {
           <Metric
             surface="panel"
             tone="emphasis"
-            label={`Phiếu đã nhập (từ ${dm(from)})`}
+            label={from ? `Phiếu đã nhập (từ ${dm(from)})` : to ? `Phiếu đã nhập (đến ${dm(to)})` : 'Phiếu đã nhập (tất cả thời gian)'}
             value={shown(Number(tiles.postedVouchers ?? 0))}
             note={`${Number(tiles.draftVouchers ?? 0)} phiếu nháp chưa lưu`}
           />

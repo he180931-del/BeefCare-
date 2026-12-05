@@ -14,6 +14,7 @@ import { useEntryNewCommands } from '../hooks/useEntryNewCommands'
 import { dmy, money } from '../../../shared/lib/format'
 import { GhostSelect } from '../components/parts'
 import RowEditModal from '../components/RowEditModal'
+import { entryLifeStageLabel } from '../domain/entryLifeStage'
 import CalfDeathModal from '../components/CalfDeathModal'
 import ExcelModal from '../components/ExcelModal'
 import AddSellerModal from '../components/AddSellerModal'
@@ -29,7 +30,8 @@ import { VoucherCommandError } from '../../../shared/ui/VoucherCommandError'
 const TH = 'px-1! first:pl-3! last:pr-3!'
 const KIND_BUY = 'Mua ngoài'
 const KIND_CALF = 'Bê sinh tại trại'
-const PURPOSE_CHOICES = PURPOSES.map((p) => ({ value: p, label: p }))
+/** Bản mô phỏng không có danh mục trại; ở chế độ backend mục đích của bê lấy từ danh mục mục đích ACTIVE. */
+const DEMO_PURPOSE_CHOICES = PURPOSES.map((p) => ({ value: p, label: p }))
 type EntryInput = Pick<EntryCow, 'code' | 'tag' | 'breed' | 'sex' | 'weight' | 'barn'> & { [key: string]: unknown }
 type Calf = EntryCalf
 const barnLabel = (b: Pen & { showName?: boolean }) => (b.showName ? `${b.code} ${b.name.split(' – ')[1]}` : b.code)
@@ -91,13 +93,15 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
   const draft = draftRow?.draft
   const kind = draftRow?.type ?? (params.get('kind') === 'calf' ? KIND_CALF : KIND_BUY)
   const isBuy = kind === KIND_BUY
-  const { vaccines, breeds, purposes } = useEntryCatalogues({ editingIndex, isBuy })
   const { commitEntryExcel, discardHerdEntryDraft, downloadEntryImportTemplate, entryExcelBackendEnabled, markCalfDiedBeforeRegistration, previewEntryExcel, getEntry } = useEntryNewCommands()
   // All receiving pens come from the farm endpoint. Do not reserve or remove
   // a hard-coded A3: farms may name their pens differently and purchase entry
   // must be able to select an active backend pen.
   const importBarns = canonicalPens
-  const barnOptions = importBarns.map((barn) => ({ value: barn.code, label: barn.name }))
+  // DEF-ST-06 (R-04-05): an inactive pen is not offered; a draft row that already holds one keeps showing it.
+  const barnOptionsFor = (current: string) => importBarns
+    .filter((barn) => barn.status === 'ACTIVE' || barn.code === current)
+    .map((barn) => ({ value: barn.code, label: barn.name }))
   const calfBarnOptions = canonicalPens.filter((pen) => pen.status === 'ACTIVE').map((pen) => ({ value: pen.code, label: pen.name }))
   const typeLocked = Boolean(draftRow)
   const nextNumber = Math.max(0, ...imports.map((row) => Number(row.id?.split('-')[2]) || 0)) + 1
@@ -115,9 +119,21 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
   const { sourceId, setSourceId, date, setDate, quarantine, setQuarantine, plate, setPlate, receiver, setReceiver, note, setNote,
     cows, setCows, pricing, setPricing, calves, setCalves, freight, setFreight, paid, setPaid, method, setMethod, due, setDue,
     printQr, setPrintQr, patchCow, patchCalf, purchase, pensAfter: barnAfter, overflow, calfPen: calfBarn, calvesSummary } = editor
+  const { vaccines, breeds, purposes, stageAges, stageAgesError } = useEntryCatalogues({ editingIndex, isBuy, entryDate: date })
+  // Farm-born calf purpose: ACTIVE catalogue purposes that fit the calf's sex (SIRE only male, BREEDING only female, MSG-FE05-12).
+  // A saved purpose no longer offered (inactive) stays visible so the row does not silently change.
+  const calfPurposeOptions = (calf: EntryCalf) => {
+    const options = (purposes ?? [])
+      .filter((purpose) => (purpose.purposeType !== 'SIRE' || calf.sex === 'Đực') && (purpose.purposeType !== 'BREEDING' || calf.sex === 'Cái'))
+      .map((purpose) => ({ value: String(purpose.id), label: purpose.name }))
+    const current = calf.purposeId == null ? '' : String(calf.purposeId)
+    return current && !options.some((option) => option.value === current) ? [{ value: current, label: calf.purpose || `Mục đích #${current}` }, ...options] : options
+  }
   // Payment belongs to the entry voucher (not an individual cattle row). Keep
   // the editor behind an explicit CTA so the payment action is discoverable.
   const [paymentModalOpen, setPaymentModalOpen] = useState(false)
+  // One idempotency scope per opened form (DEF-ST-17): retries reuse it, a new form never replays a voided voucher.
+  const [formAttempt] = useState(() => globalThis.crypto.randomUUID())
   const [persistedRecordId, setPersistedRecordId] = useState<string | null>(draftRow?.id ?? null)
   const [snapshotRecord, setSnapshotRecord] = useState(draftRow)
   const [commandError, setCommandError] = useState<unknown>(null)
@@ -171,7 +187,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
     }
     const inputs: EntryInput[] = isBuy
       ? cows.map((cow) => ({ ...cow, date }))
-      : picked.map((calf) => ({ ...calf, breed: calf.sex === 'Đực' ? 'Bê đực' : 'Bê cái', unitPrice: 0, ageMonths: 0, stage: 'Bê', group: 'Bê', date: calf.born }))
+      : picked.map((calf) => ({ ...calf, breed: calf.sex === 'Đực' ? 'Bê đực' : 'Bê cái', unitPrice: 0, stage: 'Bê', group: 'Bê', date: calf.born }))
     if (status === 'Đã nhập') {
       const requiredError = validateEntryForPost({
         date,
@@ -198,6 +214,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
           count: n,
           weight: totalWeight,
           total,
+          paid,
           debt,
           status,
           printQr,
@@ -236,6 +253,8 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
         cowsTotal: isBuy ? cowsMoney : 0,
         freight: isBuy ? freight : 0,
         payments: isBuy && paid > 0 ? [{ date: dmy(date), by: receiver, method, ref: '', amount: Math.min(paid, total) }] : [],
+        // DEF-ST-02: the prepayment of a voucher posted straight away travels with the posted record.
+        ...(isBuy ? { method, due } : {}),
         docs: [...storedDocuments, ...documents.map((file) => ({ ext: file.type === 'application/pdf' ? 'PDF' : 'JPG', name: file.name, size: file.size }))],
         history: [`${dmy(date)} · ${receiver} ${status === 'Đã nhập' ? 'lưu và xác nhận' : 'lưu'} phiếu ${recordId}`],
       }
@@ -244,7 +263,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
     const saveId = persistedRecordId ?? draftRow?.id ?? (entryExcelBackendEnabled ? undefined : recordId)
     const saveCommand = status === 'Đã nhập' ? postEntry : saveDraft
     record.backendId = snapshotRecord?.backendId
-    const saved = await saveCommand({ id: saveId, expectedVersion: snapshotRecord?.version, record, cattleRows: entryExcelBackendEnabled || status === 'Đã nhập' ? inputs : [], documents })
+    const saved = await saveCommand({ id: saveId, expectedVersion: snapshotRecord?.version, record, cattleRows: entryExcelBackendEnabled || status === 'Đã nhập' ? inputs : [], documents, attempt: formAttempt })
     setSnapshotRecord(saved)
     setPriceResetNotice(false)
     setPersistedRecordId(saved.id)
@@ -407,11 +426,11 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                       <tr key={i}>
                         <Td className={TH}>{i + 1}</Td>
                         <Td className={TH}>{c.tag || <span className="text-muted">Gắn sau</span>}</Td>
-                        <Td className={TH}>{`${c.breed || '—'} · ${c.sex} · ${c.stage}`}</Td>
+                        <Td className={TH}>{`${c.breed || '—'} · ${c.sex} · ${entryLifeStageLabel(c.stage)}`}</Td>
                         <Td className={`${TH} whitespace-nowrap`}>{c.dob ? `~${ageOf(c.dob, date)} th` : c.ageMonths != null ? `~${c.ageMonths} th` : '—'}</Td>
                         <Td className={`${TH} whitespace-nowrap`}>{`${money(c.weight)} kg${c.estimated ? ' UT' : ''}`}</Td>
                         <Td className={TH}>
-                          <GhostSelect value={c.barn} onChange={(barn) => patchCow(i, { barn })} options={barnOptions} />
+                          <GhostSelect value={c.barn} onChange={(barn) => patchCow(i, { barn })} options={barnOptionsFor(c.barn)} />
                         </Td>
                         {pricing === 'kg' && <Td className={`${TH} whitespace-nowrap`}>{money(c.unitPrice ?? 0)}</Td>}
                         <Td className={`${TH} whitespace-nowrap`}>{money(lineAmount(c, pricing))}</Td>
@@ -478,7 +497,13 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                           {c.picked ? <GhostSelect value={c.barn} onChange={(barn) => patchCalf(i, { barn })} options={calfBarnOptions} /> : '—'}
                         </Td>
                         <Td className={TH}>
-                          {c.picked ? <GhostSelect value={c.purpose} onChange={(purpose) => patchCalf(i, { purpose })} options={PURPOSE_CHOICES} /> : '—'}
+                          {c.picked ? purposes
+                            ? <GhostSelect value={c.purposeId == null ? '' : String(c.purposeId)} options={calfPurposeOptions(c)} onChange={(value) => {
+                              const option = purposes.find((purpose) => String(purpose.id) === value)
+                              if (option) patchCalf(i, { purposeId: option.id, purpose: option.name })
+                            }} />
+                            : <GhostSelect value={c.purpose} onChange={(purpose) => patchCalf(i, { purpose })} options={DEMO_PURPOSE_CHOICES} />
+                            : '—'}
                         </Td>
                         <Td className={TH}>
                           {c.calfOutcomeId != null && (
@@ -623,6 +648,8 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
           vaccines={vaccines ?? []}
           breeds={breeds ?? []}
           purposes={purposes ?? undefined}
+          stageAges={stageAges}
+          stageAgesFailed={Boolean(stageAgesError)}
           others={adding ? cows : cows.filter((_, idx) => idx !== editing)}
           onSave={(next) => { if (adding) setCows(current => [...current,{...next,pricing}]); else patchCow(editing, { ...next, pricing }); setPriceResetNotice(false); closeModal() }}
           onRemove={() => removeCow(editing)}
@@ -681,7 +708,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
             const mapped = entryExcelBackendEnabled ? added.map((cow) => ({ ...cow, pricing })) : added.map((cow) => ({
               tag: cow.tag ?? '', name: cow.name ?? '', breed: cow.breed ?? '', sex: cow.sex ?? 'Cái', dob: cow.dob ?? '',
               dobAccuracy: cow.dobAccuracy ?? 'Không rõ', stage: cow.stage ?? '', purpose: cow.purpose ?? '', weight: cow.weight ?? 0,
-              estimated: cow.estimated ?? false, weightBasis: cow.weightBasis ?? (cow.weight > 0 ? (cow.estimated ? 'ESTIMATED' : 'MEASURED') : null), barn: cow.barn ?? importBarns[0]?.code ?? '', unitPrice: cow.unitPrice ?? 0, pricing,
+              estimated: cow.estimated ?? false, weightBasis: cow.weightBasis ?? (cow.weight > 0 ? (cow.estimated ? 'ESTIMATED' : 'MEASURED') : null), barn: cow.barn ?? importBarns.find((p) => p.status === 'ACTIVE')?.code ?? '', unitPrice: cow.unitPrice ?? 0, pricing,
               hist: cow.hist ?? { vaccine: 'Không rõ', disease: 'Không rõ', repro: 'Không rõ' },
             }))
             setCows(entryExcelBackendEnabled ? mapped : [...cows, ...mapped])

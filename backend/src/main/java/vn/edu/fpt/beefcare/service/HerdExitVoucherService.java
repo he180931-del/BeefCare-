@@ -177,17 +177,26 @@ public class HerdExitVoucherService {
     /** SCR-41: summary tiles, status counts and rows for the period (default: previous quarter start to today). */
     @Transactional(readOnly = true)
     public ListResult list(Long farmId, Collection<ExitVoucherStatus> statuses, ExitType type, LocalDate from, LocalDate to) {
+        return list(farmId, statuses, type, from, to, false);
+    }
+
+    /**
+     * SCR-41 with "Tất cả thời gian": {@code allTime} drops the lower bound (an empty {@code from} then means no
+     * start instead of the previous-quarter default), so an old voucher that still owes is not hidden.
+     * The result's {@code from} is null when there is no lower bound.
+     */
+    @Transactional(readOnly = true)
+    public ListResult list(Long farmId, Collection<ExitVoucherStatus> statuses, ExitType type, LocalDate from, LocalDate to, boolean allTime) {
         access.require(farmId, FarmAction.VIEW_EXIT_VOUCHERS);
         LocalDate today = clock.today();
         LocalDate end = to == null ? today : to;
-        LocalDate start = from == null ? previousQuarterStart(today) : from;
-        if (start.isAfter(end)) {
+        LocalDate start = from != null ? from : allTime ? null : previousQuarterStart(today);
+        if (start != null && start.isAfter(end)) {
             throw DomainException.badRequest(MessageCodes.COM_11);
         }
-        List<HerdExitVoucher> inPeriod = vouchers
-            .findAllInPeriod(farmId, start, end)
+        List<HerdExitVoucher> inPeriod = (start == null ? vouchers.findAllUpTo(farmId, end) : vouchers.findAllInPeriod(farmId, start, end))
             .stream()
-            .filter(v -> type == null || v.getExitType() == type)
+            .filter(v -> type == null || reportType(v) == type)
             .toList();
         Map<Long, List<HerdExit>> linesByVoucher = new HashMap<>();
         if (!inPeriod.isEmpty()) {
@@ -214,7 +223,7 @@ public class HerdExitVoucherService {
             if (v.getStatus() != ExitVoucherStatus.CONFIRMED) {
                 continue;
             }
-            byType.merge(v.getExitType(), linesByVoucher.getOrDefault(v.getId(), List.of()).size(), Integer::sum);
+            byType.merge(reportType(v), linesByVoucher.getOrDefault(v.getId(), List.of()).size(), Integer::sum);
             if (!isLoss(v)) {
                 if (v.getExitType() == ExitType.SALE || v.getExitType() == ExitType.CULL) {
                     revenue += v.getTotalReceivable();
@@ -721,7 +730,7 @@ public class HerdExitVoucherService {
                 pen,
                 today,
                 AssignmentSource.CORRECTION,
-                "Exit voucher " + v.getCode() + " voided",
+                "Hủy phiếu xuất " + v.getCode(),
                 check,
                 warnings.get(c.getId()),
                 ctx.user()
@@ -1124,6 +1133,14 @@ public class HerdExitVoucherService {
         return lines.findAllByVoucherIdAndStatusNotOrderByLineNoAsc(v.getId(), ExitLineStatus.REMOVED);
     }
 
+    /**
+     * DEF-ST-16: the list filter and the tiles group a loss under "Chết / mất" (DEATH) although a MISSING loss is stored
+     * as OTHER + loss_kind MISSING.
+     */
+    static ExitType reportType(HerdExitVoucher v) {
+        return isLoss(v) ? ExitType.DEATH : v.getExitType();
+    }
+
     static boolean isLoss(HerdExitVoucher v) {
         return v.getLossKind() != null || v.getExitType() == ExitType.DEATH;
     }
@@ -1205,7 +1222,12 @@ public class HerdExitVoucherService {
     }
 
     private static Ref sourceRef(HerdExitVoucher v) {
-        return v.getSourceHealthCase() == null ? null : new Ref(v.getSourceHealthCase().getId(), "HC-" + v.getSourceHealthCase().getId());
+        return v.getSourceHealthCase() == null ? null : new Ref(v.getSourceHealthCase().getId(), caseLabel(v.getSourceHealthCase()));
+    }
+
+    /** DEF-ST-14: show the health case code (HC-0001), never the internal id. */
+    static String caseLabel(HealthCase c) {
+        return c.getCaseCode() == null || c.getCaseCode().isBlank() ? "HC-" + c.getId() : c.getCaseCode();
     }
 
     private static Ref userRef(AppUser u) {
@@ -1281,6 +1303,7 @@ public class HerdExitVoucherService {
             loss,
             v.getExitDate(),
             v.getBuyer() == null ? null : new Ref(v.getBuyer().getId(), v.getBuyer().getName()),
+            v.getBuyer() == null ? null : v.getBuyer().getContactPhone(),
             v.getDestination(),
             v.getTransportCertNo(),
             v.getVehiclePlate(),

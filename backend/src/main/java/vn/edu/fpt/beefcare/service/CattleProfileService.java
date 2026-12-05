@@ -70,7 +70,9 @@ public class CattleProfileService {
         if(entry!=null&&request.effectiveDate().isBefore(entry))throw DomainException.unprocessable(MessageCodes.COM_15,"date",entry);
         ProductionPurpose purpose=c.getPurpose();if(request.productionPurposeId()!=null&&!request.productionPurposeId().equals(purpose.getId())){
             if(!ctx.isOwner())throw DomainException.forbidden("MSG-FE05-03");purpose=em.find(ProductionPurpose.class,request.productionPurposeId());
-            if(purpose==null||!farmId.equals(purpose.getFarm().getId())||!Boolean.TRUE.equals(purpose.getAvailable()))throw DomainException.invalid("productionPurposeId");
+            if(purpose==null||!farmId.equals(purpose.getFarm().getId()))throw DomainException.invalid("productionPurposeId");
+            // TC-05-19 / UC-FE05: a purpose the farm stopped using is an inactive catalogue value (422), like breed/vaccine/medicine.
+            if(!Boolean.TRUE.equals(purpose.getAvailable()))throw DomainException.unprocessable(MessageCodes.FE18_08,"field","productionPurposeId");
             // R-05-04 (GBR-25): only SIRE is male-only and BREEDING female-only; FATTENING / UNDECIDED fit both sexes.
             if((purpose.getPurposeType()==PurposeType.SIRE&&c.getSex()!=Sex.MALE)
                 || (purpose.getPurposeType()==PurposeType.BREEDING&&c.getSex()!=Sex.FEMALE))
@@ -97,7 +99,7 @@ public class CattleProfileService {
     @Transactional public CattleDtos.Tag issueTag(Long farmId,Long cattleId,CattleDtos.TagRequest request){
         FarmContext ctx=access.require(farmId,FarmAction.MANAGE_CATTLE);Cattle c=guard.lockWritable(farmId,cattleId);VersionGuard.requireExpected(c.getVersion(),request.cattleVersion());
         CattleQrTag old=tags.findFirstByCattleIdAndStatus(cattleId,QrTagStatus.ACTIVE).orElse(null);if(old!=null&&request.reason()==null)throw DomainException.required("reason");
-        String code=clean(request.tagCode());if(code==null)code=codes.nextQrTagCode(farmId);if(tags.existsByTagCode(code))throw DomainException.unprocessable("MSG-FE12-08");
+        String code=clean(request.tagCode());if(code==null)code=codes.nextQrTagCode(farmId);if(tags.existsByTagCode(code))throw DomainException.unprocessable(MessageCodes.FE12_08,"tag_code",code);
         CattleQrTag tag=new CattleQrTag();tag.setFarm(ctx.farm());tag.setCattle(c);tag.setTagCode(code);tag.setStatus(QrTagStatus.ACTIVE);tag.setIssuedAt(clock.now());tag.setIssuedBy(ctx.user());tag.setNote(request.note());
         if(old!=null){old.setStatus(QrTagStatus.REPLACED);old.setClosedAt(clock.now());old.setReplacementReason(request.reason());em.flush();}
         em.persist(tag);if(old!=null)old.setReplacedByTag(tag);touch(c);

@@ -88,8 +88,9 @@ export function createHerdExitBackendApi({ transport, farmId }: { transport: Bac
     return asRows(body.vouchers).map((row) => mapVoucher(row))
   }
   /** SCR-41: rows, tiles and status counts of the period; missing dates let the server apply its default period. */
-  const listPage = async ({ from, to, type }: ExitListQuery = {}): Promise<ExitListResult> => {
+  const listPage = async ({ from, to, type, all }: ExitListQuery = {}): Promise<ExitListResult> => {
     const params = new URLSearchParams()
+    if (all) params.set('all', 'true')
     if (from) params.set('from', from)
     if (to) params.set('to', to)
     if (type) params.set('type', exitType(type))

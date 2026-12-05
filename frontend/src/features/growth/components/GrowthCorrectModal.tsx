@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { Field, inputCls, Modal, ModalButton, ModalFooter, NoticeDialog, Select, Table, Td, Textarea, Th } from '../../../shared/ui'
 import { userFacingError } from '../../../shared/api/userFacingError'
-import { fmtDateTime, fmtDec, fmtKg } from '../domain/growthFormat'
-import { METHOD_LABEL } from '../domain/growthLabels'
+import { fmtDec, fmtKg, fmtMeasuredAt, startOfDay } from '../domain/growthFormat'
 import { BCS_SCALE, GrowthValidationError, type GrowthFieldErrors } from '../domain/growthRules'
-import type { GrowthMethod, GrowthRecord } from '../types'
+import type { GrowthRecord } from '../types'
 import { useGrowthCommands } from '../hooks/useGrowthUseCase'
 import { FieldError, UnitInput, parseNum } from './growthParts'
 
@@ -18,11 +17,8 @@ export function latestCorrectionNote(record: GrowthRecord): string {
 export default function GrowthCorrectModal({ record, onClose, onSaved }: { record: GrowthRecord; onClose: () => void; onSaved: (message: string) => void }) {
   const { correct } = useGrowthCommands()
   const [weight, setWeight] = useState(record.weightKg === undefined ? '' : String(record.weightKg))
-  const [girth, setGirth] = useState(record.heartGirthCm === undefined ? '' : String(record.heartGirthCm))
-  const [length, setLength] = useState(record.bodyLengthCm === undefined ? '' : String(record.bodyLengthCm))
   const [bcs, setBcs] = useState(record.bcs === undefined ? '' : String(record.bcs))
-  const [method, setMethod] = useState<GrowthMethod | ''>(record.method ?? '')
-  const [measuredAt, setMeasuredAt] = useState(record.measuredAt)
+  const [measuredOn, setMeasuredOn] = useState(record.measuredAt.slice(0, 10))
   const [note, setNote] = useState(() => latestCorrectionNote(record))
   const [errors, setErrors] = useState<GrowthFieldErrors>({})
   const [saving, setSaving] = useState(false)
@@ -35,7 +31,9 @@ export default function GrowthCorrectModal({ record, onClose, onSaved }: { recor
         action: 'CORRECT',
         reason: note,
         expectedVersion: record.version,
-        values: { measuredAt, method: method || undefined, weightKg: parseNum(weight), heartGirthCm: parseNum(girth), bodyLengthCm: parseNum(length), bcs: parseNum(bcs) },
+        // D94: không sửa phương pháp; đổi số cân thì backend ghi là cân điện tử, giữ nguyên khi chỉ sửa BCS / thời điểm.
+        // D94: chỉ sửa ngày đo; giữ nguyên thời điểm cũ khi ngày không đổi, đổi ngày thì lấy đầu ngày.
+        values: { measuredAt: measuredOn === record.measuredAt.slice(0, 10) ? record.measuredAt : startOfDay(measuredOn), weightKg: parseNum(weight), bcs: parseNum(bcs) },
       })
       onSaved('Đã sửa bản ghi cân. Giá trị trước khi sửa vẫn được lưu trong lịch sử.')
     } catch (error) {
@@ -46,9 +44,8 @@ export default function GrowthCorrectModal({ record, onClose, onSaved }: { recor
     }
   }
 
-  const tape = method === 'TAPE'
   return (
-    <Modal title="Sửa bản ghi cân" sub={`${record.cattleCode} · bản ghi ${fmtDateTime(record.measuredAt)}`} width={700} onClose={onClose}>
+    <Modal title="Sửa bản ghi cân" sub={`${record.cattleCode} · bản ghi ${fmtMeasuredAt(record.measuredAt)}`} width={700} onClose={onClose}>
       <Table variant="panel" stack={false}>
         <thead><tr><Th>Trường thông tin</Th><Th>Giá trị hiện tại</Th><Th>Giá trị mới</Th></tr></thead>
         <tbody>
@@ -56,18 +53,6 @@ export default function GrowthCorrectModal({ record, onClose, onSaved }: { recor
             <Td className="font-medium">Cân nặng</Td><Td>{record.weightKg === undefined ? '—' : `${fmtKg(record.weightKg)} kg`}</Td>
             <Td><UnitInput aria-label="Cân nặng mới" unit="kg" min={1} max={1500} step={0.1} value={weight} onChange={(e) => setWeight(e.target.value)} /><FieldError>{errors.weightKg}</FieldError></Td>
           </tr>
-          {tape && (
-            <>
-              <tr>
-                <Td className="font-medium">Vòng ngực</Td><Td>{record.heartGirthCm === undefined ? '—' : `${record.heartGirthCm} cm`}</Td>
-                <Td><UnitInput aria-label="Vòng ngực mới" unit="cm" min={50} max={300} step={0.1} value={girth} onChange={(e) => setGirth(e.target.value)} /><FieldError>{errors.heartGirthCm}</FieldError></Td>
-              </tr>
-              <tr>
-                <Td className="font-medium">Dài thân chéo</Td><Td>{record.bodyLengthCm === undefined ? '—' : `${record.bodyLengthCm} cm`}</Td>
-                <Td><UnitInput aria-label="Dài thân chéo mới" unit="cm" min={30} max={250} step={0.1} value={length} onChange={(e) => setLength(e.target.value)} /><FieldError>{errors.bodyLengthCm}</FieldError></Td>
-              </tr>
-            </>
-          )}
           <tr>
             <Td className="font-medium">BCS</Td><Td>{record.bcs === undefined ? '—' : fmtDec(record.bcs)}</Td>
             <Td>
@@ -79,18 +64,8 @@ export default function GrowthCorrectModal({ record, onClose, onSaved }: { recor
             </Td>
           </tr>
           <tr>
-            <Td className="font-medium">Phương pháp</Td><Td>{record.method ? METHOD_LABEL[record.method] : '—'}</Td>
-            <Td>
-              <Select aria-label="Phương pháp mới" value={method} onChange={(e) => setMethod(e.target.value as GrowthMethod | '')}>
-                <option value="">—</option>
-                {(Object.keys(METHOD_LABEL) as GrowthMethod[]).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
-              </Select>
-              <FieldError>{errors.method}</FieldError>
-            </Td>
-          </tr>
-          <tr>
-            <Td className="font-medium">Thời điểm đo</Td><Td>{fmtDateTime(record.measuredAt)}</Td>
-            <Td><input aria-label="Thời điểm đo mới" type="datetime-local" value={measuredAt} onChange={(e) => setMeasuredAt(e.target.value)} className={inputCls} /><FieldError>{errors.measuredAt}</FieldError></Td>
+            <Td className="font-medium">Ngày đo</Td><Td>{fmtMeasuredAt(record.measuredAt)}</Td>
+            <Td><input aria-label="Ngày đo mới" type="date" value={measuredOn} onChange={(e) => setMeasuredOn(e.target.value)} className={inputCls} /><FieldError>{errors.measuredAt}</FieldError></Td>
           </tr>
         </tbody>
       </Table>

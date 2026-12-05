@@ -2,6 +2,9 @@ import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { userFacingError } from '../../../shared/api/userFacingError'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
+import { useSession } from '../../../app/session/sessionContext'
+import { useIsMobileViewport } from '../../../shared/hooks/useIsMobileViewport'
+import { useCanRecordCare } from '../../authorization'
 import {
   activateTableRow, activateTableRowByKey, Badge, DateInput, EmptyBlock, ErrorBlock, Icon, interactiveRowClass, LoadingBlock,
   PageHeader, Pagination, Panel, SearchInput, Select, Table, Tabs, Td, Th,
@@ -36,6 +39,10 @@ const SEVERITY_COLOR: Record<Severity, { bar: string; edge: string }> = {
  * trong một khối. Chỉ xem và lọc; mở ca, ghi điều trị và cập nhật ca làm trong tab Sức khỏe của hồ sơ bò.
  */
 export default function HealthCaseList() {
+  const session = useSession()
+  const isMobile = useIsMobileViewport()
+  const isMobileTechnician = session?.role === 'TECHNICIAN' && isMobile
+  const canWrite = useCanRecordCare()
   const demo = useDemoState()
   const navigate = useNavigate()
   const { now } = useHealthCaseCommands()
@@ -61,7 +68,7 @@ export default function HealthCaseList() {
   return (
     <Layout title={TITLE}>
       <div className="flex flex-col gap-5 leading-[normal]">
-        <PageHeader title={TITLE} sub="Theo dõi ca bệnh của đàn · nhấn một dòng để ghi điều trị hoặc cập nhật ca trong hồ sơ bò" />
+        {!isMobileTechnician && <PageHeader title={TITLE} sub={canWrite ? 'Theo dõi ca bệnh của đàn · nhấn một dòng để ghi điều trị hoặc cập nhật ca trong hồ sơ bò' : 'Theo dõi ca bệnh của đàn · nhấn một dòng để xem trong hồ sơ bò'} />}
         <section aria-label="Chỉ số sức khỏe" className="@container">
           {/* Bento một hàng 5 + 4 + 3 từ 1.024 px; 2 cột khi hẹp; một cột trên điện thoại theo thứ tự đọc. */}
           <div className="grid gap-4 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-12">

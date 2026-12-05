@@ -81,7 +81,8 @@ export function createBackendClient({ baseUrl = '', fetchImpl = globalThis.fetch
     const changing = !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
     if (changing && !csrfToken) await getCsrf()
     const multipart = typeof FormData !== 'undefined' && body instanceof FormData
-    const actualHeaders: Record<string, string> = { Accept: 'application/json', ...headers }
+    // The UI is Vietnamese: ask for Vietnamese server texts (MSG-* `text`) whatever language the browser prefers.
+    const actualHeaders: Record<string, string> = { Accept: 'application/json', 'Accept-Language': 'vi', ...headers }
     if (body !== undefined && !multipart) actualHeaders['Content-Type'] = 'application/json'
     if (changing && csrfToken) actualHeaders[csrfHeader] = csrfToken
     if (key) actualHeaders['Idempotency-Key'] = key

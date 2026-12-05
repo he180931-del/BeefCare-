@@ -5,6 +5,7 @@ import { asRecord, asRows, nullableNumber, numberValue, textValue } from '../../
 import type { BackendTransport } from '../../../shared/api/backendTransport'
 import { isoDate } from '../../../shared/lib/date/isoDate'
 import { birthAccuracy, declaration, entryType, enumPaymentMethod, findNamedId, findPurposeId, fullDate, lifeStage, mapDocuments, mapPendingCalf, mapVoucher, mergeDocuments, sex, unwrapVoucher } from './herdEntryMapper'
+import type { LifeStageAges } from '../domain/entryLifeStage'
 import { BackendError } from '../../../shared/api/backendClient'
 import { requireVersion, type VoucherPaymentSnapshot, type VoucherSnapshot } from '../../../shared/api/snapshotVersion'
 import { voidVoucherPayment } from '../../../shared/api/voucherPayments'
@@ -12,7 +13,11 @@ import type { VoidVoucherPaymentInput } from '../../../shared/domain/voucherPaym
 
 export type { BackendTransport } from '../../../shared/api/backendTransport'
 
-type SaveInput = { id?: string; expectedVersion?: number; record: Partial<HerdEntry>; cattleRows?: CattleInput[]; documents?: File[] }
+/**
+ * attempt: one per opened entry form. A new voucher has no id, so without it two forms with the same content (a calf
+ * registered again after its voucher was voided) would share the Idempotency-Key and replay the voided voucher.
+ */
+type SaveInput = { id?: string; expectedVersion?: number; record: Partial<HerdEntry>; cattleRows?: CattleInput[]; documents?: File[]; attempt?: string }
 type PaymentInput = Pick<EntryPayment, 'date' | 'amount' | 'method' | 'ref'> & { note?: string }
 
 export type EntryListFilters = { type?: 'PURCHASE' | 'FARM_BORN'; from?: string; to?: string; sellerId?: number; sellerName?: string }
@@ -202,7 +207,7 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
   }
   const previewExcel = (code: string, file: File) => importExcel(code, file, false)
   const commitExcel = (code: string, file: File) => importExcel(code, file, true)
-  const save = async ({ id, expectedVersion, record, cattleRows, documents = [] }: SaveInput): Promise<HerdEntry> => {
+  const save = async ({ id, expectedVersion, record, cattleRows, documents = [], attempt }: SaveInput): Promise<HerdEntry> => {
     const version = id ? requireVersion(expectedVersion) : null
     const existing = id ? await resolve(id, record.backendId) : null
     const draft = record.draft ?? {}
@@ -225,7 +230,7 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
       entryType: entryType(record.type), entryDate: textValue(record.date ?? draft.date), sellerId: farmBorn ? null : sellerId,
       ...(farmBorn ? {} : { newSeller: !sellerId ? { name: sourceName, phone: textValue(detail.phone), area: '' } : null }),
       // GBR-92: one basis belongs to the voucher, including empty drafts and Excel rows.
-      ...(farmBorn ? {} : { quarantineCertNo: textValue(draft.quarantine ?? detail.quarantine ?? record.quarantine) || null, vehiclePlate: textValue(draft.plate ?? detail.plate) || null, note: textValue(draft.note ?? detail.note) || null, pricingBasis: (draft.pricing ?? record.pricing) === 'con' ? 'PER_HEAD' : 'PER_KG', transportFee: numberValue(draft.freight ?? detail.freight), amountPaid: numberValue(draft.paid), paymentMethod: enumPaymentMethod(draft.method), paymentDueDate: textValue(draft.due) || null }),
+      ...(farmBorn ? {} : { quarantineCertNo: textValue(draft.quarantine ?? detail.quarantine ?? record.quarantine) || null, vehiclePlate: textValue(draft.plate ?? detail.plate) || null, note: textValue(draft.note ?? detail.note) || null, pricingBasis: (draft.pricing ?? record.pricing) === 'con' ? 'PER_HEAD' : 'PER_KG', transportFee: numberValue(draft.freight ?? detail.freight), amountPaid: numberValue(draft.paid ?? record.paid), paymentMethod: enumPaymentMethod(draft.method ?? detail.method), paymentDueDate: textValue(draft.due ?? detail.due) || null }),
       lines: lineRows.map((cow) => {
         const hist = asRecord(cow.hist)
         const vaccineItems = Array.isArray(hist.vaccineItems) ? hist.vaccineItems.map(asRecord) : []
@@ -234,13 +239,14 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
         const basis = cow.weightBasis ?? (numberValue(cow.weight) > 0 ? (cow.estimated ? 'ESTIMATED' : 'MEASURED') : null)
         const keepWeight = farmBorn ? cow.pricing !== 'con' && Boolean(basis) : numberValue(cow.weight) > 0
         const selectedPurposeId = nullableNumber(cow.purposeId)
-        const purposeId = !farmBorn && selectedPurposeId != null && selectedPurposeId > 0
+        // The catalogue ID chosen on screen wins; the name match only serves legacy rows that carry a name alone.
+        const purposeId = selectedPurposeId != null && selectedPurposeId > 0
           ? selectedPurposeId
-          : findPurposeId(purposesBody, textValue(cow.purpose)) ?? (farmBorn ? selectedPurposeId : null)
+          : findPurposeId(purposesBody, textValue(cow.purpose))
         return {
           earTagNumber: textValue(cow.tag) || null, name: textValue(cow.name) || null, photoUrl: null, colourMarkings: textValue(cow.colourMarkings) || null,
           breedId: nullableNumber(cow.breedId) ?? findNamedId(breedsBody, textValue(cow.breed)), sex: sex(cow.sex), birthDate: fullDate(cow.dob ?? cow.born),
-          birthDateAccuracy: birthAccuracy(cow.dobAccuracy), ageMonths: nullableNumber(cow.ageMonths), lifeStage: lifeStage(cow.stage ?? cow.group, farmBorn),
+          birthDateAccuracy: birthAccuracy(cow.dobAccuracy), ageMonths: farmBorn ? null : nullableNumber(cow.ageMonths), lifeStage: lifeStage(cow.stage ?? cow.group, farmBorn),
           purposeId, entryWeightKg: keepWeight ? numberValue(cow.weight) : null,
           weightBasis: keepWeight ? basis : null, penId: findNamedId(penRows.map((pen) => ({ ...pen, name: pen.code })), barn) ?? nullableNumber(cow.penId),
           unitPrice: numberValue(cow.unitPrice), quarantineUntil: textValue(cow.quarantineUntil) || null, warningReason: textValue(cow.warningReason) || null,
@@ -257,7 +263,7 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
       }),
       expectedVersion: version,
     }
-    const operationKey = requestKey('entry-save', { id: id ?? null, body })
+    const operationKey = requestKey('entry-save', { id: id ?? null, ...(!id && attempt ? { attempt } : {}), body })
     const saved = unwrapVoucher(await transport.command(existing ? `${root}/${existing.backendId}` : root, body, { ...(existing ? { method: 'PUT' } : {}), key: operationKey }))
     const voucherId = numberValue(saved.id)
     const uploadedDocuments = []
@@ -345,5 +351,14 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
   const purposes = async (): Promise<EntryPurposeOption[]> => asRows(await transport.get(transport.farmPath(farmId, '/catalogues/production-purposes'))).map(row => ({
     id: numberValue(row.id), name: textValue(row.name), purposeType: textValue(row.purposeType), available: row.available !== false && row.status !== 'INACTIVE',
   })).filter(row => row.id > 0 && row.available)
-  return { list, listView, listPens, get, save, discard, voidVoucher, recordPayment, voidPayment, pendingCalves, diedBeforeRegistration, sellers, saveSeller, vaccines, breeds, purposes, parentCattle, downloadAttachment, removeAttachment, downloadImportTemplate, previewExcel, commitExcel, entryVoidCheck, voucherVoidCheck, voidEntryLine, correctEntryLine }
+  // GET …/entry-vouchers/life-stage-proposal: stage ages of the farm parameter version effective on the entry date.
+  const lifeStageAges = async (entryDate: string): Promise<LifeStageAges> => {
+    const body = asRecord(await transport.get(transport.farmPath(farmId, `/entry-vouchers/life-stage-proposal?entryDate=${encodeURIComponent(entryDate)}`)))
+    const ages = { weaningAgeMonths: numberValue(body.weaningAgeMonths), youngStockAgeMonths: numberValue(body.youngStockAgeMonths), adultAgeMonths: numberValue(body.adultAgeMonths) }
+    if (!(ages.weaningAgeMonths > 0 && ages.weaningAgeMonths < ages.youngStockAgeMonths && ages.youngStockAgeMonths < ages.adultAgeMonths)) {
+      throw new Error('Máy chủ không trả về mốc tuổi giai đoạn sống hợp lệ.')
+    }
+    return ages
+  }
+  return { list, listView, listPens, lifeStageAges, get, save, discard, voidVoucher, recordPayment, voidPayment, pendingCalves, diedBeforeRegistration, sellers, saveSeller, vaccines, breeds, purposes, parentCattle, downloadAttachment, removeAttachment, downloadImportTemplate, previewExcel, commitExcel, entryVoidCheck, voucherVoidCheck, voidEntryLine, correctEntryLine }
 }

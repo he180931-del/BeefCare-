@@ -1,7 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { type AppRole } from '../../features/authorization'
+import { useIsMobileViewport } from '../../shared/hooks/useIsMobileViewport'
 import { useSession } from '../session/sessionContext'
+
+const TechnicianLayout = lazy(() => import('./TechnicianLayout'))
 import { pageLoader, writeCurrentFarmId } from '../session/currentFarm'
 import type { SessionFarm } from '../session/sessionTypes'
 import logo from '../../shared/assets/logo.png'
@@ -27,6 +30,15 @@ const FARM_OWNER = {
   label: 'TRANG TRẠI',
   items: [item('Thông tin trại', '/thong-tin-trai', 'building-warehouse'), item('Thành viên & quyền', '/thanh-vien', 'users'), item('Gói dịch vụ', '/goi-dich-vu', 'credit-card'), item('Hỗ trợ', '/ho-tro', 'lifebuoy')],
 }
+const NAV_TECHNICIAN = [
+  { label: 'VẬN HÀNH', items: [item('Trang chủ', '/kt', 'home'), item('Nhắc việc', '/nhac-viec', 'alarm'), item('Thông báo trại', '/thong-bao', 'speakerphone')] },
+  { label: 'ĐÀN BÒ', items: [item('Đàn bò', '/cattle', 'zebu-silhouette'), item('Chuồng trại', '/pens', 'fence'), item('Quét QR', '/quet-qr', 'qrcode')] },
+  {
+    label: 'CHĂM SÓC',
+    items: [item('Cân nặng & thể trạng', '/can-nang', 'scale'), item('Tiêm phòng', '/tiem-phong', 'vaccine'), item('Sức khỏe & Điều trị', '/suc-khoe', 'stethoscope'), item('Sinh sản', '/sinh-san', 'dna'), item('Thức ăn', '/thuc-an/hom-nay', 'grain')],
+  },
+  { label: 'QUẢN TRỊ', items: [item('Danh mục & Tham số', '/danh-muc', 'adjustments')] },
+]
 export const NAV_GROUPS = [...NAV_COMMON, FARM_OWNER]
 export const pageName = (path: string) => NAV_GROUPS.flatMap((g) => g.items).find((i) => i.to === path)?.name
 
@@ -39,6 +51,7 @@ const FARM_SEARCH = { search: 'Tìm hồ sơ bò hoặc mã QR...', searchTo: '/
 const USERS = {
   manager: { initials: '', name: '', role: 'Quản lý', groups: [...NAV_COMMON, FARM_MANAGER], gap: 'mt-[2px]', notifications: '/thong-bao', ...FARM_SEARCH },
   owner: { initials: '', name: '', role: 'Chủ trại', groups: [...NAV_COMMON, FARM_OWNER], gap: 'mt-[3px]', notifications: '/thong-bao-cua-toi', ...FARM_SEARCH },
+  technician: { initials: '', name: '', role: 'Kỹ thuật viên', groups: NAV_TECHNICIAN, gap: 'mt-[2px]', notifications: '/thong-bao', ...FARM_SEARCH },
 } satisfies Record<string, Shell>
 
 const PLATFORM_PROFILE = '/tai-khoan'
@@ -48,7 +61,6 @@ const PLATFORM: Partial<Record<AppRole, Shell>> = {
     search: 'Tìm yêu cầu hỗ trợ, trang trại, người dùng…', searchTo: '/nen-tang/ho-tro', notifications: '/nen-tang/ho-tro/thong-bao', profile: PLATFORM_PROFILE,
     groups: [
       { label: 'HỖ TRỢ', items: [item('Hàng đợi hỗ trợ', '/nen-tang/ho-tro', 'inbox'), item('Yêu cầu được giao', '/nen-tang/ho-tro/duoc-giao', 'ticket'), item('Thông báo hỗ trợ', '/nen-tang/ho-tro/thong-bao', 'bell')] },
-      { label: 'TÀI KHOẢN', items: [item('Hồ sơ của tôi', PLATFORM_PROFILE, 'user-circle')] },
     ],
   },
   PM: {
@@ -58,7 +70,6 @@ const PLATFORM: Partial<Record<AppRole, Shell>> = {
       { label: 'DỊCH VỤ', items: [item('Dịch vụ trang trại', '/nen-tang/dich-vu', 'building-community'), item('Gói đăng ký', '/nen-tang/goi-dang-ky', 'calendar-dollar'), item('Thanh toán & đối soát', '/nen-tang/thanh-toan', 'arrows-exchange'), item('Bảng giá gói', '/nen-tang/bang-gia', 'currency-dong'), item('Yêu cầu nội bộ', '/nen-tang/yeu-cau', 'message-forward')] },
       { label: 'TÀI CHÍNH NỀN TẢNG', items: [item('Biên nhận gói', '/nen-tang/bien-nhan', 'receipt'), item('Thu chi khác', '/nen-tang/thu-chi', 'cash'), item('Báo cáo dòng tiền', '/nen-tang/bao-cao-dong-tien', 'chart-line')] },
       { label: 'KHÁC', items: [item('Thông báo đối soát', '/nen-tang/thong-bao-doi-soat', 'bell'), item('Thông báo hỗ trợ', '/nen-tang/thong-bao-ho-tro', 'bell')] },
-      { label: 'TÀI KHOẢN', items: [item('Hồ sơ của tôi', `${PLATFORM_PROFILE}?m=ho-so`, 'user-circle')] },
     ],
   },
   SA: {
@@ -67,7 +78,6 @@ const PLATFORM: Partial<Record<AppRole, Shell>> = {
     groups: [
       { label: 'QUẢN TRỊ HỆ THỐNG', items: [item('Tài khoản người dùng', '/nen-tang/tai-khoan', 'user-cog'), item('Lịch sử audit', '/nen-tang/audit', 'history'), item('Yêu cầu nội bộ', '/nen-tang/yeu-cau', 'message-forward')] },
       { label: 'KHÁC', items: [item('Thông báo', '/nen-tang/thong-bao', 'bell')] },
-      { label: 'TÀI KHOẢN', items: [item('Hồ sơ của tôi', `${PLATFORM_PROFILE}?m=ho-so`, 'user-circle')] },
     ],
   },
 }
@@ -90,11 +100,12 @@ const NAV = 'mx-3.5 mb-px flex h-7 items-center gap-2.5 rounded-xl px-2.5 text-[
  */
 export default function Layout({ title, user = 'owner', children }: { title: string; user?: keyof typeof USERS; children: ReactNode }) {
   const session = useSession()
+  const isMobile = useIsMobileViewport()
   const navigate = useNavigate()
-  const base: Shell = (session && PLATFORM[session.role]) ?? (session ? USERS[session.role === 'OWNER' ? 'owner' : 'manager'] : USERS[user])
+  const base: Shell = (session && PLATFORM[session.role]) ?? (session ? USERS[session.role === 'OWNER' ? 'owner' : session.role === 'TECHNICIAN' ? 'technician' : 'manager'] : USERS[user])
   // Outside a session (a page rendered on its own in tests) the demo user of that role stands in; production has none.
-  const person = session ?? demoSessionUser(user === 'owner' ? 'OWNER' : 'MANAGER')
-  const u: Shell = person ? { ...base, name: person.fullName, initials: initialsOf(person.fullName), role: person.role === 'OWNER' ? 'Chủ trại' : person.role === 'MANAGER' ? 'Quản lý' : base.role } : base
+  const person = session ?? demoSessionUser(user === 'owner' ? 'OWNER' : user === 'technician' ? 'TECHNICIAN' : 'MANAGER')
+  const u: Shell = person ? { ...base, name: person.fullName, initials: initialsOf(person.fullName), role: person.role === 'OWNER' ? 'Chủ trại' : person.role === 'MANAGER' ? 'Quản lý' : person.role === 'TECHNICIAN' ? 'Kỹ thuật viên' : base.role } : base
   const platform = Boolean(u.platformRole)
   const [open, setOpen] = useState(false)
   const [farmMenu, setFarmMenu] = useState(false)
@@ -102,11 +113,33 @@ export default function Layout({ title, user = 'owner', children }: { title: str
   const [override, setOverride] = useState<string | null>(null)
   const location = useLocation()
   const careNav = !location.pathname.startsWith('/cattle/') ? undefined : location.pathname.includes('/sinh-san/') ? '/sinh-san' : CARE_TAB_NAV[new URLSearchParams(location.search).get('tab') ?? '']
-  const lit = (to: string, isActive: boolean) => (careNav ? to === careNav : isActive)
+  const lit = (to: string, isActive: boolean) => {
+    if (careNav) return to === careNav
+    if (session?.role === 'TECHNICIAN' && to === '/thuc-an/hom-nay' && location.pathname.startsWith('/thuc-an')) return true
+    return isActive
+  }
   const search = (event: FormEvent) => {
     event.preventDefault()
     const text = query.trim()
     navigate(text ? `${u.searchTo}?q=${encodeURIComponent(text)}` : u.searchTo)
+  }
+  if (session?.role === 'TECHNICIAN' && isMobile) {
+    const rawTitle = override ?? title
+    const mobileTitle = rawTitle.includes('›') ? rawTitle.split('›').pop()!.trim() : rawTitle
+    const mobileBack = location.pathname.startsWith('/thuc-an/')
+      ? '/kt/thuc-an'
+      : location.pathname.startsWith('/tiem-phong/')
+        ? '/tiem-phong'
+        : '/kt'
+    return (
+      <TopbarTitleContext.Provider value={setOverride}>
+        <Suspense fallback={null}>
+          <TechnicianLayout title={mobileTitle} back={mobileBack} wide>
+            {children}
+          </TechnicianLayout>
+        </Suspense>
+      </TopbarTitleContext.Provider>
+    )
   }
   const switchFarm = (farm: SessionFarm) => {
     setFarmMenu(false)
@@ -148,7 +181,7 @@ export default function Layout({ title, user = 'owner', children }: { title: str
                     key={it.to}
                     to={it.to}
                     // Mục cha cùng tiền tố với mục con (Hàng đợi / Ticket được giao) không được sáng cùng lúc.
-                    end={g.items.some((other) => other !== it && other.to.startsWith(`${it.to}/`))}
+                    end={it.to === '/kt' || g.items.some((other) => other !== it && other.to.startsWith(`${it.to}/`))}
                     onClick={() => setOpen(false)}
                     className={({ isActive }) => `${NAV} ${lit(it.to, isActive) ? 'bg-side-active font-semibold text-white' : 'text-side-text'}`}
                   >

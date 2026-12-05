@@ -32,6 +32,7 @@ export default function TechnicianRemindersPage() {
       <Segmented
         value={tab}
         onChange={(v) => setTab(v as Urgency)}
+        className="w-full flex-nowrap [&>button]:min-h-10 [&>button]:flex-1 [&>button]:px-2"
         options={[
           { value: 'OVERDUE', label: `Quá hạn (${count('OVERDUE')})` },
           { value: 'TODAY', label: `Hôm nay (${count('TODAY')})` },
@@ -40,7 +41,7 @@ export default function TechnicianRemindersPage() {
       />
       {shown.length === 0 && <EmptyBlock title="Không có nhắc việc" sub="Chưa có mốc nào trong nhóm này." />}
       {shown.map((item) => (
-        <button key={item.id} type="button" onClick={() => open(item.id)} className="flex w-full cursor-pointer flex-col gap-1 rounded-lg border border-field bg-white px-3.5 py-3 text-left">
+        <button key={item.id} type="button" onClick={() => open(item.id)} className="flex w-full cursor-pointer flex-col gap-1 rounded-2xl border border-field bg-white p-4 text-left active:bg-[#f4f8f5]">
           <span className="flex items-baseline justify-between gap-2">
             <span className="text-[13px] font-semibold text-[#212121]">{item.title}</span>
             <span className="shrink-0 text-[11px] font-semibold text-muted">{dateText(item, data.today, data.timeZone)}</span>
