@@ -121,11 +121,6 @@ abstract class UtSupport {
         }).when(em).persist(any());
     }
 
-    protected <T> T withId(T entity) {
-        ReflectionTestUtils.setField(entity, "id", nextId++);
-        return entity;
-    }
-
     protected static Integer versionOf(Object entity) {
         for (Class<?> c = entity.getClass(); c != null; c = c.getSuperclass()) {
             try {

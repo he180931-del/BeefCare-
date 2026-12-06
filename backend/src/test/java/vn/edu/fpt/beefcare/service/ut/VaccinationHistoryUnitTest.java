@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.service.MessageCodes;
-import vn.edu.fpt.beefcare.service.dto.CareDtos;
 
 /** Sheet "CareReadSvc.vaccinationHistory" – UC-FE09-05 View Vaccination History. */
 class VaccinationHistoryUnitTest extends VaccinationTestBase {

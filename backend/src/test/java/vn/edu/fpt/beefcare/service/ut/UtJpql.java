@@ -27,8 +27,6 @@ final class UtJpql {
     private record Route(String fragment, BiFunction<String, Map<String, Object>, List<?>> rows) {}
 
     private final List<Route> routes = new ArrayList<>();
-    private final List<String> executed = new ArrayList<>();
-    private final List<Map<String, Object>> bound = new ArrayList<>();
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
     UtJpql(EntityManager em) {
@@ -50,28 +48,11 @@ final class UtJpql {
         return this;
     }
 
-    /** Texts of the queries the service ran, in order. */
-    List<String> executed() {
-        return executed;
-    }
-
-    /** Parameters bound to the last executed query whose text contains {@code fragment}. */
-    Map<String, Object> lastParams(String fragment) {
-        for (int i = executed.size() - 1; i >= 0; i--) {
-            if (executed.get(i).contains(fragment)) {
-                return bound.get(i);
-            }
-        }
-        throw new AssertionError("No query containing: " + fragment);
-    }
-
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private TypedQuery<?> query(String jpql) {
         Route route = routes.stream().filter(r -> jpql.contains(r.fragment())).findFirst()
             .orElseThrow(() -> new AssertionError("Unexpected query: " + jpql));
-        executed.add(jpql);
         Map<String, Object> params = new HashMap<>();
-        bound.add(params);
         int[] max = { Integer.MAX_VALUE };
         TypedQuery q = mock(TypedQuery.class, RETURNS_SELF);
         when(q.setParameter(anyString(), any())).thenAnswer(inv -> {

@@ -278,8 +278,4 @@ abstract class VaccinationTestBase extends HerdSupport {
     protected Integer vaccinationVersion(Long id) {
         return versionOf(vaccinationById(id));
     }
-
-    protected LocalDate due(int days) {
-        return TODAY.plusDays(days);
-    }
 }
