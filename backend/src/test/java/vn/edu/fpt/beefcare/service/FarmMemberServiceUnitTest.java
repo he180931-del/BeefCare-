@@ -3,8 +3,6 @@ package vn.edu.fpt.beefcare.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -15,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,14 +35,15 @@ import vn.edu.fpt.beefcare.repository.FarmMembershipChangeRepository;
 import vn.edu.fpt.beefcare.repository.FarmMembershipRepository;
 import vn.edu.fpt.beefcare.repository.FarmRepository;
 import vn.edu.fpt.beefcare.service.dto.MembershipDtos.MemberChange;
+import vn.edu.fpt.beefcare.service.dto.MembershipDtos.MemberCounts;
 import vn.edu.fpt.beefcare.service.dto.MembershipDtos.MemberList;
 import vn.edu.fpt.beefcare.service.dto.MembershipDtos.MemberView;
 import vn.edu.fpt.beefcare.service.email.ActionLinkSigner;
 
 /**
- * Unit tests (Mockito, no Spring context, no database) for the main functions of UC-FE03-05 and UC-FE03-06:
- * {@link FarmMembershipService#listMembers} and {@link FarmMembershipService#changeMember}. The farm clock is fixed at
- * 17:00 UTC, which is already the next day in UTC+7.
+ * Unit tests (Mockito, no Spring context, no database) for UC-FE03-04 {@link FarmMembershipService#listMembers} and
+ * {@link FarmMembershipService#changeMember}. The farm clock is fixed at 17:00 UTC, which is already the next day in
+ * UTC+7. Every method is one UTCID column of the DucNV Report 5.1 workbook.
  */
 @ExtendWith(MockitoExtension.class)
 class FarmMemberServiceUnitTest {
@@ -99,7 +99,17 @@ class FarmMemberServiceUnitTest {
         return membership;
     }
 
-    // ------------------------------------------------------------------ UC-FE03-05 listMembers()
+    private static DomainException domainError(Throwable error) {
+        assertThat(error).isInstanceOf(DomainException.class);
+        return (DomainException) error;
+    }
+
+    private static void assertError(Throwable error, String code, HttpStatus status) {
+        assertThat(domainError(error).getCode()).isEqualTo(code);
+        assertThat(domainError(error).getStatus()).isEqualTo(status);
+    }
+
+    // ================================================================== listMembers() — UC-FE03-04
 
     private List<FarmMembership> mixedFarm() {
         List<FarmMembership> rows = new ArrayList<>();
@@ -114,43 +124,45 @@ class FarmMemberServiceUnitTest {
         when(access.require(FARM_ID, FarmAction.VIEW_MEMBERS)).thenReturn(new FarmContext(farm, owner, role));
     }
 
+    private static Map<String, List<String>> actionsByName(MemberList list) {
+        Map<String, List<String>> actions = new HashMap<>();
+        list.items().forEach(row -> actions.put(row.fullName(), row.actions()));
+        return actions;
+    }
+
     @Test
-    void tc0359TheOwnerSeesEveryMemberByVietnameseNameWithD29CountsAndRowActions() {
+    void listMembers_UTCID01_theOwnerSeesEveryMemberByVietnameseNameWithCountsAndRowActions() {
         caller(FarmRole.OWNER);
         when(memberships.findWithUserByFarmId(FARM_ID)).thenReturn(mixedFarm());
 
         MemberList list = service.listMembers(FARM_ID);
 
         assertThat(list.farmName()).isEqualTo("Trai Ba Vi");
-        assertThat(list.items()).extracting(MemberView::fullName)
-            .containsExactly("Đặng Văn An", "Le Van Cuong", "Nguyen Van Duc", "Tran Thi Binh");
-        assertThat(list.counts().all()).isEqualTo(4);
-        assertThat(list.counts().managers()).isEqualTo(1);
-        assertThat(list.counts().technicians()).isEqualTo(1);
-        assertThat(list.counts().inactive()).isEqualTo(1);
-        Map<String, List<String>> actions = new java.util.HashMap<>();
-        list.items().forEach(row -> actions.put(row.fullName(), row.actions()));
+        assertThat(list.timeZone()).isEqualTo("Asia/Ho_Chi_Minh");
+        assertThat(list.serviceStatus()).isEqualTo("ACTIVE");
+        assertThat(list.items()).extracting(MemberView::fullName).containsExactly("Đặng Văn An", "Le Van Cuong", "Nguyen Van Duc", "Tran Thi Binh");
+        assertThat(list.counts()).isEqualTo(new MemberCounts(4, 1, 1, 1L));
+        Map<String, List<String>> actions = actionsByName(list);
         assertThat(actions.get("Nguyen Van Duc")).isEmpty();
         assertThat(actions.get("Tran Thi Binh")).containsExactly("CHANGE_ROLE", "DEACTIVATE");
+        assertThat(actions.get("Đặng Văn An")).containsExactly("CHANGE_ROLE", "DEACTIVATE");
         assertThat(actions.get("Le Van Cuong")).containsExactly("REACTIVATE");
     }
 
     @Test
-    void tc0325AManagerSeesOnlyActiveMembersWithoutActionsOrAnInactiveCount() {
+    void listMembers_UTCID02_aManagerSeesOnlyActiveMembersWithoutActionsOrAnInactiveCount() {
         caller(FarmRole.MANAGER);
         when(memberships.findWithUserByFarmId(FARM_ID)).thenReturn(mixedFarm());
 
         MemberList list = service.listMembers(FARM_ID);
 
         assertThat(list.items()).extracting(MemberView::status).containsOnly("ACTIVE");
-        assertThat(list.items()).hasSize(3);
-        assertThat(list.items()).allSatisfy(row -> assertThat(row.actions()).isEmpty());
-        assertThat(list.counts().all()).isEqualTo(3);
-        assertThat(list.counts().inactive()).isNull();
+        assertThat(list.items()).hasSize(3).allSatisfy(row -> assertThat(row.actions()).isEmpty());
+        assertThat(list.counts()).isEqualTo(new MemberCounts(3, 1, 1, null));
     }
 
     @Test
-    void tc0360OnAFarmThatIsNotActiveTheOwnerCanOnlyDeactivate() {
+    void listMembers_UTCID03_onAFarmThatIsNotActiveTheOwnerCanOnlyDeactivate() {
         farm.setServiceStatus("EXPIRED");
         caller(FarmRole.OWNER);
         when(memberships.findWithUserByFarmId(FARM_ID)).thenReturn(mixedFarm());
@@ -158,44 +170,73 @@ class FarmMemberServiceUnitTest {
         MemberList list = service.listMembers(FARM_ID);
 
         assertThat(list.serviceStatus()).isEqualTo("EXPIRED");
-        Map<String, List<String>> actions = new java.util.HashMap<>();
-        list.items().forEach(row -> actions.put(row.fullName(), row.actions()));
+        Map<String, List<String>> actions = actionsByName(list);
         assertThat(actions.get("Tran Thi Binh")).containsExactly("DEACTIVATE");
         assertThat(actions.get("Le Van Cuong")).isEmpty();
+        assertThat(actions.get("Nguyen Van Duc")).isEmpty();
     }
 
     @Test
-    void tc0326ATechnicianIsRefusedBeforeTheMembersAreRead() {
-        when(access.require(FARM_ID, FarmAction.VIEW_MEMBERS)).thenThrow(DomainException.forbidden(MessageCodes.COM_01));
-
-        assertThatThrownBy(() -> service.listMembers(FARM_ID))
-            .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getCode()).isEqualTo(MessageCodes.COM_01));
-        verifyNoInteractions(memberships);
-    }
-
-    @Test
-    void tcDuc030501AMemberWithoutANameSortsByEmailAndEqualNamesFallBackToEmailThenId() {
+    void listMembers_UTCID04_aMemberWithoutANameSortsByEmailAndEqualNamesFallBackToEmailThenId() {
         caller(FarmRole.OWNER);
         List<FarmMembership> rows = new ArrayList<>();
         rows.add(membership(7L, user(31L, "Hoa", "z@x.vn"), "MANAGER", "ACTIVE"));
         rows.add(membership(6L, user(32L, "hoa", "b@x.vn"), "MANAGER", "ACTIVE"));
         rows.add(membership(5L, user(33L, " ", "c@x.vn"), "TECHNICIAN", "ACTIVE"));
+        rows.add(membership(9L, user(34L, null, "d@x.vn"), "TECHNICIAN", "ACTIVE"));
+        rows.add(membership(8L, user(35L, "Hoa", "Z@x.vn"), "TECHNICIAN", "ACTIVE"));
         when(memberships.findWithUserByFarmId(FARM_ID)).thenReturn(rows);
 
-        assertThat(service.listMembers(FARM_ID).items()).extracting(MemberView::email).containsExactly("c@x.vn", "b@x.vn", "z@x.vn");
+        assertThat(service.listMembers(FARM_ID).items()).extracting(MemberView::id).containsExactly(5L, 9L, 6L, 7L, 8L);
     }
 
     @Test
-    void tc0362JoinedAtIsTheMembershipCreationInstantNotTheLastEffectiveDate() {
+    void listMembers_UTCID05_joinedAtIsTheMembershipCreationInstantNotTheLastEffectiveDate() {
         caller(FarmRole.OWNER);
         FarmMembership manager = membership(2L, user(21L, "Tran Thi Binh", "binh@x.vn"), "MANAGER", "ACTIVE");
         manager.setEffectiveDate(LocalDate.of(2026, 11, 20));
         when(memberships.findWithUserByFarmId(FARM_ID)).thenReturn(List.of(manager));
 
-        assertThat(service.listMembers(FARM_ID).items().get(0).joinedAt()).isEqualTo(Instant.parse("2026-10-01T02:00:02Z"));
+        MemberView row = service.listMembers(FARM_ID).items().get(0);
+
+        assertThat(row).isEqualTo(new MemberView(2L, 21L, "Tran Thi Binh", "binh@x.vn", "MANAGER", "ACTIVE",
+            Instant.parse("2026-10-01T02:00:02Z"), 2, List.of("CHANGE_ROLE", "DEACTIVATE")));
     }
 
-    // ------------------------------------------------------------------ UC-FE03-06 changeMember()
+    @Test
+    void listMembers_UTCID06_aFarmWithoutMembershipsGivesAnEmptyListAndZeroCounts() {
+        caller(FarmRole.OWNER);
+        when(memberships.findWithUserByFarmId(FARM_ID)).thenReturn(List.of());
+
+        MemberList list = service.listMembers(FARM_ID);
+
+        assertThat(list.items()).isEmpty();
+        assertThat(list.counts()).isEqualTo(new MemberCounts(0, 0, 0, 0L));
+    }
+
+    @Test
+    void listMembers_UTCID07_aTechnicianIsRefusedBeforeTheMembersAreRead() {
+        when(access.require(FARM_ID, FarmAction.VIEW_MEMBERS)).thenThrow(DomainException.forbidden(MessageCodes.COM_01));
+
+        assertThatThrownBy(() -> service.listMembers(FARM_ID)).satisfies(error -> assertError(error, MessageCodes.COM_01, HttpStatus.FORBIDDEN));
+        verifyNoInteractions(memberships);
+    }
+
+    @Test
+    void listMembers_UTCID08_aFarmWithOnlyTheOwnerRowGivesOneRowWithoutActions() {
+        caller(FarmRole.OWNER);
+        when(memberships.findWithUserByFarmId(FARM_ID)).thenReturn(List.of(membership(1L, owner, "OWNER", "ACTIVE")));
+
+        MemberList list = service.listMembers(FARM_ID);
+
+        assertThat(list.items()).singleElement().satisfies(row -> {
+            assertThat(row.role()).isEqualTo("OWNER");
+            assertThat(row.actions()).isEmpty();
+        });
+        assertThat(list.counts()).isEqualTo(new MemberCounts(1, 0, 0, 0L));
+    }
+
+    // ================================================================== changeMember() — UC-FE03-04
 
     private FarmMembership target;
 
@@ -209,133 +250,235 @@ class FarmMemberServiceUnitTest {
         return new MemberChange(action, role, date, reason, version);
     }
 
-    private void nothingWritten() {
+    private void assertNothingWritten(String role, String status) {
+        if (target != null) {
+            assertThat(target.getRole()).isEqualTo(role);
+            assertThat(target.getStatus()).isEqualTo(status);
+        }
         verify(changes, never()).save(any());
         verify(memberships, never()).flush();
         verifyNoInteractions(audit);
     }
 
-    @Test
-    void tc0320ChangingAManagerToTechnicianStoresTheRoleHistoryWithDateReasonAndAudit() {
-        ownerChanges("MANAGER", "ACTIVE");
+    private FarmMembershipChange savedHistory() {
         ArgumentCaptor<FarmMembershipChange> history = ArgumentCaptor.forClass(FarmMembershipChange.class);
+        verify(changes).save(history.capture());
+        return history.getValue();
+    }
 
-        MemberView view = service.changeMember(FARM_ID, 53L, change(" change_role ", "TECHNICIAN", TODAY, "  Doi ca lam viec  ", 2));
+    private void assertRejected(MemberChange request, String code, HttpStatus status, String field) {
+        assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, request)).satisfies(error -> {
+            assertError(error, code, status);
+            if (field != null) assertThat(domainError(error).getParams()).containsEntry("field", field);
+        });
+    }
+
+    @Test
+    void changeMember_UTCID01_changingAManagerToTechnicianStoresTheRoleHistoryWithDateReasonAndAudit() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        MemberView view = service.changeMember(FARM_ID, 53L, change(" change_role ", " technician ", TODAY, "  Doi ca lam viec  ", 2));
 
         assertThat(target.getRole()).isEqualTo("TECHNICIAN");
+        assertThat(target.getStatus()).isEqualTo("ACTIVE");
         assertThat(target.getEffectiveDate()).isEqualTo(TODAY);
         assertThat(target.getChangeReason()).isEqualTo("Doi ca lam viec");
-        verify(changes).save(history.capture());
-        assertThat(history.getValue().getAction()).isEqualTo("CHANGE_ROLE");
-        assertThat(history.getValue().getRoleBefore()).isEqualTo("MANAGER");
-        assertThat(history.getValue().getRoleAfter()).isEqualTo("TECHNICIAN");
-        assertThat(history.getValue().getReason()).isEqualTo("Doi ca lam viec");
-        assertThat(history.getValue().getChangedBy()).isSameAs(owner);
-        assertThat(history.getValue().getChangedAt()).isEqualTo(NOW);
-        verify(audit).log(any(FarmContext.class), eq("MEMBER_CHANGE_ROLE"), eq("FarmMembership"), eq(53L), eq(Map.of(
-            "roleBefore", "MANAGER", "roleAfter", "TECHNICIAN", "statusBefore", "ACTIVE", "statusAfter", "ACTIVE", "effectiveDate", "2026-11-27")));
+        FarmMembershipChange history = savedHistory();
+        assertThat(history.getAction()).isEqualTo("CHANGE_ROLE");
+        assertThat(history.getRoleBefore()).isEqualTo("MANAGER");
+        assertThat(history.getRoleAfter()).isEqualTo("TECHNICIAN");
+        assertThat(history.getReason()).isEqualTo("Doi ca lam viec");
+        assertThat(history.getChangedBy()).isSameAs(owner);
+        assertThat(history.getChangedAt()).isEqualTo(NOW);
+        verify(audit).log(any(FarmContext.class), org.mockito.ArgumentMatchers.eq("MEMBER_CHANGE_ROLE"), org.mockito.ArgumentMatchers.eq("FarmMembership"),
+            org.mockito.ArgumentMatchers.eq(53L), org.mockito.ArgumentMatchers.eq(Map.of(
+                "roleBefore", "MANAGER", "roleAfter", "TECHNICIAN", "statusBefore", "ACTIVE", "statusAfter", "ACTIVE", "effectiveDate", "2026-11-27")));
+        verify(memberships).flush();
+        assertThat(view.role()).isEqualTo("TECHNICIAN");
         assertThat(view.actions()).containsExactly("CHANGE_ROLE", "DEACTIVATE");
     }
 
     @Test
-    void tcDuc030601DeactivateAndReactivateSwitchTheStatusAndKeepTheRole() {
+    void changeMember_UTCID02_deactivatingWithTodayInUtcPlus7AndAFiveCharacterReasonIsAccepted() {
         ownerChanges("TECHNICIAN", "ACTIVE");
-
-        assertThat(service.changeMember(FARM_ID, 53L, change("DEACTIVATE", null, TODAY, "Nghi viec", 2)).status()).isEqualTo("INACTIVE");
-        target.setVersion(2);
-        MemberView back = service.changeMember(FARM_ID, 53L, change("REACTIVATE", null, TODAY, "Quay lai lam", 2));
-
-        assertThat(back.status()).isEqualTo("ACTIVE");
-        assertThat(back.role()).isEqualTo("TECHNICIAN");
-        verify(audit).log(any(FarmContext.class), eq("MEMBER_DEACTIVATE"), any(), eq(53L), any());
-        verify(audit).log(any(FarmContext.class), eq("MEMBER_REACTIVATE"), any(), eq(53L), any());
-    }
-
-    @Test
-    void tc0319TheOwnerMembershipCannotBeChangedAndGetsMsgCom01() {
-        when(access.require(FARM_ID, FarmAction.VIEW_FARM_INFORMATION)).thenReturn(new FarmContext(farm, owner, FarmRole.OWNER));
-        when(memberships.lockByIdAndFarmId(1L, FARM_ID)).thenReturn(Optional.of(membership(1L, owner, "OWNER", "ACTIVE")));
-
-        assertThatThrownBy(() -> service.changeMember(FARM_ID, 1L, change("DEACTIVATE", null, TODAY, "x", 2)))
-            .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getCode()).isEqualTo(MessageCodes.COM_01));
-        nothingWritten();
-    }
-
-    @Test
-    void tc0371AnUnchangedRoleOrStatusGetsMsgFe0320EvenWithAnOutdatedVersion() {
-        ownerChanges("MANAGER", "ACTIVE");
-        assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, change("CHANGE_ROLE", "MANAGER", TODAY, "Giu nguyen", 1)))
-            .isInstanceOfSatisfying(DomainException.class, error -> {
-                assertThat(error.getCode()).isEqualTo(MessageCodes.FE03_20);
-                assertThat(error.getParams()).containsEntry("value", "role").containsEntry("target", "binh@x.vn");
-            });
-        target.setStatus("INACTIVE");
-        assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, change("DEACTIVATE", null, TODAY, "Ngung lan hai", 1)))
-            .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getParams()).containsEntry("value", "status"));
-        nothingWritten();
-    }
-
-    @Test
-    void tc0370ReasonAndDateRulesUseTheFarmTodayInUtcPlus7() {
-        ownerChanges("MANAGER", "ACTIVE");
-        Map<String, MemberChange> invalid = new java.util.LinkedHashMap<>();
-        invalid.put(MessageCodes.COM_07, change("DEACTIVATE", null, TODAY.plusDays(1), "Ngung viec", 2));
-        invalid.put(MessageCodes.COM_06, change("DEACTIVATE", null, TODAY, "   ", 2));
-        invalid.put(MessageCodes.COM_10 + " long", change("DEACTIVATE", null, TODAY, "R".repeat(501), 2));
-        invalid.put(MessageCodes.COM_10 + " short", change("DEACTIVATE", null, TODAY, "a b c d", 2));
-        invalid.put(MessageCodes.COM_06 + " role", change("CHANGE_ROLE", " ", TODAY, "Doi vai tro", 2));
-        invalid.forEach((code, request) -> assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, request))
-            .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getCode()).isEqualTo(code.split(" ")[0])));
-        nothingWritten();
-    }
-
-    @Test
-    void tcDuc030602TodayInUtcPlus7AndAFiveCharacterReasonAreAccepted() {
-        ownerChanges("MANAGER", "ACTIVE");
 
         MemberView view = service.changeMember(FARM_ID, 53L, change("DEACTIVATE", null, TODAY, " a b c d e ", 2));
 
         assertThat(view.status()).isEqualTo("INACTIVE");
+        assertThat(view.role()).isEqualTo("TECHNICIAN");
+        assertThat(view.actions()).containsExactly("REACTIVATE");
         assertThat(target.getChangeReason()).isEqualTo("a b c d e");
+        assertThat(savedHistory().getStatusAfter()).isEqualTo("INACTIVE");
+        verify(audit).log(any(FarmContext.class), org.mockito.ArgumentMatchers.eq("MEMBER_DEACTIVATE"), org.mockito.ArgumentMatchers.eq("FarmMembership"),
+            org.mockito.ArgumentMatchers.eq(53L), any());
     }
 
     @Test
-    void tc0323OnAnExpiredFarmDeactivateIsAllowedButChangeRoleAndReactivateGetMsgFe0304() {
+    void changeMember_UTCID03_reactivatingAnInactiveMemberRestoresActiveAndKeepsTheRole() {
+        ownerChanges("TECHNICIAN", "INACTIVE");
+
+        MemberView view = service.changeMember(FARM_ID, 53L, change("REACTIVATE", null, TODAY.minusDays(1), "Quay lai lam", 2));
+
+        assertThat(view.status()).isEqualTo("ACTIVE");
+        assertThat(view.role()).isEqualTo("TECHNICIAN");
+        assertThat(target.getEffectiveDate()).isEqualTo(TODAY.minusDays(1));
+        assertThat(savedHistory().getAction()).isEqualTo("REACTIVATE");
+        verify(audit).log(any(FarmContext.class), org.mockito.ArgumentMatchers.eq("MEMBER_REACTIVATE"), org.mockito.ArgumentMatchers.eq("FarmMembership"),
+            org.mockito.ArgumentMatchers.eq(53L), any());
+    }
+
+    @Test
+    void changeMember_UTCID04_onAnExpiredFarmTheOwnerCanStillDeactivateAMember() {
         farm.setServiceStatus("EXPIRED");
         ownerChanges("MANAGER", "ACTIVE");
 
-        assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, change("CHANGE_ROLE", "TECHNICIAN", TODAY, "Doi vai tro", 2)))
-            .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getCode()).isEqualTo(MessageCodes.FE03_04));
-        assertThat(service.changeMember(FARM_ID, 53L, change("DEACTIVATE", null, TODAY, "Ngung viec", 2)).actions()).isEmpty();
-        target.setVersion(2);
-        assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, change("REACTIVATE", null, TODAY, "Quay lai", 2)))
-            .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getCode()).isEqualTo(MessageCodes.FE03_04));
-        assertThat(target.getStatus()).isEqualTo("INACTIVE");
+        MemberView view = service.changeMember(FARM_ID, 53L, change("DEACTIVATE", null, TODAY, "Ngung viec", 2));
+
+        assertThat(view.status()).isEqualTo("INACTIVE");
+        assertThat(view.actions()).isEmpty();
     }
 
     @Test
-    void tc0369AMembershipOfAnotherFarmGetsMsgCom08AndANonOwnerGetsMsgCom01() {
-        when(access.require(FARM_ID, FarmAction.VIEW_FARM_INFORMATION)).thenReturn(new FarmContext(farm, owner, FarmRole.OWNER));
-        when(memberships.lockByIdAndFarmId(anyLong(), eq(FARM_ID))).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.changeMember(FARM_ID, 999L, change("DEACTIVATE", null, TODAY, "Ngung viec", 2)))
-            .isInstanceOfSatisfying(DomainException.class, error -> {
-                assertThat(error.getCode()).isEqualTo(MessageCodes.COM_08);
-                assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
-            });
-
-        when(access.require(FARM_ID, FarmAction.VIEW_FARM_INFORMATION)).thenThrow(DomainException.forbidden(MessageCodes.COM_01));
-        assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, change("DEACTIVATE", null, TODAY, "x", 2)))
-            .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getCode()).isEqualTo(MessageCodes.COM_01));
-        nothingWritten();
-    }
-
-    @Test
-    void tcDuc030603AnOutdatedVersionGetsMsgCom05AndNothingIsWritten() {
+    void changeMember_UTCID05_anEffectiveDateAfterTheFarmTodayGetsMsgCom07() {
         ownerChanges("MANAGER", "ACTIVE");
 
-        assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, change("CHANGE_ROLE", "TECHNICIAN", TODAY, "Doi vai tro", 1)))
-            .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getCode()).isEqualTo(MessageCodes.COM_05));
-        assertThat(target.getRole()).isEqualTo("MANAGER");
-        nothingWritten();
+        assertRejected(change("DEACTIVATE", null, TODAY.plusDays(1), "Ngung viec", 2), MessageCodes.COM_07, HttpStatus.BAD_REQUEST, "effectiveDate");
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID06_aBlankReasonGetsMsgCom06() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertRejected(change("DEACTIVATE", null, TODAY, "   ", 2), MessageCodes.COM_06, HttpStatus.BAD_REQUEST, "reason");
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID07_aReasonOfFiveHundredAndOneCharactersGetsMsgCom10() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertRejected(change("DEACTIVATE", null, TODAY, "R".repeat(501), 2), MessageCodes.COM_10, HttpStatus.BAD_REQUEST, "reason");
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID08_aReasonWithOnlyFourVisibleCharactersGetsMsgCom10() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertRejected(change("DEACTIVATE", null, TODAY, "a b c d", 2), MessageCodes.COM_10, HttpStatus.BAD_REQUEST, "reason");
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID09_changingToTheOwnerRoleGetsMsgCom10() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertRejected(change("CHANGE_ROLE", "OWNER", TODAY, "Doi vai tro", 2), MessageCodes.COM_10, HttpStatus.BAD_REQUEST, "role");
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID10_changingTheRoleOfAnInactiveMemberGetsMsgCom10() {
+        ownerChanges("MANAGER", "INACTIVE");
+
+        assertRejected(change("CHANGE_ROLE", "TECHNICIAN", TODAY, "Doi vai tro", 2), MessageCodes.COM_10, HttpStatus.BAD_REQUEST, "action");
+        assertNothingWritten("MANAGER", "INACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID11_changingTheRoleOnAnExpiredFarmGetsMsgFe0304() {
+        farm.setServiceStatus("EXPIRED");
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertRejected(change("CHANGE_ROLE", "TECHNICIAN", TODAY, "Doi vai tro", 2), MessageCodes.FE03_04, HttpStatus.FORBIDDEN, null);
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID12_anUnchangedRoleGetsMsgFe0320EvenWithAnOutdatedVersion() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, change("CHANGE_ROLE", "MANAGER", TODAY, "Giu nguyen", 1))).satisfies(error -> {
+            assertError(error, MessageCodes.FE03_20, HttpStatus.CONFLICT);
+            assertThat(domainError(error).getParams()).containsEntry("value", "role").containsEntry("target", "binh@x.vn");
+        });
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID13_anOutdatedVersionGetsMsgCom05() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, change("CHANGE_ROLE", "TECHNICIAN", TODAY, "Doi vai tro", 1))).satisfies(error -> {
+            assertError(error, MessageCodes.COM_05, HttpStatus.CONFLICT);
+            assertThat(domainError(error).getParams()).containsEntry("expected", 1).containsEntry("actual", 2);
+        });
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID14_theOwnerMembershipCannotBeChangedAndGetsMsgCom01() {
+        when(access.require(FARM_ID, FarmAction.VIEW_FARM_INFORMATION)).thenReturn(new FarmContext(farm, owner, FarmRole.OWNER));
+        FarmMembership ownerRow = membership(1L, owner, "OWNER", "ACTIVE");
+        when(memberships.lockByIdAndFarmId(1L, FARM_ID)).thenReturn(Optional.of(ownerRow));
+
+        assertThatThrownBy(() -> service.changeMember(FARM_ID, 1L, change("DEACTIVATE", null, TODAY, "Ngung viec", 2)))
+            .satisfies(error -> assertError(error, MessageCodes.COM_01, HttpStatus.FORBIDDEN));
+        assertThat(ownerRow.getStatus()).isEqualTo("ACTIVE");
+        assertNothingWritten(null, null);
+    }
+
+    @Test
+    void changeMember_UTCID15_aMembershipOfAnotherFarmGetsMsgCom08() {
+        when(access.require(FARM_ID, FarmAction.VIEW_FARM_INFORMATION)).thenReturn(new FarmContext(farm, owner, FarmRole.OWNER));
+        when(memberships.lockByIdAndFarmId(999L, FARM_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.changeMember(FARM_ID, 999L, change("DEACTIVATE", null, TODAY, "Ngung viec", 2)))
+            .satisfies(error -> assertError(error, MessageCodes.COM_08, HttpStatus.NOT_FOUND));
+        assertNothingWritten(null, null);
+    }
+
+    @Test
+    void changeMember_UTCID16_anUnknownActionGetsMsgCom10() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertRejected(change("PROMOTE", null, TODAY, "Doi vai tro", 2), MessageCodes.COM_10, HttpStatus.BAD_REQUEST, "action");
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID17_aRoleChangeWithoutARoleGetsMsgCom06() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertRejected(change("CHANGE_ROLE", null, TODAY, "Doi vai tro", 2), MessageCodes.COM_06, HttpStatus.BAD_REQUEST, "role");
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID18_deactivatingAnInactiveMemberGetsMsgFe0320ForTheStatus() {
+        ownerChanges("MANAGER", "INACTIVE");
+
+        assertThatThrownBy(() -> service.changeMember(FARM_ID, 53L, change("DEACTIVATE", null, TODAY, "Ngung viec", 2))).satisfies(error -> {
+            assertError(error, MessageCodes.FE03_20, HttpStatus.CONFLICT);
+            assertThat(domainError(error).getParams()).containsEntry("value", "status").containsEntry("target", "binh@x.vn");
+        });
+        assertNothingWritten("MANAGER", "INACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID19_noBreakSpacesAreNotVisibleCharactersOfTheReason() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertRejected(change("DEACTIVATE", null, TODAY, "a\u00A0b\u00A0c\u00A0d", 2), MessageCodes.COM_10, HttpStatus.BAD_REQUEST, "reason");
+        assertNothingWritten("MANAGER", "ACTIVE");
+    }
+
+    @Test
+    void changeMember_UTCID20_aRoleOutsideManagerAndTechnicianGetsMsgCom10() {
+        ownerChanges("MANAGER", "ACTIVE");
+
+        assertRejected(change("CHANGE_ROLE", "SUPERVISOR", TODAY, "Doi vai tro", 2), MessageCodes.COM_10, HttpStatus.BAD_REQUEST, "role");
+        assertNothingWritten("MANAGER", "ACTIVE");
     }
 }

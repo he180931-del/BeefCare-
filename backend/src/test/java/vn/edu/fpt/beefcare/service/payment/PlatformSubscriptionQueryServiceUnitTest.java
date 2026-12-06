@@ -2,6 +2,7 @@ package vn.edu.fpt.beefcare.service.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -19,7 +20,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import vn.edu.fpt.beefcare.domain.AppUser;
 import vn.edu.fpt.beefcare.domain.Farm;
 import vn.edu.fpt.beefcare.domain.Payment;
@@ -43,9 +44,9 @@ import vn.edu.fpt.beefcare.service.payment.PlatformSubscriptionQueryService.Page
 import vn.edu.fpt.beefcare.service.payment.PlatformSubscriptionQueryService.SubscriptionRow;
 
 /**
- * Unit tests (Mockito, no Spring context, no database) for the main function of UC-FE19-04:
- * {@link PlatformSubscriptionQueryService#subscriptions}. The JPQL queries are mocked; the test checks the parameters the
- * service binds and how it derives each row at one fixed read time.
+ * Unit tests (Mockito, no Spring context, no database) for UC-FE02-04 {@link PlatformSubscriptionQueryService#subscriptions}
+ * (SCR-61). The JPQL queries are mocked: each test checks the filter text and parameters the service binds, or how it derives
+ * the rows at one fixed read time. Every method is one UTCID column of the DucNV Report 5.1 workbook.
  */
 @ExtendWith(MockitoExtension.class)
 class PlatformSubscriptionQueryServiceUnitTest {
@@ -59,7 +60,6 @@ class PlatformSubscriptionQueryServiceUnitTest {
     private PlatformSubscriptionQueryService service;
     private TypedQuery<Long> count;
     private TypedQuery<Farm> farms;
-    private TypedQuery<Payment> paid;
     private long nextId = 1;
 
     @BeforeEach
@@ -82,11 +82,17 @@ class PlatformSubscriptionQueryServiceUnitTest {
         when(farms.setMaxResults(anyInt())).thenReturn(farms);
         when(farms.getResultList()).thenReturn(page);
         if (!page.isEmpty()) {
-            paid = mock(TypedQuery.class);
+            TypedQuery<Payment> paid = mock(TypedQuery.class);
             when(em.createQuery(anyString(), eq(Payment.class))).thenReturn(paid);
-            when(paid.setParameter(eq("ids"), org.mockito.ArgumentMatchers.any())).thenReturn(paid);
+            when(paid.setParameter(eq("ids"), any())).thenReturn(paid);
             when(paid.getResultList()).thenReturn(paidRows);
         }
+    }
+
+    private String countJpql() {
+        ArgumentCaptor<String> jpql = ArgumentCaptor.forClass(String.class);
+        verify(em).createQuery(jpql.capture(), eq(Long.class));
+        return jpql.getValue();
     }
 
     private static Farm farm(long id, String name, String status) {
@@ -111,42 +117,16 @@ class PlatformSubscriptionQueryServiceUnitTest {
         return payment;
     }
 
-    @Test
-    void tc1950OnlyAnActivePlatformManagerCanReadTheSubscriptions() {
-        when(platformAccess.requireRole(PlatformRole.PM)).thenThrow(DomainException.forbidden(MessageCodes.COM_01));
-
-        assertThatThrownBy(() -> service.subscriptions(null, null, null, null, null, 0, 20))
-            .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getCode()).isEqualTo(MessageCodes.COM_01));
-        verifyNoInteractions(em, facts);
+    private static void assertInvalid(Runnable call, String code, String field) {
+        assertThatThrownBy(call::run).isInstanceOfSatisfying(DomainException.class, error -> {
+            assertThat(error.getCode()).isEqualTo(code);
+            assertThat(error.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(error.getParams()).containsEntry("field", field);
+        });
     }
 
     @Test
-    void tc1954InvalidInputGetsMsgCom10WithItsFieldAndAReversedEndRangeGetsMsgCom11() {
-        signedInAsPm();
-        LocalDate day = LocalDate.of(2027, 1, 1);
-        Map<String, Runnable> calls = new LinkedHashMap<>();
-        calls.put("q", () -> service.subscriptions("x".repeat(101), null, null, null, null, 0, 20));
-        calls.put("coverage", () -> service.subscriptions(null, "SOME", null, null, null, 0, 20));
-        calls.put("serviceStatus", () -> service.subscriptions(null, null, "DELETED", null, null, 0, 20));
-        calls.put("sort", () -> service.subscriptions(null, null, null, null, null, "farmName", "desc", 0, 20));
-        calls.put("dir", () -> service.subscriptions(null, null, null, null, null, "confirmedUntil", "DESC", 0, 20));
-        calls.put("size", () -> service.subscriptions(null, null, null, null, null, 0, 101));
-        calls.put("page", () -> service.subscriptions(null, null, null, null, null, Integer.MAX_VALUE / 20 + 1, 20));
-        calls.forEach((field, call) -> assertThatThrownBy(call::run)
-            .isInstanceOfSatisfying(DomainException.class, error -> {
-                assertThat(error.getCode()).isEqualTo(MessageCodes.COM_10);
-                assertThat(error.getParams()).containsEntry("field", field);
-            }));
-        assertThatThrownBy(() -> service.subscriptions(null, null, null, day.plusDays(1), day, 0, 20))
-            .isInstanceOfSatisfying(DomainException.class, error -> {
-                assertThat(error.getCode()).isEqualTo(MessageCodes.COM_11);
-                assertThat(error.getParams()).containsEntry("field", "endTo");
-            });
-        verifyNoInteractions(em);
-    }
-
-    @Test
-    void tc1951EachRowDerivesItsServiceStatusAndCurrentPeriodAtTheReadTime() {
+    void subscriptions_UTCID01_eachRowDerivesItsServiceStatusAndCurrentPeriodAtTheReadTime() {
         signedInAsPm();
         Farm active = farm(1L, "Trai A", "ACTIVE");
         Farm lapsed = farm(2L, "Trai B", "ACTIVE");
@@ -164,21 +144,70 @@ class PlatformSubscriptionQueryServiceUnitTest {
 
         Page<SubscriptionRow> page = service.subscriptions(null, null, null, null, null, 0, 20);
 
-        assertThat(page.items()).extracting(SubscriptionRow::serviceStatus).containsExactly("ACTIVE", "EXPIRED", "PENDING_PAYMENT", "SUSPENDED");
-        SubscriptionRow first = page.items().get(0);
-        assertThat(first.currentStart()).isEqualTo(current.getPurchasedStart());
-        assertThat(first.currentEnd()).isEqualTo(current.getPurchasedEnd());
-        assertThat(first.confirmedUntil()).isEqualTo(next.getPurchasedEnd());
-        assertThat(first.paymentCodes()).containsExactlyInAnyOrder(current.getQuoteRef(), next.getQuoteRef());
-        assertThat(first.ownerEmail()).isEqualTo("owner@x.vn");
-        assertThat(page.items().get(1).currentEnd()).isNull();
-        assertThat(page.items().get(2).confirmedUntil()).isNull();
-        assertThat(page.items().get(3).currentEnd()).isEqualTo(suspendedCurrent.getPurchasedEnd());
+        assertThat(page.items()).containsExactly(
+            new SubscriptionRow(1L, "Trai A", "Nguyen Van Duc", "owner@x.vn", "ACTIVE", current.getPurchasedStart(), current.getPurchasedEnd(),
+                next.getPurchasedEnd(), List.of("BC1", "BC2")),
+            new SubscriptionRow(2L, "Trai B", null, null, "EXPIRED", null, null, past.getPurchasedEnd(), List.of("BC3")),
+            new SubscriptionRow(3L, "Trai C", null, null, "PENDING_PAYMENT", null, null, null, List.of()),
+            new SubscriptionRow(4L, "Trai D", null, null, "SUSPENDED", suspendedCurrent.getPurchasedStart(), suspendedCurrent.getPurchasedEnd(),
+                suspendedCurrent.getPurchasedEnd(), List.of("BC4"))
+        );
         assertThat(page.total()).isEqualTo(4);
+        assertThat(countJpql()).isEqualTo("select count(f) from Farm f");
+        verify(count, never()).setParameter(anyString(), any());
     }
 
     @Test
-    void tc1953EndFiltersUseTheLastCoveredUtcPlus7DayWithIndependentInclusiveBounds() {
+    void subscriptions_UTCID02_theSearchMatchesTheFarmNameOrAPaidCodeAndTreatsWildcardsLiterally() {
+        signedInAsPm();
+        found(0, List.of(), List.of());
+
+        service.subscriptions("  50%_Off!  ", null, null, null, null, 0, 20);
+
+        verify(count).setParameter("q", "%50!%!_off!!%");
+        assertThat(countJpql()).contains("lower(f.name) like :q escape '!'").contains("lower(p.quoteRef) like :q escape '!'")
+            .contains("upper(p.state)='PAID'");
+    }
+
+    @Test
+    void subscriptions_UTCID03_currentCoverageAndExpiredStatusBindTheSingleReadTime() {
+        signedInAsPm();
+        found(0, List.of(), List.of());
+
+        service.subscriptions(null, " current ", "expired", null, null, 0, 20);
+
+        verify(count).setParameter("now", NOW);
+        verify(count).setParameter("state", "EXPIRED");
+        assertThat(countJpql()).contains(" where exists (select p.id").contains("p.purchasedStart<=:now and p.purchasedEnd>:now")
+            .contains("then 'EXPIRED' else 'PENDING_PAYMENT' end)=:state");
+    }
+
+    @Test
+    void subscriptions_UTCID04_futureOnlyCoverageKeepsFarmsWithOnlyAFuturePaidPeriod() {
+        signedInAsPm();
+        found(0, List.of(), List.of());
+
+        service.subscriptions(null, "FUTURE_ONLY", null, null, null, 0, 20);
+
+        verify(count).setParameter("now", NOW);
+        assertThat(countJpql()).contains(" where not exists (select p.id").contains("p.purchasedEnd>:now) and exists (select p.id")
+            .endsWith("p.purchasedStart>:now)");
+    }
+
+    @Test
+    void subscriptions_UTCID05_noneCoverageKeepsFarmsWithoutACurrentOrFuturePaidPeriod() {
+        signedInAsPm();
+        found(0, List.of(), List.of());
+
+        service.subscriptions(null, "none", null, null, null, 0, 20);
+
+        verify(count).setParameter("now", NOW);
+        assertThat(countJpql()).contains(" where not exists (select p.id").contains("p.purchasedEnd>:now) and not exists (select p.id")
+            .endsWith("p.purchasedStart>:now)");
+    }
+
+    @Test
+    void subscriptions_UTCID06_aOneDayEndRangeUsesTheUtcPlus7DayWithInclusiveBounds() {
         signedInAsPm();
         found(0, List.of(), List.of());
 
@@ -186,52 +215,129 @@ class PlatformSubscriptionQueryServiceUnitTest {
 
         verify(count).setParameter("endFrom", Instant.parse("2026-12-31T17:00:00Z"));
         verify(count).setParameter("endTo", Instant.parse("2027-01-01T17:00:00Z"));
-        ArgumentCaptor<String> jpql = ArgumentCaptor.forClass(String.class);
-        verify(em).createQuery(jpql.capture(), eq(Long.class));
-        assertThat(jpql.getValue()).contains(">:endFrom").contains("<=:endTo");
+        assertThat(countJpql()).contains(">:endFrom").contains("<=:endTo");
     }
 
     @Test
-    void tc1952TheSearchMatchesTheFarmNameOrAPaidCodeAndTreatsWildcardsLiterally() {
+    void subscriptions_UTCID07_onlyTheStartOfTheEndRangeIsBoundWhenTheEndIsEmpty() {
         signedInAsPm();
         found(0, List.of(), List.of());
 
-        service.subscriptions("  50%_Off!  ", null, null, null, null, 0, 20);
+        service.subscriptions(null, null, null, LocalDate.of(2027, 1, 1), null, 0, 20);
 
-        verify(count).setParameter("q", "%50!%!_off!!%");
-        ArgumentCaptor<String> jpql = ArgumentCaptor.forClass(String.class);
-        verify(em).createQuery(jpql.capture(), eq(Long.class));
-        assertThat(jpql.getValue()).contains("lower(f.name) like :q escape '!'").contains("lower(p.quoteRef) like :q escape '!'")
-            .contains("upper(p.state)='PAID'");
+        verify(count).setParameter("endFrom", Instant.parse("2026-12-31T17:00:00Z"));
+        verify(count, never()).setParameter(eq("endTo"), any());
+        assertThat(countJpql()).contains(">:endFrom").doesNotContain(":endTo");
     }
 
     @Test
-    void tcDuc190401CoverageAndStatusFiltersBindTheSingleReadTimeAndWithoutFiltersNothingIsBound() {
-        signedInAsPm();
-        found(0, List.of(), List.of());
-        service.subscriptions(null, "current", "expired", null, null, 0, 20);
-        verify(count).setParameter("now", NOW);
-        verify(count).setParameter("state", "EXPIRED");
-
-        found(0, List.of(), List.of());
-        service.subscriptions(null, " ", " ", null, null, 0, 20);
-        verify(count, never()).setParameter(anyString(), org.mockito.ArgumentMatchers.any());
-    }
-
-    @Test
-    void tcDuc190402RowsAreReadForTheRequestedPageWithEndsNullLastAndTheChosenDirection() {
+    void subscriptions_UTCID08_blankFiltersReadTheRequestedPageAscendingWithEndsNullLast() {
         signedInAsPm();
         found(45, List.of(), List.of());
 
-        Page<SubscriptionRow> page = service.subscriptions(null, null, null, null, null, "confirmedUntil", "asc", 2, 20);
+        Page<SubscriptionRow> page = service.subscriptions("   ", " ", " ", null, null, "confirmedUntil", "asc", 2, 20);
 
         verify(farms).setFirstResult(40);
         verify(farms).setMaxResults(20);
         ArgumentCaptor<String> jpql = ArgumentCaptor.forClass(String.class);
         verify(em).createQuery(jpql.capture(), eq(Farm.class));
-        assertThat(jpql.getValue()).contains("is null then 1 else 0 end").contains(" asc, f.id asc");
+        assertThat(jpql.getValue()).startsWith("select f from Farm f order by").contains("is null then 1 else 0 end").endsWith(" asc, f.id asc");
+        verify(count, never()).setParameter(anyString(), any());
         assertThat(page.total()).isEqualTo(45);
         assertThat(page.items()).isEmpty();
         verify(em, never()).createQuery(anyString(), eq(Payment.class));
+    }
+
+    @Test
+    void subscriptions_UTCID09_aSearchOfOneHundredAndOneCharactersGetsMsgCom10() {
+        signedInAsPm();
+
+        assertInvalid(() -> service.subscriptions("x".repeat(101), null, null, null, null, 0, 20), MessageCodes.COM_10, "q");
+        verifyNoInteractions(em);
+    }
+
+    @Test
+    void subscriptions_UTCID10_anUnknownCoverageGetsMsgCom10() {
+        signedInAsPm();
+
+        assertInvalid(() -> service.subscriptions(null, "SOME", null, null, null, 0, 20), MessageCodes.COM_10, "coverage");
+        verifyNoInteractions(em);
+    }
+
+    @Test
+    void subscriptions_UTCID11_anUnknownServiceStatusGetsMsgCom10() {
+        signedInAsPm();
+
+        assertInvalid(() -> service.subscriptions(null, null, "DELETED", null, null, 0, 20), MessageCodes.COM_10, "serviceStatus");
+        verifyNoInteractions(em);
+    }
+
+    @Test
+    void subscriptions_UTCID12_anEndRangeStartingAfterItsEndGetsMsgCom11() {
+        signedInAsPm();
+
+        assertInvalid(() -> service.subscriptions(null, null, null, LocalDate.of(2027, 1, 2), LocalDate.of(2027, 1, 1), 0, 20),
+            MessageCodes.COM_11, "endTo");
+        verifyNoInteractions(em);
+    }
+
+    @Test
+    void subscriptions_UTCID13_aPageSizeOfOneHundredAndOneGetsMsgCom10() {
+        signedInAsPm();
+
+        assertInvalid(() -> service.subscriptions(null, null, null, null, null, 0, 101), MessageCodes.COM_10, "size");
+        verifyNoInteractions(em);
+    }
+
+    @Test
+    void subscriptions_UTCID14_aNegativePageGetsMsgCom10() {
+        signedInAsPm();
+
+        assertInvalid(() -> service.subscriptions(null, null, null, null, null, -1, 20), MessageCodes.COM_10, "page");
+        verifyNoInteractions(em);
+    }
+
+    @Test
+    void subscriptions_UTCID15_onlyAnActivePlatformManagerCanReadTheSubscriptions() {
+        when(platformAccess.requireRole(PlatformRole.PM)).thenThrow(DomainException.forbidden(MessageCodes.COM_01));
+
+        assertThatThrownBy(() -> service.subscriptions(null, null, null, null, null, 0, 20))
+            .isInstanceOfSatisfying(DomainException.class, error -> {
+                assertThat(error.getCode()).isEqualTo(MessageCodes.COM_01);
+                assertThat(error.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
+            });
+        verifyNoInteractions(em, facts);
+    }
+
+    @Test
+    void subscriptions_UTCID16_aSortKeyOtherThanConfirmedUntilGetsMsgCom10() {
+        signedInAsPm();
+
+        assertInvalid(() -> service.subscriptions(null, null, null, null, null, "farmName", "desc", 0, 20), MessageCodes.COM_10, "sort");
+        verifyNoInteractions(em);
+    }
+
+    @Test
+    void subscriptions_UTCID17_aDirectionOtherThanAscOrDescGetsMsgCom10() {
+        signedInAsPm();
+
+        assertInvalid(() -> service.subscriptions(null, null, null, null, null, "confirmedUntil", "up", 0, 20), MessageCodes.COM_10, "dir");
+        verifyNoInteractions(em);
+    }
+
+    @Test
+    void subscriptions_UTCID18_aPageSizeOfZeroGetsMsgCom10() {
+        signedInAsPm();
+
+        assertInvalid(() -> service.subscriptions(null, null, null, null, null, 0, 0), MessageCodes.COM_10, "size");
+        verifyNoInteractions(em);
+    }
+
+    @Test
+    void subscriptions_UTCID19_aPageWhoseFirstRowWouldOverflowAnIntGetsMsgCom10() {
+        signedInAsPm();
+
+        assertInvalid(() -> service.subscriptions(null, null, null, null, null, Integer.MAX_VALUE / 20 + 1, 20), MessageCodes.COM_10, "page");
+        verifyNoInteractions(em);
     }
 }
