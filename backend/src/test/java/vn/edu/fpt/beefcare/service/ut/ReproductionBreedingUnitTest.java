@@ -15,69 +15,179 @@ class ReproductionBreedingUnitTest extends ReproductionTestBase {
         return new ReproductionDtos.BreedingCommand(cattleVersion(dam), at, null, "NATURAL", "INTERNAL", sireId, null, null, null, null, null, "Local Manager", null, null, null);
     }
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 has estrus E1 at 00:00 today.
+     * Input
+     *     BreedingCommand.method = AI
+     *     BreedingCommand.bredAt = 09:00 today
+     *     BreedingCommand.semenCode = BRA-2026-0115
+     *     BreedingCommand.linkedEstrusId = E1
+     * Output
+     *     EventResult.type = BREEDING
+     *     EventResult.reproStatus = BRED
+     *     EventResult.parameterMissing = GESTATION_LENGTH_DAYS
+     */
     @Test
-    void utcid01_aiLinkedToEstrusMakesTheCowBred() {
+    void recordBreedingUTCID01_aiLinkedToEstrusMakesTheCowBred() {
         var e = estrus(dam, hoursAgo(10));
         var result = repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), e.eventId()));
-        assertThat(result.type()).isEqualTo("BREEDING");
-        assertThat(result.reproStatus()).isEqualTo("BRED");
-        assertThat(result.parameterMissing()).isEqualTo("GESTATION_LENGTH_DAYS");
+        assertThat(result.type()).as("recordBreeding UTCID01 is failed").isEqualTo("BREEDING");
+        assertThat(result.reproStatus()).as("recordBreeding UTCID01 is failed").isEqualTo("BRED");
+        assertThat(result.parameterMissing()).as("recordBreeding UTCID01 is failed").isEqualTo("GESTATION_LENGTH_DAYS");
     }
 
+    /**
+     * Test Case ID: UTCID02 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     Bull B1 (male, adult) is ACTIVE.
+     * Input
+     *     BreedingCommand.method = NATURAL
+     *     BreedingCommand.sireSource = INTERNAL
+     *     BreedingCommand.sireCattleId = B1
+     * Output
+     *     EventResult.status = VALID
+     */
     @Test
-    void utcid02_naturalServiceWithAFarmBull() {
+    void recordBreedingUTCID02_naturalServiceWithAFarmBull() {
         var bull = cattle(farm, breed, fattening, Sex.MALE, LifeStage.ADULT);
         var result = repro.recordBreeding(farm.getId(), dam.getId(), key(), natural(bull.getId(), hoursAgo(2)));
-        assertThat(result.status()).isEqualTo("VALID");
+        assertThat(result.status()).as("recordBreeding UTCID02 is failed").isEqualTo("VALID");
     }
 
+    /**
+     * Test Case ID: UTCID03 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 has estrus E1 at 05:00 today.
+     * Input
+     *     BreedingCommand.bredAt = 05:00 today
+     *     BreedingCommand.linkedEstrusId = E1
+     * Output
+     *     EventResult.status = VALID
+     */
     @Test
-    void utcid03_breedingAtTheEstrusTimeIsAccepted() {
+    void recordBreedingUTCID03_breedingAtTheEstrusTimeIsAccepted() {
         var at = hoursAgo(5);
         var e = estrus(dam, at);
-        assertThat(repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, at, e.eventId())).status()).isEqualTo("VALID");
+        assertThat(repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, at, e.eventId())).status()).as("recordBreeding UTCID03 is failed").isEqualTo("VALID");
     }
 
+    /**
+     * Test Case ID: UTCID04 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 has estrus E1 at 05:00 today.
+     * Input
+     *     BreedingCommand.bredAt = 04:00 today
+     *     BreedingCommand.linkedEstrusId = E1
+     * Output
+     *     exception MSG-FE11-10 (422)
+     */
     @Test
-    void utcid04_breedingBeforeTheLinkedEstrusIsRejected() {
+    void recordBreedingUTCID04_breedingBeforeTheLinkedEstrusIsRejected() {
         var e = estrus(dam, hoursAgo(5));
-        assertDomain(() -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(6), e.eventId())), "MSG-FE11-10");
+        assertDomain("recordBreeding UTCID04", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(6), e.eventId())), "MSG-FE11-10");
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 has estrus E1 80 hours ago.
+     * Input
+     *     BreedingCommand.bredAt = 09:00 today
+     *     BreedingCommand.linkedEstrusId = E1
+     * Output
+     *     exception MSG-COM-05 (422)
+     */
     @Test
-    void utcid05_estrusOlderThan72HoursCannotBeLinked() {
+    void recordBreedingUTCID05_estrusOlderThan72HoursCannotBeLinked() {
         var e = estrus(dam, hoursAgo(80));
-        assertDomain(() -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), e.eventId())), MessageCodes.COM_05);
+        assertDomain("recordBreeding UTCID05", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), e.eventId())), MessageCodes.COM_05);
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     Cow D2 is ACTIVE.
+     * Input
+     *     BreedingCommand.method = NATURAL
+     *     BreedingCommand.sireCattleId = D2
+     * Output
+     *     exception MSG-FE11-04 (422)
+     */
     @Test
-    void utcid06_femaleCannotBeTheSire() {
+    void recordBreedingUTCID06_femaleCannotBeTheSire() {
         var other = cow();
-        assertDomain(() -> repro.recordBreeding(farm.getId(), dam.getId(), key(), natural(other.getId(), hoursAgo(2))), "MSG-FE11-04");
+        assertDomain("recordBreeding UTCID06", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), natural(other.getId(), hoursAgo(2))), "MSG-FE11-04");
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     BreedingCommand.method = null
+     * Output
+     *     exception MSG-COM-06 (400)
+     */
     @Test
-    void utcid07_missingMethodIsRejected() {
-        assertDomain(() -> repro.recordBreeding(farm.getId(), dam.getId(), key(),
+    void recordBreedingUTCID07_missingMethodIsRejected() {
+        assertDomain("recordBreeding UTCID07", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(),
             new ReproductionDtos.BreedingCommand(cattleVersion(dam), hoursAgo(1), null, null, "EXTERNAL", null, null, "Brahman", null, null, null, null, null, null, null)),
             MessageCodes.COM_06);
     }
 
+    /**
+     * Test Case ID: UTCID08 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 was bred at 04:00 today.
+     * Input
+     *     BreedingCommand.bredAt = 09:00 today
+     *     BreedingCommand.confirmDuplicate = null
+     * Output
+     *     exception MSG-FE11-03 (409)
+     */
     @Test
-    void utcid08_secondBreedingWithinTwelveHoursNeedsConfirmation() {
+    void recordBreedingUTCID08_secondBreedingWithinTwelveHoursNeedsConfirmation() {
         bred(dam, hoursAgo(6));
-        assertDomain(() -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), null)), "MSG-FE11-03");
+        assertDomain("recordBreeding UTCID08", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), null)), "MSG-FE11-03");
     }
 
+    /**
+     * Test Case ID: UTCID09 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 has an OPEN pregnancy.
+     * Input
+     *     BreedingCommand.bredAt = 09:00 today
+     * Output
+     *     exception MSG-FE11-05 (422)
+     */
     @Test
-    void utcid09_pregnantCowCannotBeBred() {
+    void recordBreedingUTCID09_pregnantCowCannotBeBred() {
         pregnant(dam, hoursAgo(20));
-        assertDomain(() -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), null)), "MSG-FE11-05");
+        assertDomain("recordBreeding UTCID09", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), null)), "MSG-FE11-05");
     }
 
+    /**
+     * Test Case ID: UTCID10 (Abnormal)
+     * Precondition
+     *     Caller is Technician.
+     * Input
+     *     BreedingCommand.bredAt = 09:00 today
+     * Output
+     *     exception MSG-COM-01 (403)
+     */
     @Test
-    void utcid10_technicianCannotRecord() {
+    void recordBreedingUTCID10_technicianCannotRecord() {
         actAs(technician);
-        assertDomain(() -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), null)), MessageCodes.COM_01);
+        assertDomain("recordBreeding UTCID10", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), null)), MessageCodes.COM_01);
     }
 }

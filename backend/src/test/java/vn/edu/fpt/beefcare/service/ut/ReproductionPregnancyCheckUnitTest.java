@@ -9,71 +9,177 @@ import vn.edu.fpt.beefcare.service.dto.ReproductionDtos;
 /** Sheet "ReproCmdSvc.recordPregnancyCheck" – UC-FE12-01 Record Pregnancy Check Result. */
 class ReproductionPregnancyCheckUnitTest extends ReproductionTestBase {
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 was bred (B1) 30 hours ago.
+     * Input
+     *     PregnancyCheckCommand.result = PREGNANT
+     *     PregnancyCheckCommand.linkedBreedingId = B1
+     *     PregnancyCheckCommand.checkedAt = 08:00 today
+     * Output
+     *     EventResult.result = PREGNANT
+     *     EventResult.reproStatus = PREGNANT
+     *     PregnancyEpisode.linkedBreeding = B1
+     */
     @Test
-    void utcid01_positiveCheckLinkedToBreedingOpensPregnancy() {
+    void recordPregnancyCheckUTCID01_positiveCheckLinkedToBreedingOpensPregnancy() {
         var b = bred(dam, hoursAgo(30));
         var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", b.eventId(), null));
-        assertThat(result.result()).isEqualTo("PREGNANT");
-        assertThat(result.reproStatus()).isEqualTo("PREGNANT");
-        assertThat(openEpisode(dam).getLinkedBreeding().getId()).isEqualTo(b.eventId());
+        assertThat(result.result()).as("recordPregnancyCheck UTCID01 is failed").isEqualTo("PREGNANT");
+        assertThat(result.reproStatus()).as("recordPregnancyCheck UTCID01 is failed").isEqualTo("PREGNANT");
+        assertThat(openEpisode(dam).getLinkedBreeding().getId()).as("recordPregnancyCheck UTCID01 is failed").isEqualTo(b.eventId());
     }
 
+    /**
+     * Test Case ID: UTCID02 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 was bred (B1) 30 hours ago.
+     * Input
+     *     PregnancyCheckCommand.result = NOT_PREGNANT
+     *     PregnancyCheckCommand.linkedBreedingId = B1
+     * Output
+     *     EventResult.result = NOT_PREGNANT
+     *     EventResult.episode = null
+     */
     @Test
-    void utcid02_negativeCheckLeavesNoPregnancy() {
+    void recordPregnancyCheckUTCID02_negativeCheckLeavesNoPregnancy() {
         var b = bred(dam, hoursAgo(30));
         var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "NOT_PREGNANT", b.eventId(), null));
-        assertThat(result.result()).isEqualTo("NOT_PREGNANT");
-        assertThat(result.episode()).isNull();
+        assertThat(result.result()).as("recordPregnancyCheck UTCID02 is failed").isEqualTo("NOT_PREGNANT");
+        assertThat(result.episode()).as("recordPregnancyCheck UTCID02 is failed").isNull();
     }
 
+    /**
+     * Test Case ID: UTCID03 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     *     Cow D2 is ACTIVE.
+     * Input
+     *     PregnancyCheckCommand.estimatedMonths = 9 (D1) and 1 (D2)
+     * Output
+     *     EventResult.result = PREGNANT
+     */
     @Test
-    void utcid03_estimatedMonthsBoundsAreAccepted() {
-        assertThat(repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 9)).result()).isEqualTo("PREGNANT");
+    void recordPregnancyCheckUTCID03_estimatedMonthsBoundsAreAccepted() {
+        assertThat(repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 9)).result()).as("recordPregnancyCheck UTCID03 is failed").isEqualTo("PREGNANT");
         var other = cow();
-        assertThat(repro.recordPregnancyCheck(farm.getId(), other.getId(), key(), check(other, hoursAgo(2), "PREGNANT", null, 1)).result()).isEqualTo("PREGNANT");
+        assertThat(repro.recordPregnancyCheck(farm.getId(), other.getId(), key(), check(other, hoursAgo(2), "PREGNANT", null, 1)).result()).as("recordPregnancyCheck UTCID03 is failed").isEqualTo("PREGNANT");
     }
 
+    /**
+     * Test Case ID: UTCID04 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 was bred (B1) at 05:00 today.
+     * Input
+     *     PregnancyCheckCommand.checkedAt = 04:00 today
+     *     PregnancyCheckCommand.linkedBreedingId = B1
+     * Output
+     *     exception MSG-FE11-10 (422)
+     */
     @Test
-    void utcid04_checkBeforeTheLinkedBreedingIsRejected() {
+    void recordPregnancyCheckUTCID04_checkBeforeTheLinkedBreedingIsRejected() {
         var b = bred(dam, hoursAgo(5));
-        assertDomain(() -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(6), "PREGNANT", b.eventId(), null)), "MSG-FE11-10");
+        assertDomain("recordPregnancyCheck UTCID04", () -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(6), "PREGNANT", b.eventId(), null)), "MSG-FE11-10");
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 has an OPEN pregnancy.
+     * Input
+     *     PregnancyCheckCommand.result = NOT_PREGNANT
+     * Output
+     *     exception MSG-FE12-02 (409)
+     */
     @Test
-    void utcid05_negativeCheckOnAPregnantCowIsRejected() {
+    void recordPregnancyCheckUTCID05_negativeCheckOnAPregnantCowIsRejected() {
         pregnant(dam, hoursAgo(20));
-        assertDomain(() -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "NOT_PREGNANT", null, null)), "MSG-FE12-02");
+        assertDomain("recordPregnancyCheck UTCID05", () -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "NOT_PREGNANT", null, null)), "MSG-FE12-02");
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     PregnancyCheckCommand.estimatedMonths = 10
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid06_estimatedMonthsAboveNineIsRejected() {
-        assertDomain(() -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 10)), MessageCodes.COM_10);
+    void recordPregnancyCheckUTCID06_estimatedMonthsAboveNineIsRejected() {
+        assertDomain("recordPregnancyCheck UTCID06", () -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 10)), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     PregnancyCheckCommand.result = null
+     * Output
+     *     exception MSG-COM-06 (400)
+     */
     @Test
-    void utcid07_missingResultIsRejected() {
-        assertDomain(() -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), null, null, null)), MessageCodes.COM_06);
+    void recordPregnancyCheckUTCID07_missingResultIsRejected() {
+        assertDomain("recordPregnancyCheck UTCID07", () -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), null, null, null)), MessageCodes.COM_06);
     }
 
+    /**
+     * Test Case ID: UTCID08 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     Steer C1 is ACTIVE.
+     * Input
+     *     cattleId = C1
+     * Output
+     *     exception MSG-FE11-11 (422)
+     */
     @Test
-    void utcid08_steerCannotBeChecked() {
+    void recordPregnancyCheckUTCID08_steerCannotBeChecked() {
         var steer = steer();
-        assertDomain(() -> repro.recordPregnancyCheck(farm.getId(), steer.getId(), key(),
+        assertDomain("recordPregnancyCheck UTCID08", () -> repro.recordPregnancyCheck(farm.getId(), steer.getId(), key(),
             new ReproductionDtos.PregnancyCheckCommand(cattleVersion(steer), null, hoursAgo(2), null, "PREGNANT", null, null, null, null, null)), "MSG-FE11-11");
     }
 
+    /**
+     * Test Case ID: UTCID09 (Abnormal)
+     * Precondition
+     *     Caller is Technician.
+     * Input
+     *     PregnancyCheckCommand.result = PREGNANT
+     * Output
+     *     exception MSG-COM-01 (403)
+     */
     @Test
-    void utcid09_technicianCannotRecord() {
+    void recordPregnancyCheckUTCID09_technicianCannotRecord() {
         actAs(technician);
-        assertDomain(() -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 8)), MessageCodes.COM_01);
+        assertDomain("recordPregnancyCheck UTCID09", () -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 8)), MessageCodes.COM_01);
     }
 
+    /**
+     * Test Case ID: UTCID10 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 bred 2026-10-26 08:00; positive check (no link) yesterday 04:00.
+     * Input
+     *     PregnancyCheckCommand.result = PREGNANT
+     *     PregnancyCheckCommand.linkedBreedingId = the breeding
+     * Output
+     *     EpisodeInfo.episodeId = same episode
+     *     PregnancyEpisode.linkedBreeding = the breeding
+     */
     @Test
-    void utcid10_secondPositiveCheckConfirmsTheOpenPregnancy() {
+    void recordPregnancyCheckUTCID10_secondPositiveCheckConfirmsTheOpenPregnancy() {
         var b = bred(dam, hoursAgo(50));
         Long first = pregnant(dam, hoursAgo(30)).episode().episodeId();
         var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", b.eventId(), null));
-        assertThat(result.episode().episodeId()).isEqualTo(first);
-        assertThat(openEpisode(dam).getLinkedBreeding().getId()).isEqualTo(b.eventId());
+        assertThat(result.episode().episodeId()).as("recordPregnancyCheck UTCID10 is failed").isEqualTo(first);
+        assertThat(openEpisode(dam).getLinkedBreeding().getId()).as("recordPregnancyCheck UTCID10 is failed").isEqualTo(b.eventId());
     }
 }

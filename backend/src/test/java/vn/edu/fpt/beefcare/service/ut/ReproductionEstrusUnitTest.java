@@ -14,66 +14,167 @@ class ReproductionEstrusUnitTest extends ReproductionTestBase {
         return new ReproductionDtos.EstrusCommand(cattleVersion(dam), at, null, "Kỹ thuật viên", signs, "Đứng yên cho nhảy", null, confirm);
     }
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     EstrusCommand.observedAt = 06:00 today
+     *     EstrusCommand.signs = STANDING, MUCUS
+     * Output
+     *     EventResult.type = ESTRUS
+     *     EventResult.status = VALID
+     *     EventResult.reproStatus = IN_ESTRUS
+     */
     @Test
-    void utcid01_estrusIsRecordedAndCowIsInEstrus() {
+    void recordEstrusUTCID01_estrusIsRecordedAndCowIsInEstrus() {
         var result = repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(4), List.of("STANDING", "MUCUS"), null));
-        assertThat(result.type()).isEqualTo("ESTRUS");
-        assertThat(result.status()).isEqualTo("VALID");
-        assertThat(result.reproStatus()).isEqualTo("IN_ESTRUS");
+        assertThat(result.type()).as("recordEstrus UTCID01 is failed").isEqualTo("ESTRUS");
+        assertThat(result.status()).as("recordEstrus UTCID01 is failed").isEqualTo("VALID");
+        assertThat(result.reproStatus()).as("recordEstrus UTCID01 is failed").isEqualTo("IN_ESTRUS");
     }
 
+    /**
+     * Test Case ID: UTCID02 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     EstrusCommand.observedAt = 06:00 today
+     *     EstrusCommand.signs = null
+     * Output
+     *     EventResult.window = null
+     *     EventResult.parameterMissing = BREEDING_WINDOW_START_HOURS
+     */
     @Test
-    void utcid02_missingBreedingWindowParameterIsReported() {
+    void recordEstrusUTCID02_missingBreedingWindowParameterIsReported() {
         var result = repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(4), null, null));
-        assertThat(result.window()).isNull();
-        assertThat(result.parameterMissing()).isEqualTo("BREEDING_WINDOW_START_HOURS");
+        assertThat(result.window()).as("recordEstrus UTCID02 is failed").isNull();
+        assertThat(result.parameterMissing()).as("recordEstrus UTCID02 is failed").isEqualTo("BREEDING_WINDOW_START_HOURS");
     }
 
+    /**
+     * Test Case ID: UTCID03 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 has estrus at 00:00 today.
+     * Input
+     *     EstrusCommand.observedAt = 09:00 today
+     *     EstrusCommand.confirmDuplicate = null, then true
+     * Output
+     *     EventResult.status = VALID (after confirmation)
+     *     exception MSG-FE11-03 (409)
+     */
     @Test
-    void utcid03_secondEstrusWithinTwelveHoursNeedsConfirmation() {
+    void recordEstrusUTCID03_secondEstrusWithinTwelveHoursNeedsConfirmation() {
         estrus(dam, hoursAgo(10));
-        assertDomain(() -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)), "MSG-FE11-03");
-        assertThat(repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, true)).status()).isEqualTo("VALID");
+        assertDomain("recordEstrus UTCID03", () -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)), "MSG-FE11-03");
+        assertThat(repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, true)).status()).as("recordEstrus UTCID03 is failed").isEqualTo("VALID");
     }
 
+    /**
+     * Test Case ID: UTCID04 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 has estrus at 21:00 yesterday.
+     * Input
+     *     EstrusCommand.observedAt = 09:00 today
+     * Output
+     *     EventResult.status = VALID
+     */
     @Test
-    void utcid04_estrusTwelveHoursLaterIsNotADuplicate() {
+    void recordEstrusUTCID04_estrusTwelveHoursLaterIsNotADuplicate() {
         estrus(dam, hoursAgo(13));
-        assertThat(repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)).status()).isEqualTo("VALID");
+        assertThat(repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)).status()).as("recordEstrus UTCID04 is failed").isEqualTo("VALID");
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     EstrusCommand.observedAt = 11:00 today
+     * Output
+     *     exception MSG-COM-07 (422)
+     */
     @Test
-    void utcid05_futureObservationIsRejected() {
-        assertDomain(() -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(NOW.plusSeconds(3600), null, null)), MessageCodes.COM_07);
+    void recordEstrusUTCID05_futureObservationIsRejected() {
+        assertDomain("recordEstrus UTCID05", () -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(NOW.plusSeconds(3600), null, null)), MessageCodes.COM_07);
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     EstrusCommand.signs = JUMPING
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid06_unknownSignIsRejected() {
-        assertDomain(() -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), List.of("JUMPING"), null)), MessageCodes.COM_10);
+    void recordEstrusUTCID06_unknownSignIsRejected() {
+        assertDomain("recordEstrus UTCID06", () -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), List.of("JUMPING"), null)), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     D1 has an OPEN pregnancy.
+     * Input
+     *     EstrusCommand.observedAt = 09:00 today
+     * Output
+     *     exception MSG-FE11-05 (422)
+     */
     @Test
-    void utcid07_pregnantCowCannotHaveEstrus() {
+    void recordEstrusUTCID07_pregnantCowCannotHaveEstrus() {
         pregnant(dam, hoursAgo(20));
-        assertDomain(() -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)), "MSG-FE11-05");
+        assertDomain("recordEstrus UTCID07", () -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)), "MSG-FE11-05");
     }
 
+    /**
+     * Test Case ID: UTCID08 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     Steer C1 is ACTIVE.
+     * Input
+     *     cattleId = C1
+     * Output
+     *     exception MSG-FE11-11 (422)
+     */
     @Test
-    void utcid08_steerIsNotTracked() {
+    void recordEstrusUTCID08_steerIsNotTracked() {
         var steer = steer();
-        assertDomain(() -> repro.recordEstrus(farm.getId(), steer.getId(), key(),
+        assertDomain("recordEstrus UTCID08", () -> repro.recordEstrus(farm.getId(), steer.getId(), key(),
             new ReproductionDtos.EstrusCommand(cattleVersion(steer), hoursAgo(1), null, null, null, null, null, null)), "MSG-FE11-11");
     }
 
+    /**
+     * Test Case ID: UTCID09 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     EstrusCommand.expectedCattleVersion = current + 1
+     * Output
+     *     exception MSG-COM-05 (409)
+     */
     @Test
-    void utcid09_staleCattleVersionIsRejected() {
-        assertDomain(() -> repro.recordEstrus(farm.getId(), dam.getId(), key(),
+    void recordEstrusUTCID09_staleCattleVersionIsRejected() {
+        assertDomain("recordEstrus UTCID09", () -> repro.recordEstrus(farm.getId(), dam.getId(), key(),
             new ReproductionDtos.EstrusCommand(cattleVersion(dam) + 1, hoursAgo(1), null, null, null, null, null, null)), MessageCodes.COM_05);
     }
 
+    /**
+     * Test Case ID: UTCID10 (Abnormal)
+     * Precondition
+     *     Caller is Technician.
+     * Input
+     *     EstrusCommand.observedAt = 09:00 today
+     * Output
+     *     exception MSG-COM-01 (403)
+     */
     @Test
-    void utcid10_technicianCannotRecord() {
+    void recordEstrusUTCID10_technicianCannotRecord() {
         actAs(technician);
-        assertDomain(() -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)), MessageCodes.COM_01);
+        assertDomain("recordEstrus UTCID10", () -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)), MessageCodes.COM_01);
     }
 }

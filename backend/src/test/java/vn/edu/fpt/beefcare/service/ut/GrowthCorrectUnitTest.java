@@ -34,75 +34,170 @@ class GrowthCorrectUnitTest extends CareUnitTestBase {
         return new GrowthDtos.Measurement(NOW.minusSeconds(3600), null, kg(kg), kg("3"), null, false);
     }
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Owner.
+     * Input
+     *     Correction.action = CORRECT
+     *     Correction.values.weightKg = 350
+     *     Correction.reason = Đọc nhầm số trên cân
+     *     Correction.expectedVersion = current
+     * Output
+     *     Record.weightKg = 350
+     *     Record.corrected = true
+     *     Record.revisions = not empty
+     */
     @Test
-    void utcid01_correctedWeightKeepsRevision() {
+    void correctUTCID01_correctedWeightKeepsRevision() {
         recorded352();
         actAs(owner);
         GrowthDtos.Record result = growth.correct(farm.getId(), steer.getId(), recorded.id(),
             new GrowthDtos.Correction("CORRECT", values("350"), "Đọc nhầm số trên cân", version()));
-        assertThat(result.weightKg()).isEqualByComparingTo("350");
-        assertThat(result.corrected()).isTrue();
-        assertThat(result.revisions()).isNotEmpty();
+        assertThat(result.weightKg()).as("correct UTCID01 is failed").isEqualByComparingTo("350");
+        assertThat(result.corrected()).as("correct UTCID01 is failed").isTrue();
+        assertThat(result.revisions()).as("correct UTCID01 is failed").isNotEmpty();
     }
 
+    /**
+     * Test Case ID: UTCID02 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Correction.action = EXCLUDE
+     *     Correction.expectedVersion = current
+     * Output
+     *     Record.status = EXCLUDED
+     */
     @Test
-    void utcid02_excludedRecordIsKeptButNotValid() {
+    void correctUTCID02_excludedRecordIsKeptButNotValid() {
         recorded352();
         GrowthDtos.Record result = growth.correct(farm.getId(), steer.getId(), recorded.id(),
             new GrowthDtos.Correction("EXCLUDE", null, null, version()));
-        assertThat(result.status()).isEqualTo("EXCLUDED");
-        assertThat(em.find(Growth.class, recorded.id())).isNotNull();
+        assertThat(result.status()).as("correct UTCID02 is failed").isEqualTo("EXCLUDED");
+        assertThat(em.find(Growth.class, recorded.id())).as("correct UTCID02 is failed").isNotNull();
     }
 
+    /**
+     * Test Case ID: UTCID03 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Correction.action = CORRECT
+     *     Correction.values.weightKg = 1500
+     *     Correction.reason = blank
+     *     Correction.expectedVersion = current
+     * Output
+     *     Record.weightKg = 1500
+     */
     @Test
-    void utcid03_correctionWithBlankNoteIsAccepted() {
+    void correctUTCID03_correctionWithBlankNoteIsAccepted() {
         recorded352();
         GrowthDtos.Record result = growth.correct(farm.getId(), steer.getId(), recorded.id(),
             new GrowthDtos.Correction("CORRECT", values("1500"), "   ", version()));
-        assertThat(result.weightKg()).isEqualByComparingTo("1500");
+        assertThat(result.weightKg()).as("correct UTCID03 is failed").isEqualByComparingTo("1500");
     }
 
+    /**
+     * Test Case ID: UTCID04 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Correction.action = CORRECT
+     *     Correction.expectedVersion = current + 1
+     * Output
+     *     exception MSG-COM-05 (409)
+     */
     @Test
-    void utcid04_staleVersionIsRejected() {
+    void correctUTCID04_staleVersionIsRejected() {
         recorded352();
-        assertDomain(() -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        assertDomain("correct UTCID04", () -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
             new GrowthDtos.Correction("CORRECT", values("350"), null, version() + 1)), MessageCodes.COM_05);
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Correction.action = DELETE
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid05_unknownActionIsRejected() {
+    void correctUTCID05_unknownActionIsRejected() {
         recorded352();
-        assertDomain(() -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        assertDomain("correct UTCID05", () -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
             new GrowthDtos.Correction("DELETE", null, null, version())), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Correction.action = CORRECT
+     *     Correction.values = null
+     * Output
+     *     exception MSG-COM-06 (400)
+     */
     @Test
-    void utcid06_correctWithoutValuesIsRejected() {
+    void correctUTCID06_correctWithoutValuesIsRejected() {
         recorded352();
-        assertDomain(() -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        assertDomain("correct UTCID06", () -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
             new GrowthDtos.Correction("CORRECT", null, null, version())), MessageCodes.COM_06);
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Correction.action = CORRECT
+     *     Correction.values.weightKg = 0
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid07_invalidCorrectedWeightIsRejected() {
+    void correctUTCID07_invalidCorrectedWeightIsRejected() {
         recorded352();
-        assertDomain(() -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        assertDomain("correct UTCID07", () -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
             new GrowthDtos.Correction("CORRECT", values("0"), null, version())), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID08 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     Steer C2 is ACTIVE in farm F.
+     * Input
+     *     cattleId = C2
+     *     Correction.action = EXCLUDE
+     * Output
+     *     exception MSG-COM-08 (404)
+     */
     @Test
-    void utcid08_recordOfAnotherCattleIsNotFound() {
+    void correctUTCID08_recordOfAnotherCattleIsNotFound() {
         recorded352();
         Cattle other = steer();
-        assertDomain(() -> growth.correct(farm.getId(), other.getId(), recorded.id(),
+        assertDomain("correct UTCID08", () -> growth.correct(farm.getId(), other.getId(), recorded.id(),
             new GrowthDtos.Correction("EXCLUDE", null, null, version())), MessageCodes.COM_08);
     }
 
+    /**
+     * Test Case ID: UTCID09 (Abnormal)
+     * Precondition
+     *     Caller is Technician.
+     * Input
+     *     Correction.action = EXCLUDE
+     * Output
+     *     exception MSG-COM-01 (403)
+     */
     @Test
-    void utcid09_technicianCannotCorrect() {
+    void correctUTCID09_technicianCannotCorrect() {
         recorded352();
         actAs(technician);
-        assertDomain(() -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        assertDomain("correct UTCID09", () -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
             new GrowthDtos.Correction("EXCLUDE", null, null, version())), MessageCodes.COM_01);
     }
 }

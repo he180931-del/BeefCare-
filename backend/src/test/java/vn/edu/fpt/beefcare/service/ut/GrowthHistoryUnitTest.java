@@ -16,64 +16,142 @@ class GrowthHistoryUnitTest extends CareUnitTestBase {
     @Autowired
     GrowthAssessmentService growth;
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     C1 weighed 300 kg (2026-09-18) and 330 kg (2026-10-18).
+     * Input
+     *     cattleId = C1
+     *     window = 90
+     * Output
+     *     Summary.currentWeight.weightKg = 330
+     *     Summary.measurements = 2
+     *     Summary.windowDays = 90
+     */
     @Test
-    void utcid01_latestValidWeightAndAllRecordsAreReturned() {
+    void historyUTCID01_latestValidWeightAndAllRecordsAreReturned() {
         Cattle steer = steer();
         weight(steer, TODAY.minusDays(40), "300");
         weight(steer, TODAY.minusDays(10), "330");
         GrowthDtos.Summary summary = growth.history(farm.getId(), steer.getId(), 90);
-        assertThat(summary.currentWeight().weightKg()).isEqualByComparingTo("330");
-        assertThat(summary.measurements()).isEqualTo(2);
-        assertThat(summary.records()).hasSize(2);
-        assertThat(summary.windowDays()).isEqualTo(90);
+        assertThat(summary.currentWeight().weightKg()).as("history UTCID01 is failed").isEqualByComparingTo("330");
+        assertThat(summary.measurements()).as("history UTCID01 is failed").isEqualTo(2);
+        assertThat(summary.records()).as("history UTCID01 is failed").hasSize(2);
+        assertThat(summary.windowDays()).as("history UTCID01 is failed").isEqualTo(90);
     }
 
+    /**
+     * Test Case ID: UTCID02 (Normal)
+     * Precondition
+     *     Caller is Technician.
+     *     C1 weighed 330 kg (2026-10-18).
+     * Input
+     *     cattleId = C1
+     *     window = 30
+     * Output
+     *     Summary.measurements = 1
+     */
     @Test
-    void utcid02_technicianCanViewHistory() {
+    void historyUTCID02_technicianCanViewHistory() {
         Cattle steer = steer();
         weight(steer, TODAY.minusDays(10), "330");
         actAs(technician);
-        assertThat(growth.history(farm.getId(), steer.getId(), 30).measurements()).isEqualTo(1);
+        assertThat(growth.history(farm.getId(), steer.getId(), 30).measurements()).as("history UTCID02 is failed").isEqualTo(1);
     }
 
+    /**
+     * Test Case ID: UTCID03 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     cattleId = C1
+     *     window = 180
+     * Output
+     *     Summary.currentWeight = null
+     *     Summary.measurements = 0
+     *     Summary.records = empty
+     */
     @Test
-    void utcid03_cattleWithoutRecordsHasNoCurrentWeight() {
+    void historyUTCID03_cattleWithoutRecordsHasNoCurrentWeight() {
         Cattle steer = steer();
         GrowthDtos.Summary summary = growth.history(farm.getId(), steer.getId(), 180);
-        assertThat(summary.currentWeight()).isNull();
-        assertThat(summary.measurements()).isZero();
-        assertThat(summary.records()).isEmpty();
+        assertThat(summary.currentWeight()).as("history UTCID03 is failed").isNull();
+        assertThat(summary.measurements()).as("history UTCID03 is failed").isZero();
+        assertThat(summary.records()).as("history UTCID03 is failed").isEmpty();
     }
 
+    /**
+     * Test Case ID: UTCID04 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     *     C1: 320 kg VALID (10-08), 500 kg EXCLUDED (10-23).
+     * Input
+     *     cattleId = C1
+     *     window = 90
+     * Output
+     *     Summary.currentWeight.weightKg = 320
+     */
     @Test
-    void utcid04_excludedRecordIsNotTheCurrentWeight() {
+    void historyUTCID04_excludedRecordIsNotTheCurrentWeight() {
         Cattle steer = steer();
         weight(steer, TODAY.minusDays(20), "320");
         Growth wrong = weight(steer, TODAY.minusDays(5), "500");
         wrong.setStatus("EXCLUDED");
         save(wrong);
         GrowthDtos.Summary summary = growth.history(farm.getId(), steer.getId(), 90);
-        assertThat(summary.currentWeight().weightKg()).isEqualByComparingTo("320");
+        assertThat(summary.currentWeight().weightKg()).as("history UTCID04 is failed").isEqualByComparingTo("320");
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     cattleId = C1
+     *     window = 45
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid05_unsupportedWindowIsRejected() {
+    void historyUTCID05_unsupportedWindowIsRejected() {
         Cattle steer = steer();
-        assertDomain(() -> growth.history(farm.getId(), steer.getId(), 45), MessageCodes.COM_10);
+        assertDomain("history UTCID05", () -> growth.history(farm.getId(), steer.getId(), 45), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     Animal X belongs to farm G only.
+     * Input
+     *     cattleId = X
+     *     window = 90
+     * Output
+     *     exception MSG-COM-08 (404)
+     */
     @Test
-    void utcid06_cattleOfAnotherFarmIsNotFound() {
+    void historyUTCID06_cattleOfAnotherFarmIsNotFound() {
         var otherFarm = farm();
         Cattle foreign = cattle(otherFarm, breed(otherFarm), purpose(otherFarm, vn.edu.fpt.beefcare.domain.enumeration.PurposeType.FATTENING),
             vn.edu.fpt.beefcare.domain.enumeration.Sex.MALE, vn.edu.fpt.beefcare.domain.enumeration.LifeStage.YOUNG_STOCK);
-        assertDomain(() -> growth.history(farm.getId(), foreign.getId(), 90), MessageCodes.COM_08);
+        assertDomain("history UTCID06", () -> growth.history(farm.getId(), foreign.getId(), 90), MessageCodes.COM_08);
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is not a member of farm F.
+     * Input
+     *     cattleId = C1
+     *     window = 90
+     * Output
+     *     exception MSG-COM-01 (403)
+     */
     @Test
-    void utcid07_nonMemberIsDenied() {
+    void historyUTCID07_nonMemberIsDenied() {
         Cattle steer = steer();
         actAs(user());
-        assertDomain(() -> growth.history(farm.getId(), steer.getId(), 90), MessageCodes.COM_01);
+        assertDomain("history UTCID07", () -> growth.history(farm.getId(), steer.getId(), 90), MessageCodes.COM_01);
     }
 }

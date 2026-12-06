@@ -15,68 +15,181 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
         return new CareDtos.CreateVaccinationSchedule(name, vaccineId, first, doses, interval, null, cattle);
     }
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     CreateVaccinationSchedule.name = Tiêm THT tháng 10
+     *     CreateVaccinationSchedule.doseCount = 2
+     *     CreateVaccinationSchedule.intervalDays = 28
+     *     CreateVaccinationSchedule.firstDueDate = 2026-10-28
+     *     CreateVaccinationSchedule.cattleIds = C1, C2, C3
+     * Output
+     *     VaccinationScheduleResult.status = ACTIVE
+     *     VaccinationScheduleResult.targetCount = 3
+     *     VaccinationScheduleResult.plannedDoseCount = 6
+     *     ScheduledDose.dueDate = 2026-10-28 / 2026-11-25
+     */
     @Test
-    void utcid01_twoDosesArePlannedForEachCattle() {
+    void createScheduleUTCID01_twoDosesArePlannedForEachCattle() {
         var result = vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT tháng 10", tht.id(), TODAY, 2, 28, ids(herd)));
-        assertThat(result.status()).isEqualTo("ACTIVE");
-        assertThat(result.targetCount()).isEqualTo(3);
-        assertThat(result.plannedDoseCount()).isEqualTo(6);
-        assertThat(doses(result.id())).extracting(ScheduledDose::getDueDate).containsOnly(TODAY, TODAY.plusDays(28));
+        assertThat(result.status()).as("createSchedule UTCID01 is failed").isEqualTo("ACTIVE");
+        assertThat(result.targetCount()).as("createSchedule UTCID01 is failed").isEqualTo(3);
+        assertThat(result.plannedDoseCount()).as("createSchedule UTCID01 is failed").isEqualTo(6);
+        assertThat(doses(result.id())).as("createSchedule UTCID01 is failed").extracting(ScheduledDose::getDueDate).containsOnly(TODAY, TODAY.plusDays(28));
     }
 
+    /**
+     * Test Case ID: UTCID02 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     CreateVaccinationSchedule.doseCount = 10
+     *     CreateVaccinationSchedule.intervalDays = 365
+     *     CreateVaccinationSchedule.firstDueDate = null (today)
+     *     CreateVaccinationSchedule.cattleIds = C1
+     * Output
+     *     VaccinationScheduleResult.plannedDoseCount = 10
+     *     ScheduledDose.dueDate = dose 1 = 2026-10-28
+     */
     @Test
-    void utcid02_maximumDoseCountAndIntervalAreAccepted() {
+    void createScheduleUTCID02_maximumDoseCountAndIntervalAreAccepted() {
         var result = vaccination.createSchedule(farm.getId(), key(), request("Tiêm 10 mũi", tht.id(), null, 10, 365, ids(herd.subList(0, 1))));
-        assertThat(result.plannedDoseCount()).isEqualTo(10);
-        assertThat(dose(result.id(), herd.get(0), 1).getDueDate()).isEqualTo(TODAY);
+        assertThat(result.plannedDoseCount()).as("createSchedule UTCID02 is failed").isEqualTo(10);
+        assertThat(dose(result.id(), herd.get(0), 1).getDueDate()).as("createSchedule UTCID02 is failed").isEqualTo(TODAY);
     }
 
+    /**
+     * Test Case ID: UTCID03 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     CreateVaccinationSchedule.name = blank
+     * Output
+     *     exception MSG-COM-06 (400)
+     */
     @Test
-    void utcid03_blankNameIsRejected() {
-        assertDomain(() -> vaccination.createSchedule(farm.getId(), key(), request("   ", tht.id(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_06);
+    void createScheduleUTCID03_blankNameIsRejected() {
+        assertDomain("createSchedule UTCID03", () -> vaccination.createSchedule(farm.getId(), key(), request("   ", tht.id(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_06);
     }
 
+    /**
+     * Test Case ID: UTCID04 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     ACTIVE schedule 'Tiêm THT tháng 10' exists.
+     * Input
+     *     CreateVaccinationSchedule.name = tiêm tht THÁNG 10
+     * Output
+     *     exception MSG-COM-05 (409)
+     */
     @Test
-    void utcid04_duplicateActiveNameIsRejected() {
+    void createScheduleUTCID04_duplicateActiveNameIsRejected() {
         schedule("Tiêm THT tháng 10", 1, 28, herd);
-        assertDomain(() -> vaccination.createSchedule(farm.getId(), key(), request("tiêm tht THÁNG 10", tht.id(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_05);
+        assertDomain("createSchedule UTCID04", () -> vaccination.createSchedule(farm.getId(), key(), request("tiêm tht THÁNG 10", tht.id(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_05);
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     CreateVaccinationSchedule.doseCount = 11
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid05_doseCountAboveTenIsRejected() {
-        assertDomain(() -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm 11 mũi", tht.id(), TODAY, 11, 28, ids(herd))), MessageCodes.COM_10);
+    void createScheduleUTCID05_doseCountAboveTenIsRejected() {
+        assertDomain("createSchedule UTCID05", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm 11 mũi", tht.id(), TODAY, 11, 28, ids(herd))), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     CreateVaccinationSchedule.intervalDays = 0
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid06_intervalZeroIsRejected() {
-        assertDomain(() -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 2, 0, ids(herd))), MessageCodes.COM_10);
+    void createScheduleUTCID06_intervalZeroIsRejected() {
+        assertDomain("createSchedule UTCID06", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 2, 0, ids(herd))), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     CreateVaccinationSchedule.firstDueDate = 2026-10-27
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid07_firstDueDateInThePastIsRejected() {
-        assertDomain(() -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY.minusDays(1), 1, 28, ids(herd))), MessageCodes.COM_10);
+    void createScheduleUTCID07_firstDueDateInThePastIsRejected() {
+        assertDomain("createSchedule UTCID07", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY.minusDays(1), 1, 28, ids(herd))), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID08 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     Vaccine VX2 is not in use.
+     * Input
+     *     CreateVaccinationSchedule.vaccineId = VX2
+     * Output
+     *     exception MSG-FE18-08 (422)
+     */
     @Test
-    void utcid08_vaccineNoLongerInUseIsRejected() {
+    void createScheduleUTCID08_vaccineNoLongerInUseIsRejected() {
         var stopped = vaccine(0, false);
-        assertDomain(() -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm VX cũ", stopped.id(), TODAY, 1, 28, ids(herd))), MessageCodes.FE18_08);
+        assertDomain("createSchedule UTCID08", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm VX cũ", stopped.id(), TODAY, 1, 28, ids(herd))), MessageCodes.FE18_08);
     }
 
+    /**
+     * Test Case ID: UTCID09 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     CreateVaccinationSchedule.cattleIds = empty
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid09_emptyTargetIsRejected() {
-        assertDomain(() -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 1, 28, List.of())), MessageCodes.COM_10);
+    void createScheduleUTCID09_emptyTargetIsRejected() {
+        assertDomain("createSchedule UTCID09", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 1, 28, List.of())), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID10 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     Steer C9 is EXITED.
+     * Input
+     *     CreateVaccinationSchedule.cattleIds = C9
+     * Output
+     *     exception MSG-COM-13 (422)
+     */
     @Test
-    void utcid10_exitedCattleCannotBeTargeted() {
+    void createScheduleUTCID10_exitedCattleCannotBeTargeted() {
         var gone = exited(steer());
-        assertDomain(() -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 1, 28, List.of(gone.getId()))), MessageCodes.COM_13);
+        assertDomain("createSchedule UTCID10", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 1, 28, List.of(gone.getId()))), MessageCodes.COM_13);
     }
 
+    /**
+     * Test Case ID: UTCID11 (Abnormal)
+     * Precondition
+     *     Caller is Technician.
+     * Input
+     *     CreateVaccinationSchedule.name = Tiêm THT
+     * Output
+     *     exception MSG-COM-01 (403)
+     */
     @Test
-    void utcid11_technicianCannotCreate() {
+    void createScheduleUTCID11_technicianCannotCreate() {
         actAs(technician);
-        assertDomain(() -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_01);
+        assertDomain("createSchedule UTCID11", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_01);
     }
 }

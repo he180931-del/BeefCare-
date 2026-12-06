@@ -15,55 +15,136 @@ class HealthReopenUnitTest extends HealthTestBase {
         return opened;
     }
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     H1 is CLOSED as RECOVERED.
+     * Input
+     *     ReopenCase.reason = '  Sốt lại 39,8 °C  '
+     * Output
+     *     HealthCaseResult.status = OPEN
+     *     HealthCaseResult.outcome = null
+     */
     @Test
-    void utcid01_recoveredCaseIsReopened() {
+    void reopenUTCID01_recoveredCaseIsReopened() {
         var c = closed("RECOVERED");
         var result = health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()), "  Sốt lại 39,8 °C  "));
-        assertThat(result.status()).isEqualTo("OPEN");
-        assertThat(result.outcome()).isNull();
+        assertThat(result.status()).as("reopen UTCID01 is failed").isEqualTo("OPEN");
+        assertThat(result.outcome()).as("reopen UTCID01 is failed").isNull();
     }
 
+    /**
+     * Test Case ID: UTCID02 (Normal)
+     * Precondition
+     *     Caller is Owner.
+     *     H1 is CLOSED as DIED (pending exit voucher).
+     * Input
+     *     ReopenCase.reason = Bò còn sống
+     * Output
+     *     HealthCaseResult.status = OPEN
+     */
     @Test
-    void utcid02_ownerReopensADiedCaseAndDismissesTheVoucher() {
+    void reopenUTCID02_ownerReopensADiedCaseAndDismissesTheVoucher() {
         var c = closed("DIED");
         actAs(owner);
         var result = health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()), "Bò còn sống"));
-        assertThat(result.status()).isEqualTo("OPEN");
+        assertThat(result.status()).as("reopen UTCID02 is failed").isEqualTo("OPEN");
     }
 
+    /**
+     * Test Case ID: UTCID03 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     *     H1 is CLOSED as RECOVERED.
+     * Input
+     *     ReopenCase.reason = 500 characters
+     * Output
+     *     HealthCaseResult.status = OPEN
+     */
     @Test
-    void utcid03_reasonOf500CharactersIsAccepted() {
+    void reopenUTCID03_reasonOf500CharactersIsAccepted() {
         var c = closed("RECOVERED");
-        assertThat(health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()), "x".repeat(500))).status()).isEqualTo("OPEN");
+        assertThat(health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()), "x".repeat(500))).status()).as("reopen UTCID03 is failed").isEqualTo("OPEN");
     }
 
+    /**
+     * Test Case ID: UTCID04 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     H1 is CLOSED as RECOVERED.
+     * Input
+     *     ReopenCase.reason = blank
+     * Output
+     *     exception MSG-COM-06 (400)
+     */
     @Test
-    void utcid04_blankReasonIsRejected() {
+    void reopenUTCID04_blankReasonIsRejected() {
         var c = closed("RECOVERED");
-        assertDomain(() -> health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()), "  ")), MessageCodes.COM_06);
+        assertDomain("reopen UTCID04", () -> health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()), "  ")), MessageCodes.COM_06);
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     H1 is CLOSED as RECOVERED.
+     * Input
+     *     ReopenCase.reason = 501 characters
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid05_reasonAbove500IsRejected() {
+    void reopenUTCID05_reasonAbove500IsRejected() {
         var c = closed("RECOVERED");
-        assertDomain(() -> health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()), "x".repeat(501))), MessageCodes.COM_10);
+        assertDomain("reopen UTCID05", () -> health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()), "x".repeat(501))), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     Case H1 of C1 OPEN since 05:00 (MODERATE).
+     * Input
+     *     ReopenCase.reason = Sốt lại
+     * Output
+     *     exception MSG-COM-05 (409)
+     */
     @Test
-    void utcid06_openCaseCannotBeReopened() {
+    void reopenUTCID06_openCaseCannotBeReopened() {
         var opened = open(sick);
-        assertDomain(() -> health.reopen(farm.getId(), opened.id(), key(), new CareDtos.ReopenCase(caseVersion(opened.id()), "Sốt lại")), MessageCodes.COM_05);
+        assertDomain("reopen UTCID06", () -> health.reopen(farm.getId(), opened.id(), key(), new CareDtos.ReopenCase(caseVersion(opened.id()), "Sốt lại")), MessageCodes.COM_05);
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     H1 is CLOSED as DIED (pending exit voucher).
+     * Input
+     *     ReopenCase.reason = Bò còn sống
+     * Output
+     *     exception MSG-COM-01 (403)
+     */
     @Test
-    void utcid07_managerCannotReopenADiedCase() {
+    void reopenUTCID07_managerCannotReopenADiedCase() {
         var c = closed("DIED");
-        assertDomain(() -> health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()), "Bò còn sống")), MessageCodes.COM_01);
+        assertDomain("reopen UTCID07", () -> health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()), "Bò còn sống")), MessageCodes.COM_01);
     }
 
+    /**
+     * Test Case ID: UTCID08 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     H1 is CLOSED as RECOVERED.
+     * Input
+     *     ReopenCase.expectedVersion = current + 1
+     * Output
+     *     exception MSG-COM-05 (409)
+     */
     @Test
-    void utcid08_staleVersionIsRejected() {
+    void reopenUTCID08_staleVersionIsRejected() {
         var c = closed("RECOVERED");
-        assertDomain(() -> health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()) + 1, "Sốt lại")), MessageCodes.COM_05);
+        assertDomain("reopen UTCID08", () -> health.reopen(farm.getId(), c.id(), key(), new CareDtos.ReopenCase(caseVersion(c.id()) + 1, "Sốt lại")), MessageCodes.COM_05);
     }
 }

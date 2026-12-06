@@ -119,4 +119,10 @@ public abstract class CareUnitTestBase extends DomainTestSupport {
     protected static void assertDomain(ThrowingCallable call, String code) {
         assertThatThrownBy(call).isInstanceOfSatisfying(DomainException.class, e -> org.assertj.core.api.Assertions.assertThat(e.getCode()).isEqualTo(code));
     }
+
+    /** Như trên, kèm nhãn ca kiểm thử (vd. "correct UTCID04") trong thông báo khi ca thất bại. */
+    protected static void assertDomain(String testCase, ThrowingCallable call, String code) {
+        assertThatThrownBy(call).as(testCase + " is failed")
+            .isInstanceOfSatisfying(DomainException.class, e -> org.assertj.core.api.Assertions.assertThat(e.getCode()).as(testCase + " is failed").isEqualTo(code));
+    }
 }

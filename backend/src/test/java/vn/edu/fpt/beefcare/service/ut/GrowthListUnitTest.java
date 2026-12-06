@@ -14,59 +14,147 @@ class GrowthListUnitTest extends CareUnitTestBase {
     @Autowired
     GrowthOverviewService overview;
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     Two ACTIVE steers weighed 10-23, one EXITED steer.
+     * Input
+     *     window = 30
+     *     page / size = 0 / 20
+     * Output
+     *     Page.total = 2
+     */
     @Test
-    void utcid01_onlyActiveCattleAreListed() {
+    void listUTCID01_onlyActiveCattleAreListed() {
         Cattle a = steer();
         Cattle b = steer();
         exited(steer());
         weight(a, TODAY.minusDays(5), "330");
         weight(b, TODAY.minusDays(5), "310");
         GrowthOverviewService.Page page = overview.list(farm.getId(), null, null, null, null, null, 30, 0, 20, null);
-        assertThat(page.total()).isEqualTo(2);
-        assertThat(page.items()).extracting(GrowthOverviewService.Row::cattleId).containsExactlyInAnyOrder(a.getId(), b.getId());
+        assertThat(page.total()).as("list UTCID01 is failed").isEqualTo(2);
+        assertThat(page.items()).as("list UTCID01 is failed").extracting(GrowthOverviewService.Row::cattleId).containsExactlyInAnyOrder(a.getId(), b.getId());
     }
 
+    /**
+     * Test Case ID: UTCID02 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     Two ACTIVE steers A and B.
+     * Input
+     *     q = code of A
+     *     window = 90
+     *     sort = -code
+     * Output
+     *     Page.total = 1
+     *     Row.code = code of A
+     */
     @Test
-    void utcid02_searchByCodeNarrowsTheList() {
+    void listUTCID02_searchByCodeNarrowsTheList() {
         Cattle a = steer();
         steer();
         GrowthOverviewService.Page page = overview.list(farm.getId(), a.getDisplayCode(), null, null, null, null, 90, 0, 20, "-code");
-        assertThat(page.total()).isEqualTo(1);
-        assertThat(page.items().get(0).code()).isEqualTo(a.getDisplayCode());
+        assertThat(page.total()).as("list UTCID02 is failed").isEqualTo(1);
+        assertThat(page.items().get(0).code()).as("list UTCID02 is failed").isEqualTo(a.getDisplayCode());
     }
 
+    /**
+     * Test Case ID: UTCID03 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     *     One ACTIVE steer.
+     * Input
+     *     window = 180
+     *     page / size = 0 / 200
+     *     sort = code
+     * Output
+     *     Page.size = 200
+     *     Page.windowDays = 180
+     */
     @Test
-    void utcid03_maximumPageSizeIsAccepted() {
+    void listUTCID03_maximumPageSizeIsAccepted() {
         steer();
         GrowthOverviewService.Page page = overview.list(farm.getId(), null, null, null, null, null, 180, 0, 200, "code");
-        assertThat(page.size()).isEqualTo(200);
-        assertThat(page.windowDays()).isEqualTo(180);
+        assertThat(page.size()).as("list UTCID03 is failed").isEqualTo(200);
+        assertThat(page.windowDays()).as("list UTCID03 is failed").isEqualTo(180);
     }
 
+    /**
+     * Test Case ID: UTCID04 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     *     Farm F has no animal.
+     * Input
+     *     window = 30
+     *     page / size = 0 / 20
+     * Output
+     *     Page.total = 0
+     *     Page.items = empty
+     */
     @Test
-    void utcid04_emptyHerdReturnsNoRows() {
+    void listUTCID04_emptyHerdReturnsNoRows() {
         GrowthOverviewService.Page page = overview.list(farm.getId(), null, null, null, null, null, 30, 0, 20, null);
-        assertThat(page.total()).isZero();
-        assertThat(page.items()).isEmpty();
+        assertThat(page.total()).as("list UTCID04 is failed").isZero();
+        assertThat(page.items()).as("list UTCID04 is failed").isEmpty();
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     window = 60
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid05_unsupportedWindowIsRejected() {
-        assertDomain(() -> overview.list(farm.getId(), null, null, null, null, null, 60, 0, 20, null), MessageCodes.COM_10);
+    void listUTCID05_unsupportedWindowIsRejected() {
+        assertDomain("list UTCID05", () -> overview.list(farm.getId(), null, null, null, null, null, 60, 0, 20, null), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     window = 30
+     *     flag = HEAVY
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid06_unknownFlagIsRejected() {
-        assertDomain(() -> overview.list(farm.getId(), null, null, null, null, "HEAVY", 30, 0, 20, null), MessageCodes.COM_10);
+    void listUTCID06_unknownFlagIsRejected() {
+        assertDomain("list UTCID06", () -> overview.list(farm.getId(), null, null, null, null, "HEAVY", 30, 0, 20, null), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     window = 30
+     *     page / size = 0 / 201
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid07_pageSizeAboveMaximumIsRejected() {
-        assertDomain(() -> overview.list(farm.getId(), null, null, null, null, null, 30, 0, 201, null), MessageCodes.COM_10);
+    void listUTCID07_pageSizeAboveMaximumIsRejected() {
+        assertDomain("list UTCID07", () -> overview.list(farm.getId(), null, null, null, null, null, 30, 0, 201, null), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID08 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     window = 30
+     *     sort = weight
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid08_unknownSortIsRejected() {
-        assertDomain(() -> overview.list(farm.getId(), null, null, null, null, null, 30, 0, 20, "weight"), MessageCodes.COM_10);
+    void listUTCID08_unknownSortIsRejected() {
+        assertDomain("list UTCID08", () -> overview.list(farm.getId(), null, null, null, null, null, 30, 0, 20, "weight"), MessageCodes.COM_10);
     }
 }

@@ -19,55 +19,124 @@ class HealthVoidObservationUnitTest extends HealthTestBase {
         return health.updateStatus(farm.getId(), caseId, key(), status(caseId, "KEEP", null, "IMPROVED", "Đỡ sốt")).observationId();
     }
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     observationId = O2
+     *     VoidRecord.reason = Ghi nhầm con
+     * Output
+     *     RecordStatus.status = VOIDED
+     *     RecordStatus.caseStatus = OPEN
+     */
     @Test
-    void utcid01_followUpIsVoidedWithReason() {
+    void voidObservationUTCID01_followUpIsVoidedWithReason() {
         var c = open(sick);
         Long id = followUp(c.id());
         var result = health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), "Ghi nhầm con"));
-        assertThat(result.status()).isEqualTo("VOIDED");
-        assertThat(result.caseStatus()).isEqualTo("OPEN");
+        assertThat(result.status()).as("voidObservation UTCID01 is failed").isEqualTo("VOIDED");
+        assertThat(result.caseStatus()).as("voidObservation UTCID01 is failed").isEqualTo("OPEN");
     }
 
+    /**
+     * Test Case ID: UTCID02 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     observationId = O2
+     *     VoidRecord.reason = null
+     * Output
+     *     RecordStatus.status = VOIDED
+     */
     @Test
-    void utcid02_reasonIsOptional() {
+    void voidObservationUTCID02_reasonIsOptional() {
         var c = open(sick);
         Long id = followUp(c.id());
-        assertThat(health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null)).status()).isEqualTo("VOIDED");
+        assertThat(health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null)).status()).as("voidObservation UTCID02 is failed").isEqualTo("VOIDED");
     }
 
+    /**
+     * Test Case ID: UTCID03 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     observationId = opening observation of H1
+     * Output
+     *     exception MSG-FE10-13 (409)
+     */
     @Test
-    void utcid03_openingObservationCannotBeVoided() {
+    void voidObservationUTCID03_openingObservationCannotBeVoided() {
         var c = open(sick);
-        assertDomain(() -> health.voidObservation(farm.getId(), c.observationId(), key(), new CareDtos.VoidRecord(observationVersion(c.observationId()), null)), "MSG-FE10-13");
+        assertDomain("voidObservation UTCID03", () -> health.voidObservation(farm.getId(), c.observationId(), key(), new CareDtos.VoidRecord(observationVersion(c.observationId()), null)), "MSG-FE10-13");
     }
 
+    /**
+     * Test Case ID: UTCID04 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     O2 is VOIDED.
+     * Input
+     *     observationId = O2
+     * Output
+     *     exception MSG-COM-05 (409)
+     */
     @Test
-    void utcid04_alreadyVoidedFollowUpIsRejected() {
+    void voidObservationUTCID04_alreadyVoidedFollowUpIsRejected() {
         var c = open(sick);
         Long id = followUp(c.id());
         health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null));
-        assertDomain(() -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null)), MessageCodes.COM_05);
+        assertDomain("voidObservation UTCID04", () -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null)), MessageCodes.COM_05);
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     observationId = O2
+     *     VoidRecord.expectedVersion = current + 1
+     * Output
+     *     exception MSG-COM-05 (409)
+     */
     @Test
-    void utcid05_staleVersionIsRejected() {
+    void voidObservationUTCID05_staleVersionIsRejected() {
         var c = open(sick);
         Long id = followUp(c.id());
-        assertDomain(() -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id) + 1, null)), MessageCodes.COM_05);
+        assertDomain("voidObservation UTCID05", () -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id) + 1, null)), MessageCodes.COM_05);
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     observationId = O2
+     *     VoidRecord.reason = 501 characters
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid06_reasonAbove500IsRejected() {
+    void voidObservationUTCID06_reasonAbove500IsRejected() {
         var c = open(sick);
         Long id = followUp(c.id());
-        assertDomain(() -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), "x".repeat(501))), MessageCodes.COM_10);
+        assertDomain("voidObservation UTCID06", () -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), "x".repeat(501))), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is Technician.
+     * Input
+     *     observationId = O2
+     * Output
+     *     exception MSG-COM-01 (403)
+     */
     @Test
-    void utcid07_technicianCannotVoid() {
+    void voidObservationUTCID07_technicianCannotVoid() {
         var c = open(sick);
         Long id = followUp(c.id());
         actAs(technician);
-        assertDomain(() -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null)), MessageCodes.COM_01);
+        assertDomain("voidObservation UTCID07", () -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null)), MessageCodes.COM_01);
     }
 }

@@ -19,84 +19,202 @@ class GrowthRecordUnitTest extends CareUnitTestBase {
         return new GrowthDtos.Measurement(when, null, kg == null ? null : kg(kg), bcs == null ? null : kg(bcs), "Cân định kỳ", acknowledged);
     }
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Measurement.weightKg = 340.0
+     *     Measurement.bcs = 3.0
+     *     Measurement.measuredAt = 10:00 today
+     * Output
+     *     Record.weightKg = 340.0
+     *     Record.basis = MEASURED
+     *     Record.method = SCALE
+     *     Record.status = VALID
+     */
     @Test
-    void utcid01_scaleWeightAndBcsAreSavedAsMeasured() {
+    void recordUTCID01_scaleWeightAndBcsAreSavedAsMeasured() {
         Cattle steer = steer();
         GrowthDtos.Record saved = growth.record(farm.getId(), steer.getId(), measure(NOW, "340.0", "3.0", false));
-        assertThat(saved.weightKg()).isEqualByComparingTo("340.0");
-        assertThat(saved.basis()).isEqualTo("MEASURED");
-        assertThat(saved.method()).isEqualTo("SCALE");
-        assertThat(saved.bcs()).isEqualByComparingTo("3.0");
-        assertThat(saved.status()).isEqualTo("VALID");
+        assertThat(saved.weightKg()).as("record UTCID01 is failed").isEqualByComparingTo("340.0");
+        assertThat(saved.basis()).as("record UTCID01 is failed").isEqualTo("MEASURED");
+        assertThat(saved.method()).as("record UTCID01 is failed").isEqualTo("SCALE");
+        assertThat(saved.bcs()).as("record UTCID01 is failed").isEqualByComparingTo("3.0");
+        assertThat(saved.status()).as("record UTCID01 is failed").isEqualTo("VALID");
     }
 
+    /**
+     * Test Case ID: UTCID02 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Measurement.weightKg = null
+     *     Measurement.bcs = 2.5
+     *     Measurement.measuredAt = 10:00 today
+     * Output
+     *     Record.weightKg = null
+     *     Record.method = OTHER
+     */
     @Test
-    void utcid02_bcsOnlyIsSavedWithoutWeight() {
+    void recordUTCID02_bcsOnlyIsSavedWithoutWeight() {
         Cattle steer = steer();
         GrowthDtos.Record saved = growth.record(farm.getId(), steer.getId(), measure(NOW, null, "2.5", false));
-        assertThat(saved.weightKg()).isNull();
-        assertThat(saved.bcs()).isEqualByComparingTo("2.5");
-        assertThat(saved.method()).isEqualTo("OTHER");
+        assertThat(saved.weightKg()).as("record UTCID02 is failed").isNull();
+        assertThat(saved.bcs()).as("record UTCID02 is failed").isEqualByComparingTo("2.5");
+        assertThat(saved.method()).as("record UTCID02 is failed").isEqualTo("OTHER");
     }
 
+    /**
+     * Test Case ID: UTCID03 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Measurement.weightKg = 1 and 1500 (two animals)
+     *     Measurement.measuredAt = 10:00 today
+     * Output
+     *     Record.weightKg = 1 / 1500
+     *     Record.status = VALID
+     */
     @Test
-    void utcid03_lowerAndUpperWeightBoundsAreAccepted() {
+    void recordUTCID03_lowerAndUpperWeightBoundsAreAccepted() {
         Cattle first = steer();
         Cattle second = steer();
-        assertThat(growth.record(farm.getId(), first.getId(), measure(NOW, "1", null, false)).weightKg()).isEqualByComparingTo("1");
-        assertThat(growth.record(farm.getId(), second.getId(), measure(NOW, "1500", null, false)).weightKg()).isEqualByComparingTo("1500");
+        assertThat(growth.record(farm.getId(), first.getId(), measure(NOW, "1", null, false)).weightKg()).as("record UTCID03 is failed").isEqualByComparingTo("1");
+        assertThat(growth.record(farm.getId(), second.getId(), measure(NOW, "1500", null, false)).weightKg()).as("record UTCID03 is failed").isEqualByComparingTo("1500");
     }
 
+    /**
+     * Test Case ID: UTCID04 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     *     C1 has a VALID weighing of 300 kg on 2026-10-18.
+     * Input
+     *     Measurement.weightKg = 360
+     *     Measurement.measuredAt = 10:00 today
+     * Output
+     *     Record.weightKg = 360
+     */
     @Test
-    void utcid04_changeOfExactlyTwentyPercentIsAccepted() {
+    void recordUTCID04_changeOfExactlyTwentyPercentIsAccepted() {
         Cattle steer = steer();
         weight(steer, TODAY.minusDays(10), "300");
         GrowthDtos.Record saved = growth.record(farm.getId(), steer.getId(), measure(NOW, "360", null, false));
-        assertThat(saved.weightKg()).isEqualByComparingTo("360");
+        assertThat(saved.weightKg()).as("record UTCID04 is failed").isEqualByComparingTo("360");
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Measurement.weightKg = null
+     *     Measurement.bcs = null
+     * Output
+     *     exception MSG-FE08-02 (422)
+     */
     @Test
-    void utcid05_noWeightAndNoBcsIsRejected() {
+    void recordUTCID05_noWeightAndNoBcsIsRejected() {
         Cattle steer = steer();
-        assertDomain(() -> growth.record(farm.getId(), steer.getId(), measure(NOW, null, null, false)), "MSG-FE08-02");
+        assertDomain("record UTCID05", () -> growth.record(farm.getId(), steer.getId(), measure(NOW, null, null, false)), "MSG-FE08-02");
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Measurement.weightKg = 1500.1
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid06_weightAboveMaximumIsRejected() {
+    void recordUTCID06_weightAboveMaximumIsRejected() {
         Cattle steer = steer();
-        assertDomain(() -> growth.record(farm.getId(), steer.getId(), measure(NOW, "1500.1", null, false)), MessageCodes.COM_10);
+        assertDomain("record UTCID06", () -> growth.record(farm.getId(), steer.getId(), measure(NOW, "1500.1", null, false)), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Measurement.weightKg = 340
+     *     Measurement.bcs = 3.3
+     * Output
+     *     exception MSG-COM-10 (400)
+     */
     @Test
-    void utcid07_bcsOffTheHalfStepIsRejected() {
+    void recordUTCID07_bcsOffTheHalfStepIsRejected() {
         Cattle steer = steer();
-        assertDomain(() -> growth.record(farm.getId(), steer.getId(), measure(NOW, "340", "3.3", false)), MessageCodes.COM_10);
+        assertDomain("record UTCID07", () -> growth.record(farm.getId(), steer.getId(), measure(NOW, "340", "3.3", false)), MessageCodes.COM_10);
     }
 
+    /**
+     * Test Case ID: UTCID08 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     C1 has a VALID weighing of 300 kg on 2026-10-18.
+     * Input
+     *     Measurement.weightKg = 361
+     *     Measurement.acknowledgedLargeChange = false, then true
+     * Output
+     *     Record.weightKg = 361 (after acknowledgement)
+     *     exception MSG-FE08-04 (422)
+     */
     @Test
-    void utcid08_changeAboveTwentyPercentNeedsConfirmation() {
+    void recordUTCID08_changeAboveTwentyPercentNeedsConfirmation() {
         Cattle steer = steer();
         weight(steer, TODAY.minusDays(10), "300");
-        assertDomain(() -> growth.record(farm.getId(), steer.getId(), measure(NOW, "361", null, false)), "MSG-FE08-04");
-        assertThat(growth.record(farm.getId(), steer.getId(), measure(NOW, "361", null, true)).weightKg()).isEqualByComparingTo("361");
+        assertDomain("record UTCID08", () -> growth.record(farm.getId(), steer.getId(), measure(NOW, "361", null, false)), "MSG-FE08-04");
+        assertThat(growth.record(farm.getId(), steer.getId(), measure(NOW, "361", null, true)).weightKg()).as("record UTCID08 is failed").isEqualByComparingTo("361");
     }
 
+    /**
+     * Test Case ID: UTCID09 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     Measurement.weightKg = 340
+     *     Measurement.measuredAt = 11:00 today
+     * Output
+     *     exception MSG-COM-07 (422)
+     */
     @Test
-    void utcid09_futureMeasurementIsRejected() {
+    void recordUTCID09_futureMeasurementIsRejected() {
         Cattle steer = steer();
-        assertDomain(() -> growth.record(farm.getId(), steer.getId(), measure(NOW.plusSeconds(3600), "340", null, false)), MessageCodes.COM_07);
+        assertDomain("record UTCID09", () -> growth.record(farm.getId(), steer.getId(), measure(NOW.plusSeconds(3600), "340", null, false)), MessageCodes.COM_07);
     }
 
+    /**
+     * Test Case ID: UTCID10 (Abnormal)
+     * Precondition
+     *     Caller is Technician.
+     * Input
+     *     Measurement.weightKg = 340
+     * Output
+     *     exception MSG-COM-01 (403)
+     */
     @Test
-    void utcid10_technicianCannotRecord() {
+    void recordUTCID10_technicianCannotRecord() {
         Cattle steer = steer();
         actAs(technician);
-        assertDomain(() -> growth.record(farm.getId(), steer.getId(), measure(NOW, "340", null, false)), MessageCodes.COM_01);
+        assertDomain("record UTCID10", () -> growth.record(farm.getId(), steer.getId(), measure(NOW, "340", null, false)), MessageCodes.COM_01);
     }
 
+    /**
+     * Test Case ID: UTCID11 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     C1 is EXITED on 2026-10-20.
+     * Input
+     *     Measurement.weightKg = 340
+     * Output
+     *     exception MSG-COM-13 (422)
+     */
     @Test
-    void utcid11_exitedCattleIsReadOnly() {
+    void recordUTCID11_exitedCattleIsReadOnly() {
         Cattle steer = exited(steer());
-        assertDomain(() -> growth.record(farm.getId(), steer.getId(), measure(NOW, "340", null, false)), MessageCodes.COM_13);
+        assertDomain("record UTCID11", () -> growth.record(farm.getId(), steer.getId(), measure(NOW, "340", null, false)), MessageCodes.COM_13);
     }
 }

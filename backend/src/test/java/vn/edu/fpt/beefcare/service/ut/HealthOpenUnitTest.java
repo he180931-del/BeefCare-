@@ -11,79 +11,201 @@ import vn.edu.fpt.beefcare.service.MessageCodes;
 /** Sheet "HealthCmdSvc.open" – UC-FE10-02 Open Health Case. */
 class HealthOpenUnitTest extends HealthTestBase {
 
+    /**
+     * Test Case ID: UTCID01 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     OpenHealthCase.observedAt = 08:00 today
+     *     OpenHealthCase.temperatureC = 40.2
+     *     OpenHealthCase.signs = '  Sốt, bỏ ăn, chảy nước mũi  '
+     *     OpenHealthCase.severity = moderate
+     * Output
+     *     HealthCaseResult.status = OPEN
+     *     HealthCaseResult.caseCode = not blank
+     *     HealthCase.severity = MODERATE
+     */
     @Test
-    void utcid01_newCaseIsOpenedWithCodeAndOpeningObservation() {
+    void openUTCID01_newCaseIsOpenedWithCodeAndOpeningObservation() {
         var result = health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "40.2", "  Sốt, bỏ ăn, chảy nước mũi  ", "moderate"));
-        assertThat(result.status()).isEqualTo("OPEN");
-        assertThat(result.caseCode()).isNotBlank();
-        assertThat(result.observationId()).isNotNull();
-        assertThat(em.find(HealthCase.class, result.id()).getSeverity()).isEqualTo("MODERATE");
+        assertThat(result.status()).as("open UTCID01 is failed").isEqualTo("OPEN");
+        assertThat(result.caseCode()).as("open UTCID01 is failed").isNotBlank();
+        assertThat(result.observationId()).as("open UTCID01 is failed").isNotNull();
+        assertThat(em.find(HealthCase.class, result.id()).getSeverity()).as("open UTCID01 is failed").isEqualTo("MODERATE");
     }
 
+    /**
+     * Test Case ID: UTCID02 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     OpenHealthCase.observedAt = null (now)
+     *     OpenHealthCase.temperatureC = null
+     *     OpenHealthCase.severity = MILD
+     * Output
+     *     HealthCaseResult.status = OPEN
+     */
     @Test
-    void utcid02_temperatureIsOptional() {
+    void openUTCID02_temperatureIsOptional() {
         var result = health.open(farm.getId(), key(), openRequest(sick, null, null, "Ho nhẹ", "MILD"));
-        assertThat(result.status()).isEqualTo("OPEN");
+        assertThat(result.status()).as("open UTCID02 is failed").isEqualTo("OPEN");
     }
 
+    /**
+     * Test Case ID: UTCID03 (Boundary)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     OpenHealthCase.temperatureC = 30.0 and 45.0 (two animals)
+     * Output
+     *     HealthCaseResult.status = OPEN
+     */
     @Test
-    void utcid03_temperatureBoundsAreAccepted() {
-        assertThat(health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "30.0", "Thân nhiệt thấp", "SEVERE")).status()).isEqualTo("OPEN");
-        assertThat(health.open(farm.getId(), key(), openRequest(steer(), hoursAgo(2), "45.0", "Sốt rất cao", "SEVERE")).status()).isEqualTo("OPEN");
+    void openUTCID03_temperatureBoundsAreAccepted() {
+        assertThat(health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "30.0", "Thân nhiệt thấp", "SEVERE")).status()).as("open UTCID03 is failed").isEqualTo("OPEN");
+        assertThat(health.open(farm.getId(), key(), openRequest(steer(), hoursAgo(2), "45.0", "Sốt rất cao", "SEVERE")).status()).as("open UTCID03 is failed").isEqualTo("OPEN");
     }
 
+    /**
+     * Test Case ID: UTCID04 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     OpenHealthCase.signs = blank
+     * Output
+     *     exception MSG-COM-06 (400)
+     */
     @Test
-    void utcid04_blankSignsAreRejected() {
-        assertDomain(() -> health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "39.0", "   ", "MILD")), MessageCodes.COM_06);
+    void openUTCID04_blankSignsAreRejected() {
+        assertDomain("open UTCID04", () -> health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "39.0", "   ", "MILD")), MessageCodes.COM_06);
     }
 
+    /**
+     * Test Case ID: UTCID05 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     OpenHealthCase.severity = CRITICAL
+     * Output
+     *     exception MSG-COM-06 (400)
+     */
     @Test
-    void utcid05_unknownSeverityIsRejected() {
-        assertDomain(() -> health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "39.0", "Ho", "CRITICAL")), MessageCodes.COM_06);
+    void openUTCID05_unknownSeverityIsRejected() {
+        assertDomain("open UTCID05", () -> health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "39.0", "Ho", "CRITICAL")), MessageCodes.COM_06);
     }
 
+    /**
+     * Test Case ID: UTCID06 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     OpenHealthCase.temperatureC = 45.1
+     * Output
+     *     exception MSG-FE10-06 (422)
+     */
     @Test
-    void utcid06_temperatureAbove45IsRejected() {
-        assertDomain(() -> health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "45.1", "Sốt", "SEVERE")), "MSG-FE10-06");
+    void openUTCID06_temperatureAbove45IsRejected() {
+        assertDomain("open UTCID06", () -> health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "45.1", "Sốt", "SEVERE")), "MSG-FE10-06");
     }
 
+    /**
+     * Test Case ID: UTCID07 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     OpenHealthCase.observedAt = 11:00 today
+     * Output
+     *     exception MSG-COM-07 (422)
+     */
     @Test
-    void utcid07_futureObservationIsRejected() {
-        assertDomain(() -> health.open(farm.getId(), key(), openRequest(sick, NOW.plusSeconds(3600), "39.0", "Ho", "MILD")), MessageCodes.COM_07);
+    void openUTCID07_futureObservationIsRejected() {
+        assertDomain("open UTCID07", () -> health.open(farm.getId(), key(), openRequest(sick, NOW.plusSeconds(3600), "39.0", "Ho", "MILD")), MessageCodes.COM_07);
     }
 
+    /**
+     * Test Case ID: UTCID08 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     * Input
+     *     OpenHealthCase.cattleId = null
+     * Output
+     *     exception MSG-COM-06 (400)
+     */
     @Test
-    void utcid08_missingCattleIsRejected() {
-        assertDomain(() -> health.open(farm.getId(), key(), new vn.edu.fpt.beefcare.service.dto.CareDtos.OpenHealthCase(null, null, null, NOW, null, null,
+    void openUTCID08_missingCattleIsRejected() {
+        assertDomain("open UTCID08", () -> health.open(farm.getId(), key(), new vn.edu.fpt.beefcare.service.dto.CareDtos.OpenHealthCase(null, null, null, NOW, null, null,
             "Ho", null, false, "MILD", null)), MessageCodes.COM_06);
     }
 
+    /**
+     * Test Case ID: UTCID09 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     Steer C9 is EXITED.
+     * Input
+     *     OpenHealthCase.cattleId = C9
+     * Output
+     *     exception MSG-COM-13 (422)
+     */
     @Test
-    void utcid09_exitedCattleIsRejected() {
+    void openUTCID09_exitedCattleIsRejected() {
         var gone = exited(steer());
-        assertDomain(() -> health.open(farm.getId(), key(), openRequest(gone, hoursAgo(2), "39.0", "Ho", "MILD")), MessageCodes.COM_13);
+        assertDomain("open UTCID09", () -> health.open(farm.getId(), key(), openRequest(gone, hoursAgo(2), "39.0", "Ho", "MILD")), MessageCodes.COM_13);
     }
 
+    /**
+     * Test Case ID: UTCID10 (Abnormal)
+     * Precondition
+     *     Caller is Technician.
+     * Input
+     *     OpenHealthCase.cattleId = C1
+     * Output
+     *     exception MSG-COM-01 (403)
+     */
     @Test
-    void utcid10_technicianCannotOpen() {
+    void openUTCID10_technicianCannotOpen() {
         actAs(technician);
-        assertDomain(() -> health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "39.0", "Ho", "MILD")), MessageCodes.COM_01);
+        assertDomain("open UTCID10", () -> health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "39.0", "Ho", "MILD")), MessageCodes.COM_01);
     }
 
+    /**
+     * Test Case ID: UTCID11 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     Case H1 of C1 OPEN since 05:00 (MODERATE).
+     * Input
+     *     OpenHealthCase.existingCaseId = H1
+     *     OpenHealthCase.observedAt = 09:00 today
+     *     OpenHealthCase.severity = SEVERE
+     * Output
+     *     HealthCaseResult.id = H1
+     *     HealthCase.severity = SEVERE
+     */
     @Test
-    void utcid11_observationIsAddedToTheOpenCase() {
+    void openUTCID11_observationIsAddedToTheOpenCase() {
         var c = open(sick);
         var result = health.open(farm.getId(), key(), new CareDtos.OpenHealthCase(sick.getId(), c.id(), caseVersion(c.id()), hoursAgo(1), null,
             new BigDecimal("40.8"), "Sốt cao hơn, thở gấp", null, null, "SEVERE", null));
-        assertThat(result.id()).isEqualTo(c.id());
-        assertThat(result.observationId()).isNotEqualTo(c.observationId());
-        assertThat(em.find(HealthCase.class, c.id()).getSeverity()).isEqualTo("SEVERE");
+        assertThat(result.id()).as("open UTCID11 is failed").isEqualTo(c.id());
+        assertThat(result.observationId()).as("open UTCID11 is failed").isNotEqualTo(c.observationId());
+        assertThat(em.find(HealthCase.class, c.id()).getSeverity()).as("open UTCID11 is failed").isEqualTo("SEVERE");
     }
 
+    /**
+     * Test Case ID: UTCID12 (Abnormal)
+     * Precondition
+     *     Caller is Manager.
+     *     Case H2 of steer C2 is OPEN.
+     * Input
+     *     OpenHealthCase.cattleId = C1
+     *     OpenHealthCase.existingCaseId = H2
+     * Output
+     *     exception MSG-COM-05 (409)
+     */
     @Test
-    void utcid12_caseOfAnotherAnimalIsRejected() {
+    void openUTCID12_caseOfAnotherAnimalIsRejected() {
         var c = open(steer());
-        assertDomain(() -> health.open(farm.getId(), key(), new CareDtos.OpenHealthCase(sick.getId(), c.id(), caseVersion(c.id()), hoursAgo(1), null,
+        assertDomain("open UTCID12", () -> health.open(farm.getId(), key(), new CareDtos.OpenHealthCase(sick.getId(), c.id(), caseVersion(c.id()), hoursAgo(1), null,
             null, "Ho", null, null, "MILD", null)), MessageCodes.COM_05);
     }
 }
