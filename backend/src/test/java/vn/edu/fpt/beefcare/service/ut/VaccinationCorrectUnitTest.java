@@ -77,4 +77,34 @@ class VaccinationCorrectUnitTest extends VaccinationTestBase {
         actAs(technician);
         assertDomain(() -> vaccination.correct(farm.getId(), id, key(), change(vaccinationVersion(id), "3 ml", null, null)), MessageCodes.COM_01);
     }
+
+    @Test
+    void utcid10_vaccineIsReplacedByAnotherInUse() {
+        Long id = given();
+        var other = vaccine(7, true);
+        vaccination.correct(farm.getId(), id, key(), new CareDtos.CorrectVaccination(vaccinationVersion(id), other.id(), null, null, null, null, null, null, null));
+        assertThat(em.find(Vaccination.class, id).getVaccine().getId()).isEqualTo(other.id());
+    }
+
+    @Test
+    void utcid11_vaccineNoLongerInUseIsRejected() {
+        Long id = given();
+        var stopped = vaccine(7, false);
+        assertDomain(() -> vaccination.correct(farm.getId(), id, key(),
+            new CareDtos.CorrectVaccination(vaccinationVersion(id), stopped.id(), null, null, null, null, null, null, null)), MessageCodes.FE18_08);
+    }
+
+    @Test
+    void utcid12_futureAdministeredAtIsRejected() {
+        Long id = given();
+        assertDomain(() -> vaccination.correct(farm.getId(), id, key(),
+            new CareDtos.CorrectVaccination(vaccinationVersion(id), null, null, NOW.plusSeconds(3600), null, null, null, null, null)), MessageCodes.COM_07);
+    }
+
+    @Test
+    void utcid13_historicalRecordRejectsWithdrawal() {
+        Long id = vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.id(), "HISTORICAL", TODAY.minusDays(60), null, null, null, null, null,
+            "Thú y xã", java.util.List.of(new CareDtos.VaccinationAnimal(herd.get(0).getId(), null, null)))).vaccinationIds().get(0);
+        assertDomain(() -> vaccination.correct(farm.getId(), id, key(), change(vaccinationVersion(id), null, 7, null)), MessageCodes.COM_10);
+    }
 }

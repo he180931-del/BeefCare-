@@ -97,4 +97,24 @@ class VaccinationRecordUnitTest extends VaccinationTestBase {
         actAs(technician);
         assertDomain(() -> vaccination.record(farm.getId(), key(), onFarm(null, null, animals(1))), MessageCodes.COM_01);
     }
+
+    @Test
+    void utcid12_batchNoAbove50IsRejected() {
+        assertDomain(() -> vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.id(), "ON_FARM", null, NOW.minusSeconds(600), "L".repeat(51),
+            null, null, null, "Local Manager", animals(1))), MessageCodes.COM_10);
+    }
+
+    @Test
+    void utcid13_sameAnimalTwiceIsRejected() {
+        var twice = List.of(new CareDtos.VaccinationAnimal(herd.get(0).getId(), null, null), new CareDtos.VaccinationAnimal(herd.get(0).getId(), null, null));
+        assertDomain(() -> vaccination.record(farm.getId(), key(), onFarm(null, null, twice)), MessageCodes.COM_10);
+    }
+
+    @Test
+    void utcid14_doseScheduledForAnotherAnimalIsRejected() {
+        var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
+        var d = dose(s.id(), herd.get(1), 1);
+        var wrong = List.of(new CareDtos.VaccinationAnimal(herd.get(0).getId(), d.getId(), d.getVersion()));
+        assertDomain(() -> vaccination.record(farm.getId(), key(), onFarm(null, null, wrong)), MessageCodes.COM_10);
+    }
 }

@@ -67,4 +67,13 @@ class ReproductionPregnancyCheckUnitTest extends ReproductionTestBase {
         actAs(technician);
         assertDomain(() -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 8)), MessageCodes.COM_01);
     }
+
+    @Test
+    void utcid10_secondPositiveCheckConfirmsTheOpenPregnancy() {
+        var b = bred(dam, hoursAgo(50));
+        Long first = pregnant(dam, hoursAgo(30)).episode().episodeId();
+        var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", b.eventId(), null));
+        assertThat(result.episode().episodeId()).isEqualTo(first);
+        assertThat(openEpisode(dam).getLinkedBreeding().getId()).isEqualTo(b.eventId());
+    }
 }

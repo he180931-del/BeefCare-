@@ -63,4 +63,21 @@ class ReproductionProfileUnitTest extends ReproductionTestBase {
         actAs(user());
         assertDomain(() -> reproReads.profile(farm.getId(), dam.getId(), null, null, null), MessageCodes.COM_01);
     }
+
+    @Test
+    void utcid08_bredCowShowsLatestBreeding() {
+        var b = bred(dam, hoursAgo(5));
+        var profile = reproReads.profile(farm.getId(), dam.getId(), null, null, null);
+        assertThat(profile.status()).isEqualTo("BRED");
+        assertThat(profile.latestBreeding().eventId()).isEqualTo(b.eventId());
+        assertThat(profile.latestBreeding().method()).isEqualTo("AI");
+    }
+
+    @Test
+    void utcid09_timelineIsFilteredByType() {
+        estrus(dam, hoursAgo(30));
+        bred(dam, hoursAgo(5));
+        var profile = reproReads.profile(farm.getId(), dam.getId(), " breeding ", null, null);
+        assertThat(profile.timeline()).singleElement().satisfies(r -> assertThat(r.kind()).isEqualTo("BREEDING"));
+    }
 }

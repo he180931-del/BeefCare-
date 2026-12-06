@@ -2,6 +2,8 @@ package vn.edu.fpt.beefcare.service.ut;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
+import vn.edu.fpt.beefcare.service.dto.CareDtos;
 import org.junit.jupiter.api.Test;
 import vn.edu.fpt.beefcare.domain.HealthCase;
 import vn.edu.fpt.beefcare.service.MessageCodes;
@@ -66,5 +68,22 @@ class HealthOpenUnitTest extends HealthTestBase {
     void utcid10_technicianCannotOpen() {
         actAs(technician);
         assertDomain(() -> health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "39.0", "Ho", "MILD")), MessageCodes.COM_01);
+    }
+
+    @Test
+    void utcid11_observationIsAddedToTheOpenCase() {
+        var c = open(sick);
+        var result = health.open(farm.getId(), key(), new CareDtos.OpenHealthCase(sick.getId(), c.id(), caseVersion(c.id()), hoursAgo(1), null,
+            new BigDecimal("40.8"), "Sốt cao hơn, thở gấp", null, null, "SEVERE", null));
+        assertThat(result.id()).isEqualTo(c.id());
+        assertThat(result.observationId()).isNotEqualTo(c.observationId());
+        assertThat(em.find(HealthCase.class, c.id()).getSeverity()).isEqualTo("SEVERE");
+    }
+
+    @Test
+    void utcid12_caseOfAnotherAnimalIsRejected() {
+        var c = open(steer());
+        assertDomain(() -> health.open(farm.getId(), key(), new CareDtos.OpenHealthCase(sick.getId(), c.id(), caseVersion(c.id()), hoursAgo(1), null,
+            null, "Ho", null, null, "MILD", null)), MessageCodes.COM_05);
     }
 }

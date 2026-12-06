@@ -84,4 +84,28 @@ class ReproductionCalvingUnitTest extends ReproductionTestBase {
         actAs(technician);
         assertDomain(() -> repro.recordCalving(farm.getId(), key(), calving(dam, hoursAgo(3), List.of(liveDraftCalf("26")))), MessageCodes.COM_01);
     }
+
+    @Test
+    void utcid11_pregnancyOfAnotherCowIsNotFound() {
+        var other = cow();
+        pregnant(other, hoursAgo(48));
+        Long episodeId = openEpisode(other).getId();
+        assertDomain(() -> repro.recordCalving(farm.getId(), key(), new ReproductionDtos.CalvingCommand(dam.getId(), cattleVersion(dam), episodeId, null, null,
+            hoursAgo(3), null, null, "Local Manager", "NORMAL", null, false, List.of(liveDraftCalf("26")))), MessageCodes.COM_08);
+    }
+
+    @Test
+    void utcid12_unknownOutcomeIsRejected() {
+        pregnant(dam, hoursAgo(48));
+        var calf = new ReproductionDtos.CalfCommand("TWIN", "FEMALE", null, null, null, calfPen.getId(), null, "DRAFT", null);
+        assertDomain(() -> repro.recordCalving(farm.getId(), key(), calving(dam, hoursAgo(3), List.of(calf))), MessageCodes.COM_10);
+    }
+
+    @Test
+    void utcid13_calvingWithoutTrackedPregnancyHasNoEpisode() {
+        var result = repro.recordCalving(farm.getId(), key(), new ReproductionDtos.CalvingCommand(dam.getId(), cattleVersion(dam), null, null, true,
+            hoursAgo(3), null, null, "Local Manager", "NORMAL", null, false, List.of(liveDraftCalf("26"))));
+        assertThat(result.status()).isEqualTo("VALID");
+        assertThat(result.episodeId()).isNull();
+    }
 }

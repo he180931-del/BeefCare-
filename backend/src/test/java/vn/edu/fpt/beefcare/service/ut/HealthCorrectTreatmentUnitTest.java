@@ -2,6 +2,7 @@ package vn.edu.fpt.beefcare.service.ut;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import vn.edu.fpt.beefcare.domain.Treatment;
 import org.junit.jupiter.api.Test;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
@@ -71,5 +72,34 @@ class HealthCorrectTreatmentUnitTest extends HealthTestBase {
         var other = farm();
         actAs(memberWithRole(other, vn.edu.fpt.beefcare.domain.enumeration.FarmRole.MANAGER));
         assertDomain(() -> health.correctTreatment(other.getId(), id, key(), change(1, null, "25 ml", null, null)), MessageCodes.COM_08);
+    }
+
+    @Test
+    void utcid09_courseAbove30IsRejected() {
+        Long id = treated();
+        assertDomain(() -> health.correctTreatment(farm.getId(), id, key(), change(treatmentVersion(id), null, null, 31, null)), MessageCodes.COM_10);
+    }
+
+    @Test
+    void utcid10_medicineIsReplacedByAnotherInUse() {
+        Long id = treated();
+        var other = medicine(14, true);
+        health.correctTreatment(farm.getId(), id, key(), new CareDtos.CorrectTreatment(treatmentVersion(id), null, other.id(), null, null, null, null, null, null, null, null));
+        assertThat(em.find(Treatment.class, id).getMedicine().getId()).isEqualTo(other.id());
+    }
+
+    @Test
+    void utcid11_medicineNoLongerInUseIsRejected() {
+        Long id = treated();
+        var stopped = medicine(14, false);
+        assertDomain(() -> health.correctTreatment(farm.getId(), id, key(),
+            new CareDtos.CorrectTreatment(treatmentVersion(id), null, stopped.id(), null, null, null, null, null, null, null, null)), MessageCodes.FE18_08);
+    }
+
+    @Test
+    void utcid12_futureAdministeredAtIsRejected() {
+        Long id = treated();
+        assertDomain(() -> health.correctTreatment(farm.getId(), id, key(),
+            new CareDtos.CorrectTreatment(treatmentVersion(id), null, null, NOW.plusSeconds(3600), null, null, null, null, null, null, null)), MessageCodes.COM_07);
     }
 }
