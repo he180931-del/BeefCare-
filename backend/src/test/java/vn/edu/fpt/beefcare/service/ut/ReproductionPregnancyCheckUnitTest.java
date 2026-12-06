@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.ReproductionDtos;
 
@@ -26,10 +27,10 @@ class ReproductionPregnancyCheckUnitTest extends ReproductionTestBase {
     @Test
     void recordPregnancyCheckUTCID01_positiveCheckLinkedToBreedingOpensPregnancy() {
         var b = bred(dam, hoursAgo(30));
-        var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", b.eventId(), null));
+        var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", b.getId(), null));
         assertThat(result.result()).as("recordPregnancyCheck UTCID01 is failed").isEqualTo("PREGNANT");
         assertThat(result.reproStatus()).as("recordPregnancyCheck UTCID01 is failed").isEqualTo("PREGNANT");
-        assertThat(openEpisode(dam).getLinkedBreeding().getId()).as("recordPregnancyCheck UTCID01 is failed").isEqualTo(b.eventId());
+        assertThat(openEpisode(dam).getLinkedBreeding().getId()).as("recordPregnancyCheck UTCID01 is failed").isEqualTo(b.getId());
     }
 
     /**
@@ -47,7 +48,7 @@ class ReproductionPregnancyCheckUnitTest extends ReproductionTestBase {
     @Test
     void recordPregnancyCheckUTCID02_negativeCheckLeavesNoPregnancy() {
         var b = bred(dam, hoursAgo(30));
-        var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "NOT_PREGNANT", b.eventId(), null));
+        var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "NOT_PREGNANT", b.getId(), null));
         assertThat(result.result()).as("recordPregnancyCheck UTCID02 is failed").isEqualTo("NOT_PREGNANT");
         assertThat(result.episode()).as("recordPregnancyCheck UTCID02 is failed").isNull();
     }
@@ -83,7 +84,7 @@ class ReproductionPregnancyCheckUnitTest extends ReproductionTestBase {
     @Test
     void recordPregnancyCheckUTCID04_checkBeforeTheLinkedBreedingIsRejected() {
         var b = bred(dam, hoursAgo(5));
-        assertDomain("recordPregnancyCheck UTCID04", () -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(6), "PREGNANT", b.eventId(), null)), "MSG-FE11-10");
+        assertDomain("recordPregnancyCheck UTCID04", () -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(6), "PREGNANT", b.getId(), null)), "MSG-FE11-10");
     }
 
     /**
@@ -158,7 +159,7 @@ class ReproductionPregnancyCheckUnitTest extends ReproductionTestBase {
      */
     @Test
     void recordPregnancyCheckUTCID09_technicianCannotRecord() {
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("recordPregnancyCheck UTCID09", () -> repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 8)), MessageCodes.COM_01);
     }
 
@@ -177,9 +178,9 @@ class ReproductionPregnancyCheckUnitTest extends ReproductionTestBase {
     @Test
     void recordPregnancyCheckUTCID10_secondPositiveCheckConfirmsTheOpenPregnancy() {
         var b = bred(dam, hoursAgo(50));
-        Long first = pregnant(dam, hoursAgo(30)).episode().episodeId();
-        var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", b.eventId(), null));
+        Long first = episodeOf(pregnant(dam, hoursAgo(30)));
+        var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", b.getId(), null));
         assertThat(result.episode().episodeId()).as("recordPregnancyCheck UTCID10 is failed").isEqualTo(first);
-        assertThat(openEpisode(dam).getLinkedBreeding().getId()).as("recordPregnancyCheck UTCID10 is failed").isEqualTo(b.eventId());
+        assertThat(openEpisode(dam).getLinkedBreeding().getId()).as("recordPregnancyCheck UTCID10 is failed").isEqualTo(b.getId());
     }
 }

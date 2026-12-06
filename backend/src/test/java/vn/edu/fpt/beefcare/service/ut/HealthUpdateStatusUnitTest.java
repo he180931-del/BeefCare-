@@ -25,7 +25,7 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
     @Test
     void updateStatusUTCID01_keepAddsAFollowUpAndStaysOpen() {
         var opened = open(sick);
-        var result = health.updateStatus(farm.getId(), opened.id(), key(), status(opened.id(), "KEEP", null, "IMPROVED", "Đỡ sốt, ăn lại ít cỏ"));
+        var result = health.updateStatus(farm.getId(), opened.getId(), key(), status(opened.getId(), "KEEP", null, "IMPROVED", "Đỡ sốt, ăn lại ít cỏ"));
         assertThat(result.status()).as("updateStatus UTCID01 is failed").isEqualTo("OPEN");
         assertThat(result.observationId()).as("updateStatus UTCID01 is failed").isNotNull();
     }
@@ -44,7 +44,7 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
     @Test
     void updateStatusUTCID02_closeAsRecovered() {
         var opened = open(sick);
-        var result = health.updateStatus(farm.getId(), opened.id(), key(), status(opened.id(), "CLOSE", "RECOVERED", null, null));
+        var result = health.updateStatus(farm.getId(), opened.getId(), key(), status(opened.getId(), "CLOSE", "RECOVERED", null, null));
         assertThat(result.status()).as("updateStatus UTCID02 is failed").isEqualTo("CLOSED");
         assertThat(result.outcome()).as("updateStatus UTCID02 is failed").isEqualTo("RECOVERED");
     }
@@ -62,11 +62,11 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
     @Test
     void updateStatusUTCID03_toChronicThenBackToOpen() {
         var opened = open(sick);
-        var chronic = health.updateStatus(farm.getId(), opened.id(), key(), status(opened.id(), "TO_CHRONIC", null, null, null));
+        var chronic = health.updateStatus(farm.getId(), opened.getId(), key(), status(opened.getId(), "TO_CHRONIC", null, null, null));
         assertThat(chronic.status()).as("updateStatus UTCID03 is failed").isEqualTo("CHRONIC");
         assertThat(chronic.chronicSince()).as("updateStatus UTCID03 is failed").isEqualTo(TODAY);
-        var reopened = health.updateStatus(farm.getId(), opened.id(), key(),
-            new vn.edu.fpt.beefcare.service.dto.CareDtos.CaseStatus(caseVersion(opened.id()), "TO_OPEN", null, null, null, null, null, null, null, NOW.minusSeconds(60), null));
+        var reopened = health.updateStatus(farm.getId(), opened.getId(), key(),
+            new vn.edu.fpt.beefcare.service.dto.CareDtos.CaseStatus(caseVersion(opened.getId()), "TO_OPEN", null, null, null, null, null, null, null, NOW.minusSeconds(60), null));
         assertThat(reopened.status()).as("updateStatus UTCID03 is failed").isEqualTo("OPEN");
     }
 
@@ -84,7 +84,7 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
     @Test
     void updateStatusUTCID04_closeAsDiedCreatesPendingExitVoucher() {
         var opened = open(sick);
-        var result = health.updateStatus(farm.getId(), opened.id(), key(), status(opened.id(), "CLOSE", "DIED", null, null));
+        var result = health.updateStatus(farm.getId(), opened.getId(), key(), status(opened.getId(), "CLOSE", "DIED", null, null));
         assertThat(result.status()).as("updateStatus UTCID04 is failed").isEqualTo("CLOSED");
         assertThat(result.pendingExitVoucherId()).as("updateStatus UTCID04 is failed").isNotNull();
     }
@@ -102,7 +102,7 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
     @Test
     void updateStatusUTCID05_keepWithoutProgressIsRejected() {
         var opened = open(sick);
-        assertDomain("updateStatus UTCID05", () -> health.updateStatus(farm.getId(), opened.id(), key(), status(opened.id(), "KEEP", null, null, "Ăn ít")), MessageCodes.COM_06);
+        assertDomain("updateStatus UTCID05", () -> health.updateStatus(farm.getId(), opened.getId(), key(), status(opened.getId(), "KEEP", null, null, "Ăn ít")), MessageCodes.COM_06);
     }
 
     /**
@@ -118,7 +118,7 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
     @Test
     void updateStatusUTCID06_closeWithoutOutcomeIsRejected() {
         var opened = open(sick);
-        assertDomain("updateStatus UTCID06", () -> health.updateStatus(farm.getId(), opened.id(), key(), status(opened.id(), "CLOSE", null, null, null)), MessageCodes.COM_06);
+        assertDomain("updateStatus UTCID06", () -> health.updateStatus(farm.getId(), opened.getId(), key(), status(opened.getId(), "CLOSE", null, null, null)), MessageCodes.COM_06);
     }
 
     /**
@@ -133,7 +133,7 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
     @Test
     void updateStatusUTCID07_toOpenFromOpenIsRejected() {
         var opened = open(sick);
-        assertDomain("updateStatus UTCID07", () -> health.updateStatus(farm.getId(), opened.id(), key(), status(opened.id(), "TO_OPEN", null, null, null)), MessageCodes.COM_10);
+        assertDomain("updateStatus UTCID07", () -> health.updateStatus(farm.getId(), opened.getId(), key(), status(opened.getId(), "TO_OPEN", null, null, null)), MessageCodes.COM_10);
     }
 
     /**
@@ -149,8 +149,8 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
     @Test
     void updateStatusUTCID08_closedCaseCannotBeUpdated() {
         var opened = open(sick);
-        health.updateStatus(farm.getId(), opened.id(), key(), status(opened.id(), "CLOSE", "RECOVERED", null, null));
-        assertDomain("updateStatus UTCID08", () -> health.updateStatus(farm.getId(), opened.id(), key(), status(opened.id(), "KEEP", null, "IMPROVED", "Ăn tốt")), MessageCodes.COM_05);
+        closed(opened, "RECOVERED");
+        assertDomain("updateStatus UTCID08", () -> health.updateStatus(farm.getId(), opened.getId(), key(), status(opened.getId(), "KEEP", null, "IMPROVED", "Ăn tốt")), MessageCodes.COM_05);
     }
 
     /**
@@ -166,8 +166,8 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
     @Test
     void updateStatusUTCID09_updateBeforeTheLatestEntryIsRejected() {
         var opened = open(sick);
-        assertDomain("updateStatus UTCID09", () -> health.updateStatus(farm.getId(), opened.id(), key(),
-            new vn.edu.fpt.beefcare.service.dto.CareDtos.CaseStatus(caseVersion(opened.id()), "KEEP", "Ăn ít", "UNCHANGED", null, null, null, null, null, hoursAgo(6), null)),
+        assertDomain("updateStatus UTCID09", () -> health.updateStatus(farm.getId(), opened.getId(), key(),
+            new vn.edu.fpt.beefcare.service.dto.CareDtos.CaseStatus(caseVersion(opened.getId()), "KEEP", "Ăn ít", "UNCHANGED", null, null, null, null, null, hoursAgo(6), null)),
             "MSG-FE10-07");
     }
 
@@ -184,9 +184,9 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
     @Test
     void updateStatusUTCID10_staleVersionIsRejected() {
         var opened = open(sick);
-        Integer stale = caseVersion(opened.id()) + 1;
-        assertDomain("updateStatus UTCID10", () -> health.updateStatus(farm.getId(), opened.id(), key(),
+        Integer stale = caseVersion(opened.getId()) + 1;
+        assertDomain("updateStatus UTCID10", () -> health.updateStatus(farm.getId(), opened.getId(), key(),
             new vn.edu.fpt.beefcare.service.dto.CareDtos.CaseStatus(stale, "CLOSE", null, null, null, null, "RECOVERED", null, null, hoursAgo(1), null)), MessageCodes.COM_05);
-        assertThat(em.find(HealthCase.class, opened.id()).getStatus()).as("updateStatus UTCID10 is failed").isEqualTo("OPEN");
+        assertThat(caseById(opened.getId()).getStatus()).as("updateStatus UTCID10 is failed").isEqualTo("OPEN");
     }
 }

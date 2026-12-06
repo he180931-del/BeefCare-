@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.Vaccination;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
@@ -12,7 +13,7 @@ import vn.edu.fpt.beefcare.service.dto.CareDtos;
 class VaccinationRecordUnitTest extends VaccinationTestBase {
 
     CareDtos.RecordVaccinations onFarm(Integer withdrawal, String dose, List<CareDtos.VaccinationAnimal> animals) {
-        return new CareDtos.RecordVaccinations(tht.id(), "ON_FARM", null, NOW.minusSeconds(600), null, dose, null, withdrawal, "Local Manager", animals);
+        return new CareDtos.RecordVaccinations(tht.getId(), "ON_FARM", null, NOW.minusSeconds(600), null, dose, null, withdrawal, "Local Manager", animals);
     }
 
     List<CareDtos.VaccinationAnimal> animals(int count) {
@@ -38,13 +39,13 @@ class VaccinationRecordUnitTest extends VaccinationTestBase {
     void recordUTCID01_scheduledBatchMarksDosesDoneAndSetsWithdrawal() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
         List<CareDtos.VaccinationAnimal> batch = herd.stream().map(c -> {
-            var d = dose(s.id(), c, 1);
+            var d = dose(s.getId(), c, 1);
             return new CareDtos.VaccinationAnimal(c.getId(), d.getId(), d.getVersion());
         }).toList();
         var result = vaccination.record(farm.getId(), key(), onFarm(null, null, batch));
         assertThat(result.vaccinatedCount()).as("record UTCID01 is failed").isEqualTo(3);
-        assertThat(dose(s.id(), herd.get(0), 1).getStatus()).as("record UTCID01 is failed").isEqualTo("DONE");
-        Vaccination saved = em.find(Vaccination.class, result.vaccinationIds().get(0));
+        assertThat(dose(s.getId(), herd.get(0), 1).getStatus()).as("record UTCID01 is failed").isEqualTo("DONE");
+        Vaccination saved = vaccinationById(result.vaccinationIds().get(0));
         assertThat(saved.getWithdrawalEndDate()).as("record UTCID01 is failed").isEqualTo(TODAY.plusDays(14));
         assertThat(saved.getDose()).as("record UTCID01 is failed").isEqualTo("2 ml");
     }
@@ -63,9 +64,9 @@ class VaccinationRecordUnitTest extends VaccinationTestBase {
      */
     @Test
     void recordUTCID02_historicalRecordHasNoWithdrawal() {
-        var result = vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.id(), "HISTORICAL", TODAY.minusDays(60), null, null, null, null, 14,
+        var result = vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.getId(), "HISTORICAL", TODAY.minusDays(60), null, null, null, null, 14,
             "Thú y xã", animals(1)));
-        Vaccination saved = em.find(Vaccination.class, result.vaccinationIds().get(0));
+        Vaccination saved = vaccinationById(result.vaccinationIds().get(0));
         assertThat(saved.getSource()).as("record UTCID02 is failed").isEqualTo("HISTORICAL");
         assertThat(saved.getWithdrawalEndDate()).as("record UTCID02 is failed").isNull();
     }
@@ -82,7 +83,7 @@ class VaccinationRecordUnitTest extends VaccinationTestBase {
     @Test
     void recordUTCID03_withdrawalOf365DaysIsAccepted() {
         var result = vaccination.record(farm.getId(), key(), onFarm(365, null, animals(1)));
-        assertThat(em.find(Vaccination.class, result.vaccinationIds().get(0)).getWithdrawalEndDate()).as("record UTCID03 is failed").isEqualTo(TODAY.plusDays(365));
+        assertThat(vaccinationById(result.vaccinationIds().get(0)).getWithdrawalEndDate()).as("record UTCID03 is failed").isEqualTo(TODAY.plusDays(365));
     }
 
     /**
@@ -130,7 +131,7 @@ class VaccinationRecordUnitTest extends VaccinationTestBase {
      */
     @Test
     void recordUTCID06_futureTimeIsRejected() {
-        assertDomain("record UTCID06", () -> vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.id(), "ON_FARM", null, NOW.plusSeconds(3600), null, null, null, null,
+        assertDomain("record UTCID06", () -> vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.getId(), "ON_FARM", null, NOW.plusSeconds(3600), null, null, null, null,
             "Local Manager", animals(1))), MessageCodes.COM_07);
     }
 
@@ -159,7 +160,7 @@ class VaccinationRecordUnitTest extends VaccinationTestBase {
      */
     @Test
     void recordUTCID08_unknownSourceIsRejected() {
-        assertDomain("record UTCID08", () -> vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.id(), "IMPORTED", null, NOW, null, null, null, null,
+        assertDomain("record UTCID08", () -> vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.getId(), "IMPORTED", null, NOW, null, null, null, null,
             "Local Manager", animals(1))), MessageCodes.COM_10);
     }
 
@@ -176,7 +177,7 @@ class VaccinationRecordUnitTest extends VaccinationTestBase {
     @Test
     void recordUTCID09_vaccineNoLongerInUseIsRejected() {
         var stopped = vaccine(0, false);
-        assertDomain("record UTCID09", () -> vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(stopped.id(), "ON_FARM", null, NOW, null, null, null, null,
+        assertDomain("record UTCID09", () -> vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(stopped.getId(), "ON_FARM", null, NOW, null, null, null, null,
             "Local Manager", animals(1))), MessageCodes.FE18_08);
     }
 
@@ -205,7 +206,7 @@ class VaccinationRecordUnitTest extends VaccinationTestBase {
      */
     @Test
     void recordUTCID11_technicianCannotRecord() {
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("record UTCID11", () -> vaccination.record(farm.getId(), key(), onFarm(null, null, animals(1))), MessageCodes.COM_01);
     }
 
@@ -220,7 +221,7 @@ class VaccinationRecordUnitTest extends VaccinationTestBase {
      */
     @Test
     void recordUTCID12_batchNoAbove50IsRejected() {
-        assertDomain("record UTCID12", () -> vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.id(), "ON_FARM", null, NOW.minusSeconds(600), "L".repeat(51),
+        assertDomain("record UTCID12", () -> vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.getId(), "ON_FARM", null, NOW.minusSeconds(600), "L".repeat(51),
             null, null, null, "Local Manager", animals(1))), MessageCodes.COM_10);
     }
 
@@ -253,7 +254,7 @@ class VaccinationRecordUnitTest extends VaccinationTestBase {
     @Test
     void recordUTCID14_doseScheduledForAnotherAnimalIsRejected() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        var d = dose(s.id(), herd.get(1), 1);
+        var d = dose(s.getId(), herd.get(1), 1);
         var wrong = List.of(new CareDtos.VaccinationAnimal(herd.get(0).getId(), d.getId(), d.getVersion()));
         assertDomain("record UTCID14", () -> vaccination.record(farm.getId(), key(), onFarm(null, null, wrong)), MessageCodes.COM_10);
     }

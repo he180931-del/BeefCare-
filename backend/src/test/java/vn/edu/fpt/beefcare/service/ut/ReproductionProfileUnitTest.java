@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 
 /** Sheet "ReproReadSvc.profile" – UC-FE11-01 View Reproduction Status and History. */
@@ -99,7 +100,7 @@ class ReproductionProfileUnitTest extends ReproductionTestBase {
     @Test
     void profileUTCID05_technicianViewsWithoutManageRight() {
         estrus(dam, hoursAgo(4));
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         var profile = reproReads.profile(farm.getId(), dam.getId(), null, null, null);
         assertThat(profile.canManage()).as("profile UTCID05 is failed").isFalse();
         assertThat(profile.timeline()).as("profile UTCID05 is failed").hasSize(1);
@@ -117,9 +118,8 @@ class ReproductionProfileUnitTest extends ReproductionTestBase {
      */
     @Test
     void profileUTCID06_cattleOfAnotherFarmIsNotFound() {
-        var other = farm();
-        var foreign = cattle(other, breed(other), purpose(other, vn.edu.fpt.beefcare.domain.enumeration.PurposeType.BREEDING),
-            vn.edu.fpt.beefcare.domain.enumeration.Sex.FEMALE, vn.edu.fpt.beefcare.domain.enumeration.LifeStage.ADULT);
+        var foreign = cow();
+        foreign.setFarm(otherFarm);
         assertDomain("profile UTCID06", () -> reproReads.profile(farm.getId(), foreign.getId(), null, null, null), MessageCodes.COM_08);
     }
 
@@ -134,7 +134,7 @@ class ReproductionProfileUnitTest extends ReproductionTestBase {
      */
     @Test
     void profileUTCID07_nonMemberIsDenied() {
-        actAs(user());
+        actAsOutsider();
         assertDomain("profile UTCID07", () -> reproReads.profile(farm.getId(), dam.getId(), null, null, null), MessageCodes.COM_01);
     }
 
@@ -154,7 +154,7 @@ class ReproductionProfileUnitTest extends ReproductionTestBase {
         var b = bred(dam, hoursAgo(5));
         var profile = reproReads.profile(farm.getId(), dam.getId(), null, null, null);
         assertThat(profile.status()).as("profile UTCID08 is failed").isEqualTo("BRED");
-        assertThat(profile.latestBreeding().eventId()).as("profile UTCID08 is failed").isEqualTo(b.eventId());
+        assertThat(profile.latestBreeding().eventId()).as("profile UTCID08 is failed").isEqualTo(b.getId());
         assertThat(profile.latestBreeding().method()).as("profile UTCID08 is failed").isEqualTo("AI");
     }
 

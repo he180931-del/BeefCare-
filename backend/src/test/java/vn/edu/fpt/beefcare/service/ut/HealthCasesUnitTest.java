@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 
 /** Sheet "CareReadSvc.healthCases" – UC-FE10-01 View Health Cases and Treatment History. */
@@ -22,10 +23,10 @@ class HealthCasesUnitTest extends HealthTestBase {
     @Test
     void healthCasesUTCID01_defaultTabListsOpenCasesWithTreatmentCount() {
         var c = open(sick);
-        health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, "20 ml", 3, 30, null));
+        treated(c, 3, 30);
         var page = reads.healthCases(farm.getId(), null, null, null, null, null, null, null, null, null, null);
         assertThat(page.items()).as("healthCases UTCID01 is failed").singleElement().satisfies(r -> {
-            assertThat(r.id()).as("healthCases UTCID01 is failed").isEqualTo(c.id());
+            assertThat(r.id()).as("healthCases UTCID01 is failed").isEqualTo(c.getId());
             assertThat(r.status()).as("healthCases UTCID01 is failed").isEqualTo("OPEN");
             assertThat(r.treatmentCount()).as("healthCases UTCID01 is failed").isEqualTo(1L);
         });
@@ -45,7 +46,7 @@ class HealthCasesUnitTest extends HealthTestBase {
     @Test
     void healthCasesUTCID02_closedTabListsClosedCases() {
         var c = open(sick);
-        health.updateStatus(farm.getId(), c.id(), key(), status(c.id(), "CLOSE", "RECOVERED", null, null));
+        closed(c, "RECOVERED");
         var page = reads.healthCases(farm.getId(), "closed", null, null, null, null, null, 0, 20, "caseCode", "asc");
         assertThat(page.items()).as("healthCases UTCID02 is failed").extracting(r -> r.outcome()).containsExactly("RECOVERED");
     }
@@ -142,7 +143,7 @@ class HealthCasesUnitTest extends HealthTestBase {
     @Test
     void healthCasesUTCID08_technicianCanView() {
         open(sick);
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertThat(reads.healthCases(farm.getId(), null, null, null, null, null, null, null, null, null, null).items()).as("healthCases UTCID08 is failed").hasSize(1);
     }
 }

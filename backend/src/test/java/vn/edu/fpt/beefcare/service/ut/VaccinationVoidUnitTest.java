@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.Vaccination;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
@@ -25,10 +26,10 @@ class VaccinationVoidUnitTest extends VaccinationTestBase {
     @Test
     void voidRecordUTCID01_voidedScheduledDoseReturnsToPlanned() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        Long id = give(herd.get(0), dose(s.id(), herd.get(0), 1)).vaccinationIds().get(0);
+        Long id = give(herd.get(0), dose(s.getId(), herd.get(0), 1)).getId();
         var result = vaccination.voidRecord(farm.getId(), id, key(), new CareDtos.VoidRecord(vaccinationVersion(id), "Ghi nhầm con"));
         assertThat(result.status()).as("voidRecord UTCID01 is failed").isEqualTo("VOIDED");
-        assertThat(dose(s.id(), herd.get(0), 1).getStatus()).as("voidRecord UTCID01 is failed").isEqualTo("PLANNED");
+        assertThat(dose(s.getId(), herd.get(0), 1).getStatus()).as("voidRecord UTCID01 is failed").isEqualTo("PLANNED");
     }
 
     /**
@@ -44,10 +45,10 @@ class VaccinationVoidUnitTest extends VaccinationTestBase {
     @Test
     void voidRecordUTCID02_voidOnAStoppedScheduleCancelsTheDose() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        Long id = give(herd.get(0), dose(s.id(), herd.get(0), 1)).vaccinationIds().get(0);
-        vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()), "Kết thúc");
+        Long id = give(herd.get(0), dose(s.getId(), herd.get(0), 1)).getId();
+        stopped(s, "Kết thúc");
         vaccination.voidRecord(farm.getId(), id, key(), new CareDtos.VoidRecord(vaccinationVersion(id), "Ghi nhầm con"));
-        assertThat(dose(s.id(), herd.get(0), 1).getStatus()).as("voidRecord UTCID02 is failed").isEqualTo("CANCELLED");
+        assertThat(dose(s.getId(), herd.get(0), 1).getStatus()).as("voidRecord UTCID02 is failed").isEqualTo("CANCELLED");
     }
 
     /**
@@ -62,10 +63,10 @@ class VaccinationVoidUnitTest extends VaccinationTestBase {
      */
     @Test
     void voidRecordUTCID03_unscheduledRecordWithoutReasonIsVoided() {
-        Long id = give(herd.get(0), null).vaccinationIds().get(0);
+        Long id = give(herd.get(0), null).getId();
         var result = vaccination.voidRecord(farm.getId(), id, key(), new CareDtos.VoidRecord(vaccinationVersion(id), null));
         assertThat(result.status()).as("voidRecord UTCID03 is failed").isEqualTo("VOIDED");
-        assertThat(em.find(Vaccination.class, id)).as("voidRecord UTCID03 is failed").isNotNull();
+        assertThat(vaccinationById(id)).as("voidRecord UTCID03 is failed").isNotNull();
     }
 
     /**
@@ -80,7 +81,7 @@ class VaccinationVoidUnitTest extends VaccinationTestBase {
      */
     @Test
     void voidRecordUTCID04_staleVersionIsRejected() {
-        Long id = give(herd.get(0), null).vaccinationIds().get(0);
+        Long id = give(herd.get(0), null).getId();
         assertDomain("voidRecord UTCID04", () -> vaccination.voidRecord(farm.getId(), id, key(), new CareDtos.VoidRecord(vaccinationVersion(id) + 1, null)), MessageCodes.COM_05);
     }
 
@@ -96,8 +97,8 @@ class VaccinationVoidUnitTest extends VaccinationTestBase {
      */
     @Test
     void voidRecordUTCID05_alreadyVoidedRecordIsRejected() {
-        Long id = give(herd.get(0), null).vaccinationIds().get(0);
-        vaccination.voidRecord(farm.getId(), id, key(), new CareDtos.VoidRecord(vaccinationVersion(id), null));
+        Long id = give(herd.get(0), null).getId();
+        vaccinationById(id).setStatus("VOIDED");
         assertDomain("voidRecord UTCID05", () -> vaccination.voidRecord(farm.getId(), id, key(), new CareDtos.VoidRecord(vaccinationVersion(id), null)), MessageCodes.COM_05);
     }
 
@@ -114,11 +115,10 @@ class VaccinationVoidUnitTest extends VaccinationTestBase {
      */
     @Test
     void voidRecordUTCID06_recordOfAnotherFarmIsNotFound() {
-        Long id = give(herd.get(0), null).vaccinationIds().get(0);
+        Long id = give(herd.get(0), null).getId();
         Integer version = vaccinationVersion(id);
-        var other = farm();
-        actAs(memberWithRole(other, vn.edu.fpt.beefcare.domain.enumeration.FarmRole.MANAGER));
-        assertDomain("voidRecord UTCID06", () -> vaccination.voidRecord(other.getId(), id, key(), new CareDtos.VoidRecord(version, null)), MessageCodes.COM_08);
+        actAsManagerOfOtherFarm();
+        assertDomain("voidRecord UTCID06", () -> vaccination.voidRecord(OTHER_FARM_ID, id, key(), new CareDtos.VoidRecord(version, null)), MessageCodes.COM_08);
     }
 
     /**
@@ -133,8 +133,8 @@ class VaccinationVoidUnitTest extends VaccinationTestBase {
      */
     @Test
     void voidRecordUTCID07_technicianCannotVoid() {
-        Long id = give(herd.get(0), null).vaccinationIds().get(0);
-        actAs(technician);
+        Long id = give(herd.get(0), null).getId();
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("voidRecord UTCID07", () -> vaccination.voidRecord(farm.getId(), id, key(), new CareDtos.VoidRecord(vaccinationVersion(id), null)), MessageCodes.COM_01);
     }
 }

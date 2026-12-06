@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
 
@@ -45,7 +46,7 @@ class VaccinationHistoryUnitTest extends VaccinationTestBase {
     void vaccinationHistoryUTCID02_searchByCattleCodeAndVaccineFilters() {
         give(herd.get(0), null);
         give(herd.get(1), null);
-        assertThat(reads.vaccinationHistory(farm.getId(), herd.get(1).getDisplayCode(), tht.id(), "ON_FARM", null, null, null)).as("vaccinationHistory UTCID02 is failed")
+        assertThat(reads.vaccinationHistory(farm.getId(), herd.get(1).getDisplayCode(), tht.getId(), "ON_FARM", null, null, null)).as("vaccinationHistory UTCID02 is failed")
             .singleElement().satisfies(r -> assertThat(r.cattleId()).as("vaccinationHistory UTCID02 is failed").isEqualTo(herd.get(1).getId()));
     }
 
@@ -79,7 +80,7 @@ class VaccinationHistoryUnitTest extends VaccinationTestBase {
     void vaccinationHistoryUTCID04_otherVaccineFilterReturnsEmpty() {
         give(herd.get(0), null);
         var other = vaccine(0, true);
-        assertThat(reads.vaccinationHistory(farm.getId(), null, other.id(), null, null, null, null)).as("vaccinationHistory UTCID04 is failed").isEmpty();
+        assertThat(reads.vaccinationHistory(farm.getId(), null, other.getId(), null, null, null, null)).as("vaccinationHistory UTCID04 is failed").isEmpty();
     }
 
     /**
@@ -123,7 +124,7 @@ class VaccinationHistoryUnitTest extends VaccinationTestBase {
     @Test
     void vaccinationHistoryUTCID07_technicianCanView() {
         give(herd.get(0), null);
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertThat(reads.vaccinationHistory(farm.getId(), null, null, null, null, null, null)).as("vaccinationHistory UTCID07 is failed").hasSize(1);
     }
 }

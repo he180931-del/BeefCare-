@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
+import vn.edu.fpt.beefcare.domain.CalvingEvent;
 import vn.edu.fpt.beefcare.domain.CalfOutcome;
 import vn.edu.fpt.beefcare.domain.PregnancyEpisode;
 import vn.edu.fpt.beefcare.service.MessageCodes;
@@ -12,9 +14,9 @@ import vn.edu.fpt.beefcare.service.dto.ReproductionDtos;
 /** Sheet "ReproCmdSvc.voidCalving" – UC-FE12-04 Void Calving Record. */
 class ReproductionVoidCalvingUnitTest extends ReproductionTestBase {
 
-    ReproductionDtos.CalvingResult calved() {
+    CalvingEvent calved() {
         pregnant(dam, hoursAgo(48));
-        return repro.recordCalving(farm.getId(), key(), calving(dam, hoursAgo(3), List.of(liveDraftCalf("26"))));
+        return calvedAt(dam, hoursAgo(3));
     }
 
     /**
@@ -32,10 +34,10 @@ class ReproductionVoidCalvingUnitTest extends ReproductionTestBase {
     @Test
     void voidCalvingUTCID01_voidReopensThePregnancyAndVoidsTheDraftCalf() {
         var c = calved();
-        var result = repro.voidCalving(farm.getId(), c.calvingId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.calvingId()), "Ghi nhầm mẹ"));
+        var result = repro.voidCalving(farm.getId(), c.getId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.getId()), "Ghi nhầm mẹ"));
         assertThat(result.status()).as("voidCalving UTCID01 is failed").isEqualTo("VOIDED");
-        assertThat(em.find(PregnancyEpisode.class, c.episodeId()).getStatus()).as("voidCalving UTCID01 is failed").isEqualTo("OPEN");
-        assertThat(em.find(CalfOutcome.class, c.calves().get(0).calfId()).getStatus()).as("voidCalving UTCID01 is failed").isEqualTo("VOIDED");
+        assertThat(episodeById(c.getEpisode().getId()).getStatus()).as("voidCalving UTCID01 is failed").isEqualTo("OPEN");
+        assertThat(calfOf(c).getStatus()).as("voidCalving UTCID01 is failed").isEqualTo("VOIDED");
     }
 
     /**
@@ -51,7 +53,7 @@ class ReproductionVoidCalvingUnitTest extends ReproductionTestBase {
     @Test
     void voidCalvingUTCID02_reasonIsOptional() {
         var c = calved();
-        assertThat(repro.voidCalving(farm.getId(), c.calvingId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.calvingId()), null)).status()).as("voidCalving UTCID02 is failed").isEqualTo("VOIDED");
+        assertThat(repro.voidCalving(farm.getId(), c.getId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.getId()), null)).status()).as("voidCalving UTCID02 is failed").isEqualTo("VOIDED");
     }
 
     /**
@@ -68,7 +70,7 @@ class ReproductionVoidCalvingUnitTest extends ReproductionTestBase {
     void voidCalvingUTCID03_eventAfterTheBirthBlocksTheVoid() {
         var c = calved();
         estrus(dam, hoursAgo(1));
-        assertDomain("voidCalving UTCID03", () -> repro.voidCalving(farm.getId(), c.calvingId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.calvingId()), null)), "MSG-FE11-07");
+        assertDomain("voidCalving UTCID03", () -> repro.voidCalving(farm.getId(), c.getId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.getId()), null)), "MSG-FE11-07");
     }
 
     /**
@@ -84,8 +86,8 @@ class ReproductionVoidCalvingUnitTest extends ReproductionTestBase {
     @Test
     void voidCalvingUTCID04_alreadyVoidedCalvingIsRejected() {
         var c = calved();
-        repro.voidCalving(farm.getId(), c.calvingId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.calvingId()), null));
-        assertDomain("voidCalving UTCID04", () -> repro.voidCalving(farm.getId(), c.calvingId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.calvingId()), null)), MessageCodes.COM_05);
+        c.setStatus("VOIDED");
+        assertDomain("voidCalving UTCID04", () -> repro.voidCalving(farm.getId(), c.getId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.getId()), null)), MessageCodes.COM_05);
     }
 
     /**
@@ -101,7 +103,7 @@ class ReproductionVoidCalvingUnitTest extends ReproductionTestBase {
     @Test
     void voidCalvingUTCID05_staleVersionIsRejected() {
         var c = calved();
-        assertDomain("voidCalving UTCID05", () -> repro.voidCalving(farm.getId(), c.calvingId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.calvingId()) + 1, null)), MessageCodes.COM_05);
+        assertDomain("voidCalving UTCID05", () -> repro.voidCalving(farm.getId(), c.getId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.getId()) + 1, null)), MessageCodes.COM_05);
     }
 
     /**
@@ -117,7 +119,7 @@ class ReproductionVoidCalvingUnitTest extends ReproductionTestBase {
     @Test
     void voidCalvingUTCID06_reasonAbove500IsRejected() {
         var c = calved();
-        assertDomain("voidCalving UTCID06", () -> repro.voidCalving(farm.getId(), c.calvingId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.calvingId()), "x".repeat(501))), MessageCodes.COM_10);
+        assertDomain("voidCalving UTCID06", () -> repro.voidCalving(farm.getId(), c.getId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.getId()), "x".repeat(501))), MessageCodes.COM_10);
     }
 
     /**
@@ -132,7 +134,7 @@ class ReproductionVoidCalvingUnitTest extends ReproductionTestBase {
     @Test
     void voidCalvingUTCID07_technicianCannotVoid() {
         var c = calved();
-        actAs(technician);
-        assertDomain("voidCalving UTCID07", () -> repro.voidCalving(farm.getId(), c.calvingId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.calvingId()), null)), MessageCodes.COM_01);
+        actAs(FarmRole.TECHNICIAN);
+        assertDomain("voidCalving UTCID07", () -> repro.voidCalving(farm.getId(), c.getId(), key(), new ReproductionDtos.VoidRecord(calvingVersion(c.getId()), null)), MessageCodes.COM_01);
     }
 }

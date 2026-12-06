@@ -3,16 +3,13 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import vn.edu.fpt.beefcare.domain.Cattle;
 import vn.edu.fpt.beefcare.service.GrowthOverviewService;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 
 /** Sheet "GrowthOverviewSvc.list" – UC-FE08-02 View Growth and BCS History (cả đàn). */
-class GrowthListUnitTest extends CareUnitTestBase {
+class GrowthListUnitTest extends GrowthTestBase {
 
-    @Autowired
-    GrowthOverviewService overview;
 
     /**
      * Test Case ID: UTCID01 (Normal)

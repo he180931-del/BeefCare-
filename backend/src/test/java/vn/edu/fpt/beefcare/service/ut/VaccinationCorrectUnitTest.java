@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.Vaccination;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
@@ -11,7 +12,7 @@ import vn.edu.fpt.beefcare.service.dto.CareDtos;
 class VaccinationCorrectUnitTest extends VaccinationTestBase {
 
     Long given() {
-        return give(herd.get(0), null).vaccinationIds().get(0);
+        return give(herd.get(0), null).getId();
     }
 
     CareDtos.CorrectVaccination change(Integer version, String dose, Integer withdrawal, String reason) {
@@ -34,7 +35,7 @@ class VaccinationCorrectUnitTest extends VaccinationTestBase {
         Long id = given();
         var result = vaccination.correct(farm.getId(), id, key(), change(vaccinationVersion(id), "3 ml", null, "Ghi sai liều"));
         assertThat(result.corrected()).as("correct UTCID01 is failed").isTrue();
-        assertThat(em.find(Vaccination.class, id).getDose()).as("correct UTCID01 is failed").isEqualTo("3 ml");
+        assertThat(vaccinationById(id).getDose()).as("correct UTCID01 is failed").isEqualTo("3 ml");
     }
 
     /**
@@ -97,7 +98,7 @@ class VaccinationCorrectUnitTest extends VaccinationTestBase {
     @Test
     void correctUTCID05_voidedRecordCannotBeCorrected() {
         Long id = given();
-        vaccination.voidRecord(farm.getId(), id, key(), new CareDtos.VoidRecord(vaccinationVersion(id), "Ghi nhầm"));
+        vaccinationById(id).setStatus("VOIDED");
         assertDomain("correct UTCID05", () -> vaccination.correct(farm.getId(), id, key(), change(vaccinationVersion(id), "3 ml", null, null)), MessageCodes.COM_05);
     }
 
@@ -158,7 +159,7 @@ class VaccinationCorrectUnitTest extends VaccinationTestBase {
     @Test
     void correctUTCID09_technicianCannotCorrect() {
         Long id = given();
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("correct UTCID09", () -> vaccination.correct(farm.getId(), id, key(), change(vaccinationVersion(id), "3 ml", null, null)), MessageCodes.COM_01);
     }
 
@@ -176,8 +177,8 @@ class VaccinationCorrectUnitTest extends VaccinationTestBase {
     void correctUTCID10_vaccineIsReplacedByAnotherInUse() {
         Long id = given();
         var other = vaccine(7, true);
-        vaccination.correct(farm.getId(), id, key(), new CareDtos.CorrectVaccination(vaccinationVersion(id), other.id(), null, null, null, null, null, null, null));
-        assertThat(em.find(Vaccination.class, id).getVaccine().getId()).as("correct UTCID10 is failed").isEqualTo(other.id());
+        vaccination.correct(farm.getId(), id, key(), new CareDtos.CorrectVaccination(vaccinationVersion(id), other.getId(), null, null, null, null, null, null, null));
+        assertThat(vaccinationById(id).getVaccine().getId()).as("correct UTCID10 is failed").isEqualTo(other.getId());
     }
 
     /**
@@ -195,7 +196,7 @@ class VaccinationCorrectUnitTest extends VaccinationTestBase {
         Long id = given();
         var stopped = vaccine(7, false);
         assertDomain("correct UTCID11", () -> vaccination.correct(farm.getId(), id, key(),
-            new CareDtos.CorrectVaccination(vaccinationVersion(id), stopped.id(), null, null, null, null, null, null, null)), MessageCodes.FE18_08);
+            new CareDtos.CorrectVaccination(vaccinationVersion(id), stopped.getId(), null, null, null, null, null, null, null)), MessageCodes.FE18_08);
     }
 
     /**
@@ -226,8 +227,7 @@ class VaccinationCorrectUnitTest extends VaccinationTestBase {
      */
     @Test
     void correctUTCID13_historicalRecordRejectsWithdrawal() {
-        Long id = vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(tht.id(), "HISTORICAL", TODAY.minusDays(60), null, null, null, null, null,
-            "Thú y xã", java.util.List.of(new CareDtos.VaccinationAnimal(herd.get(0).getId(), null, null)))).vaccinationIds().get(0);
+        Long id = historical(herd.get(0), TODAY.minusDays(60)).getId();
         assertDomain("correct UTCID13", () -> vaccination.correct(farm.getId(), id, key(), change(vaccinationVersion(id), null, 7, null)), MessageCodes.COM_10);
     }
 }

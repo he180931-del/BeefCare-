@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.HealthCase;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 
@@ -31,7 +32,7 @@ class HealthOpenUnitTest extends HealthTestBase {
         assertThat(result.status()).as("open UTCID01 is failed").isEqualTo("OPEN");
         assertThat(result.caseCode()).as("open UTCID01 is failed").isNotBlank();
         assertThat(result.observationId()).as("open UTCID01 is failed").isNotNull();
-        assertThat(em.find(HealthCase.class, result.id()).getSeverity()).as("open UTCID01 is failed").isEqualTo("MODERATE");
+        assertThat(caseById(result.id()).getSeverity()).as("open UTCID01 is failed").isEqualTo("MODERATE");
     }
 
     /**
@@ -164,7 +165,7 @@ class HealthOpenUnitTest extends HealthTestBase {
      */
     @Test
     void openUTCID10_technicianCannotOpen() {
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("open UTCID10", () -> health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "39.0", "Ho", "MILD")), MessageCodes.COM_01);
     }
 
@@ -184,11 +185,11 @@ class HealthOpenUnitTest extends HealthTestBase {
     @Test
     void openUTCID11_observationIsAddedToTheOpenCase() {
         var c = open(sick);
-        var result = health.open(farm.getId(), key(), new CareDtos.OpenHealthCase(sick.getId(), c.id(), caseVersion(c.id()), hoursAgo(1), null,
+        var result = health.open(farm.getId(), key(), new CareDtos.OpenHealthCase(sick.getId(), c.getId(), caseVersion(c.getId()), hoursAgo(1), null,
             new BigDecimal("40.8"), "Sốt cao hơn, thở gấp", null, null, "SEVERE", null));
-        assertThat(result.id()).as("open UTCID11 is failed").isEqualTo(c.id());
-        assertThat(result.observationId()).as("open UTCID11 is failed").isNotEqualTo(c.observationId());
-        assertThat(em.find(HealthCase.class, c.id()).getSeverity()).as("open UTCID11 is failed").isEqualTo("SEVERE");
+        assertThat(result.id()).as("open UTCID11 is failed").isEqualTo(c.getId());
+        assertThat(result.observationId()).as("open UTCID11 is failed").isNotEqualTo(openingOf(c).getId());
+        assertThat(caseById(c.getId()).getSeverity()).as("open UTCID11 is failed").isEqualTo("SEVERE");
     }
 
     /**
@@ -205,7 +206,7 @@ class HealthOpenUnitTest extends HealthTestBase {
     @Test
     void openUTCID12_caseOfAnotherAnimalIsRejected() {
         var c = open(steer());
-        assertDomain("open UTCID12", () -> health.open(farm.getId(), key(), new CareDtos.OpenHealthCase(sick.getId(), c.id(), caseVersion(c.id()), hoursAgo(1), null,
+        assertDomain("open UTCID12", () -> health.open(farm.getId(), key(), new CareDtos.OpenHealthCase(sick.getId(), c.getId(), caseVersion(c.getId()), hoursAgo(1), null,
             null, "Ho", null, null, "MILD", null)), MessageCodes.COM_05);
     }
 }

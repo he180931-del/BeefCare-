@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.PregnancyEpisode;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.ReproductionDtos;
@@ -22,8 +23,7 @@ class ReproductionUpdatePregnancyUnitTest extends ReproductionTestBase {
     }
 
     Integer version() {
-        em.flush();
-        return versionOf(PregnancyEpisode.class, episode.getId());
+        return versionOf(episode);
     }
 
     /**
@@ -139,7 +139,7 @@ class ReproductionUpdatePregnancyUnitTest extends ReproductionTestBase {
     @Test
     void updatePregnancyUTCID07_closedPregnancyCannotBeUpdated() {
         pregnantCow();
-        repro.updatePregnancy(farm.getId(), episode.getId(), key(), update(version(), "LOSS", hoursAgo(2), "Sẩy thai"));
+        lost(episode, hoursAgo(2));
         assertDomain("updatePregnancy UTCID07", () -> repro.updatePregnancy(farm.getId(), episode.getId(), key(), update(version(), "OBSERVATION", hoursAgo(1), "Theo dõi")), "MSG-FE12-12");
     }
 
@@ -155,7 +155,7 @@ class ReproductionUpdatePregnancyUnitTest extends ReproductionTestBase {
     @Test
     void updatePregnancyUTCID08_technicianCannotUpdate() {
         pregnantCow();
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("updatePregnancy UTCID08", () -> repro.updatePregnancy(farm.getId(), episode.getId(), key(), update(version(), "OBSERVATION", hoursAgo(2), "Theo dõi")), MessageCodes.COM_01);
     }
 }

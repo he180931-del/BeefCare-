@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.enumeration.LifeStage;
 import vn.edu.fpt.beefcare.domain.enumeration.Sex;
 import vn.edu.fpt.beefcare.service.MessageCodes;
@@ -33,7 +34,7 @@ class ReproductionBreedingUnitTest extends ReproductionTestBase {
     @Test
     void recordBreedingUTCID01_aiLinkedToEstrusMakesTheCowBred() {
         var e = estrus(dam, hoursAgo(10));
-        var result = repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), e.eventId()));
+        var result = repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), e.getId()));
         assertThat(result.type()).as("recordBreeding UTCID01 is failed").isEqualTo("BREEDING");
         assertThat(result.reproStatus()).as("recordBreeding UTCID01 is failed").isEqualTo("BRED");
         assertThat(result.parameterMissing()).as("recordBreeding UTCID01 is failed").isEqualTo("GESTATION_LENGTH_DAYS");
@@ -53,7 +54,8 @@ class ReproductionBreedingUnitTest extends ReproductionTestBase {
      */
     @Test
     void recordBreedingUTCID02_naturalServiceWithAFarmBull() {
-        var bull = cattle(farm, breed, fattening, Sex.MALE, LifeStage.ADULT);
+        var bull = steer();
+        bull.setLifeStage(LifeStage.ADULT);
         var result = repro.recordBreeding(farm.getId(), dam.getId(), key(), natural(bull.getId(), hoursAgo(2)));
         assertThat(result.status()).as("recordBreeding UTCID02 is failed").isEqualTo("VALID");
     }
@@ -73,7 +75,7 @@ class ReproductionBreedingUnitTest extends ReproductionTestBase {
     void recordBreedingUTCID03_breedingAtTheEstrusTimeIsAccepted() {
         var at = hoursAgo(5);
         var e = estrus(dam, at);
-        assertThat(repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, at, e.eventId())).status()).as("recordBreeding UTCID03 is failed").isEqualTo("VALID");
+        assertThat(repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, at, e.getId())).status()).as("recordBreeding UTCID03 is failed").isEqualTo("VALID");
     }
 
     /**
@@ -90,7 +92,7 @@ class ReproductionBreedingUnitTest extends ReproductionTestBase {
     @Test
     void recordBreedingUTCID04_breedingBeforeTheLinkedEstrusIsRejected() {
         var e = estrus(dam, hoursAgo(5));
-        assertDomain("recordBreeding UTCID04", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(6), e.eventId())), "MSG-FE11-10");
+        assertDomain("recordBreeding UTCID04", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(6), e.getId())), "MSG-FE11-10");
     }
 
     /**
@@ -107,7 +109,7 @@ class ReproductionBreedingUnitTest extends ReproductionTestBase {
     @Test
     void recordBreedingUTCID05_estrusOlderThan72HoursCannotBeLinked() {
         var e = estrus(dam, hoursAgo(80));
-        assertDomain("recordBreeding UTCID05", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), e.eventId())), MessageCodes.COM_05);
+        assertDomain("recordBreeding UTCID05", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), e.getId())), MessageCodes.COM_05);
     }
 
     /**
@@ -187,7 +189,7 @@ class ReproductionBreedingUnitTest extends ReproductionTestBase {
      */
     @Test
     void recordBreedingUTCID10_technicianCannotRecord() {
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("recordBreeding UTCID10", () -> repro.recordBreeding(farm.getId(), dam.getId(), key(), ai(dam, hoursAgo(1), null)), MessageCodes.COM_01);
     }
 }

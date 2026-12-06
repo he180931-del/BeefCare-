@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.ReproductionDtos;
 
@@ -174,7 +175,7 @@ class ReproductionEstrusUnitTest extends ReproductionTestBase {
      */
     @Test
     void recordEstrusUTCID10_technicianCannotRecord() {
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("recordEstrus UTCID10", () -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)), MessageCodes.COM_01);
     }
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.ReproductionDtos;
 
@@ -164,7 +165,7 @@ class ReproductionCalvingUnitTest extends ReproductionTestBase {
     @Test
     void recordCalvingUTCID09_secondCalvingWithin30DaysIsRejected() {
         pregnant(dam, hoursAgo(48));
-        repro.recordCalving(farm.getId(), key(), calving(dam, hoursAgo(5), List.of(liveDraftCalf("26"))));
+        calvedAt(dam, hoursAgo(5));
         assertDomain("recordCalving UTCID09", () -> repro.recordCalving(farm.getId(), key(),
             new ReproductionDtos.CalvingCommand(dam.getId(), cattleVersion(dam), null, null, true, hoursAgo(1), null, null, null, null, null, false, List.of(liveDraftCalf("25")))),
             "MSG-FE12-12");
@@ -182,7 +183,7 @@ class ReproductionCalvingUnitTest extends ReproductionTestBase {
     @Test
     void recordCalvingUTCID10_technicianCannotRecord() {
         pregnant(dam, hoursAgo(48));
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("recordCalving UTCID10", () -> repro.recordCalving(farm.getId(), key(), calving(dam, hoursAgo(3), List.of(liveDraftCalf("26")))), MessageCodes.COM_01);
     }
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.ScheduledDose;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
@@ -33,11 +34,11 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
      */
     @Test
     void createScheduleUTCID01_twoDosesArePlannedForEachCattle() {
-        var result = vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT tháng 10", tht.id(), TODAY, 2, 28, ids(herd)));
+        var result = vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT tháng 10", tht.getId(), TODAY, 2, 28, ids(herd)));
         assertThat(result.status()).as("createSchedule UTCID01 is failed").isEqualTo("ACTIVE");
         assertThat(result.targetCount()).as("createSchedule UTCID01 is failed").isEqualTo(3);
         assertThat(result.plannedDoseCount()).as("createSchedule UTCID01 is failed").isEqualTo(6);
-        assertThat(doses(result.id())).as("createSchedule UTCID01 is failed").extracting(ScheduledDose::getDueDate).containsOnly(TODAY, TODAY.plusDays(28));
+        assertThat(dosesOf(result.id())).as("createSchedule UTCID01 is failed").extracting(ScheduledDose::getDueDate).containsOnly(TODAY, TODAY.plusDays(28));
     }
 
     /**
@@ -55,7 +56,7 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
      */
     @Test
     void createScheduleUTCID02_maximumDoseCountAndIntervalAreAccepted() {
-        var result = vaccination.createSchedule(farm.getId(), key(), request("Tiêm 10 mũi", tht.id(), null, 10, 365, ids(herd.subList(0, 1))));
+        var result = vaccination.createSchedule(farm.getId(), key(), request("Tiêm 10 mũi", tht.getId(), null, 10, 365, ids(herd.subList(0, 1))));
         assertThat(result.plannedDoseCount()).as("createSchedule UTCID02 is failed").isEqualTo(10);
         assertThat(dose(result.id(), herd.get(0), 1).getDueDate()).as("createSchedule UTCID02 is failed").isEqualTo(TODAY);
     }
@@ -71,7 +72,7 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
      */
     @Test
     void createScheduleUTCID03_blankNameIsRejected() {
-        assertDomain("createSchedule UTCID03", () -> vaccination.createSchedule(farm.getId(), key(), request("   ", tht.id(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_06);
+        assertDomain("createSchedule UTCID03", () -> vaccination.createSchedule(farm.getId(), key(), request("   ", tht.getId(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_06);
     }
 
     /**
@@ -87,7 +88,7 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
     @Test
     void createScheduleUTCID04_duplicateActiveNameIsRejected() {
         schedule("Tiêm THT tháng 10", 1, 28, herd);
-        assertDomain("createSchedule UTCID04", () -> vaccination.createSchedule(farm.getId(), key(), request("tiêm tht THÁNG 10", tht.id(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_05);
+        assertDomain("createSchedule UTCID04", () -> vaccination.createSchedule(farm.getId(), key(), request("tiêm tht THÁNG 10", tht.getId(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_05);
     }
 
     /**
@@ -101,7 +102,7 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
      */
     @Test
     void createScheduleUTCID05_doseCountAboveTenIsRejected() {
-        assertDomain("createSchedule UTCID05", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm 11 mũi", tht.id(), TODAY, 11, 28, ids(herd))), MessageCodes.COM_10);
+        assertDomain("createSchedule UTCID05", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm 11 mũi", tht.getId(), TODAY, 11, 28, ids(herd))), MessageCodes.COM_10);
     }
 
     /**
@@ -115,7 +116,7 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
      */
     @Test
     void createScheduleUTCID06_intervalZeroIsRejected() {
-        assertDomain("createSchedule UTCID06", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 2, 0, ids(herd))), MessageCodes.COM_10);
+        assertDomain("createSchedule UTCID06", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.getId(), TODAY, 2, 0, ids(herd))), MessageCodes.COM_10);
     }
 
     /**
@@ -129,7 +130,7 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
      */
     @Test
     void createScheduleUTCID07_firstDueDateInThePastIsRejected() {
-        assertDomain("createSchedule UTCID07", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY.minusDays(1), 1, 28, ids(herd))), MessageCodes.COM_10);
+        assertDomain("createSchedule UTCID07", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.getId(), TODAY.minusDays(1), 1, 28, ids(herd))), MessageCodes.COM_10);
     }
 
     /**
@@ -145,7 +146,7 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
     @Test
     void createScheduleUTCID08_vaccineNoLongerInUseIsRejected() {
         var stopped = vaccine(0, false);
-        assertDomain("createSchedule UTCID08", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm VX cũ", stopped.id(), TODAY, 1, 28, ids(herd))), MessageCodes.FE18_08);
+        assertDomain("createSchedule UTCID08", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm VX cũ", stopped.getId(), TODAY, 1, 28, ids(herd))), MessageCodes.FE18_08);
     }
 
     /**
@@ -159,7 +160,7 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
      */
     @Test
     void createScheduleUTCID09_emptyTargetIsRejected() {
-        assertDomain("createSchedule UTCID09", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 1, 28, List.of())), MessageCodes.COM_10);
+        assertDomain("createSchedule UTCID09", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.getId(), TODAY, 1, 28, List.of())), MessageCodes.COM_10);
     }
 
     /**
@@ -175,7 +176,7 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
     @Test
     void createScheduleUTCID10_exitedCattleCannotBeTargeted() {
         var gone = exited(steer());
-        assertDomain("createSchedule UTCID10", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 1, 28, List.of(gone.getId()))), MessageCodes.COM_13);
+        assertDomain("createSchedule UTCID10", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.getId(), TODAY, 1, 28, List.of(gone.getId()))), MessageCodes.COM_13);
     }
 
     /**
@@ -189,7 +190,7 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
      */
     @Test
     void createScheduleUTCID11_technicianCannotCreate() {
-        actAs(technician);
-        assertDomain("createSchedule UTCID11", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.id(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_01);
+        actAs(FarmRole.TECHNICIAN);
+        assertDomain("createSchedule UTCID11", () -> vaccination.createSchedule(farm.getId(), key(), request("Tiêm THT", tht.getId(), TODAY, 1, 28, ids(herd))), MessageCodes.COM_01);
     }
 }

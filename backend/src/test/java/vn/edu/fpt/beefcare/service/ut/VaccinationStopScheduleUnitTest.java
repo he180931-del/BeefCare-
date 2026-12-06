@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.ScheduledDose;
 import vn.edu.fpt.beefcare.domain.VaccinationSchedule;
 import vn.edu.fpt.beefcare.service.MessageCodes;
@@ -26,10 +27,10 @@ class VaccinationStopScheduleUnitTest extends VaccinationTestBase {
     @Test
     void stopScheduleUTCID01_stopCancelsOpenDosesAndKeepsTrimmedReason() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        var result = vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()), "  Đổi vắc-xin theo thú y  ");
+        var result = vaccination.stopSchedule(farm.getId(), s.getId(), key(), scheduleVersion(s.getId()), "  Đổi vắc-xin theo thú y  ");
         assertThat(result.status()).as("stopSchedule UTCID01 is failed").isEqualTo("STOPPED");
-        assertThat(em.find(VaccinationSchedule.class, s.id()).getStopReason()).as("stopSchedule UTCID01 is failed").isEqualTo("Đổi vắc-xin theo thú y");
-        assertThat(doses(s.id())).as("stopSchedule UTCID01 is failed").extracting(ScheduledDose::getStatus).containsOnly("CANCELLED");
+        assertThat(scheduleById(s.getId()).getStopReason()).as("stopSchedule UTCID01 is failed").isEqualTo("Đổi vắc-xin theo thú y");
+        assertThat(dosesOf(s.getId())).as("stopSchedule UTCID01 is failed").extracting(ScheduledDose::getStatus).containsOnly("CANCELLED");
     }
 
     /**
@@ -45,10 +46,10 @@ class VaccinationStopScheduleUnitTest extends VaccinationTestBase {
     @Test
     void stopScheduleUTCID02_givenDoseStaysDoneAfterStop() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        give(herd.get(0), dose(s.id(), herd.get(0), 1));
-        vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()), "Kết thúc đợt tiêm");
-        assertThat(dose(s.id(), herd.get(0), 1).getStatus()).as("stopSchedule UTCID02 is failed").isEqualTo("DONE");
-        assertThat(dose(s.id(), herd.get(0), 2).getStatus()).as("stopSchedule UTCID02 is failed").isEqualTo("CANCELLED");
+        give(herd.get(0), dose(s.getId(), herd.get(0), 1));
+        vaccination.stopSchedule(farm.getId(), s.getId(), key(), scheduleVersion(s.getId()), "Kết thúc đợt tiêm");
+        assertThat(dose(s.getId(), herd.get(0), 1).getStatus()).as("stopSchedule UTCID02 is failed").isEqualTo("DONE");
+        assertThat(dose(s.getId(), herd.get(0), 2).getStatus()).as("stopSchedule UTCID02 is failed").isEqualTo("CANCELLED");
     }
 
     /**
@@ -63,7 +64,7 @@ class VaccinationStopScheduleUnitTest extends VaccinationTestBase {
     @Test
     void stopScheduleUTCID03_reasonOf500CharactersIsAccepted() {
         var s = schedule("Tiêm THT tháng 10", 1, 28, herd);
-        var result = vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()), "x".repeat(500));
+        var result = vaccination.stopSchedule(farm.getId(), s.getId(), key(), scheduleVersion(s.getId()), "x".repeat(500));
         assertThat(result.status()).as("stopSchedule UTCID03 is failed").isEqualTo("STOPPED");
     }
 
@@ -81,10 +82,10 @@ class VaccinationStopScheduleUnitTest extends VaccinationTestBase {
     @Test
     void stopScheduleUTCID04_stoppingAStoppedScheduleChangesNothing() {
         var s = schedule("Tiêm THT tháng 10", 1, 28, herd);
-        vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()), "Đổi vắc-xin");
-        var again = vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()), "Lần hai");
+        stopped(s, "Đổi vắc-xin");
+        var again = vaccination.stopSchedule(farm.getId(), s.getId(), key(), scheduleVersion(s.getId()), "Lần hai");
         assertThat(again.status()).as("stopSchedule UTCID04 is failed").isEqualTo("STOPPED");
-        assertThat(em.find(VaccinationSchedule.class, s.id()).getStopReason()).as("stopSchedule UTCID04 is failed").isEqualTo("Đổi vắc-xin");
+        assertThat(scheduleById(s.getId()).getStopReason()).as("stopSchedule UTCID04 is failed").isEqualTo("Đổi vắc-xin");
     }
 
     /**
@@ -99,7 +100,7 @@ class VaccinationStopScheduleUnitTest extends VaccinationTestBase {
     @Test
     void stopScheduleUTCID05_blankReasonIsRejected() {
         var s = schedule("Tiêm THT tháng 10", 1, 28, herd);
-        assertDomain("stopSchedule UTCID05", () -> vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()), "   "), MessageCodes.COM_06);
+        assertDomain("stopSchedule UTCID05", () -> vaccination.stopSchedule(farm.getId(), s.getId(), key(), scheduleVersion(s.getId()), "   "), MessageCodes.COM_06);
     }
 
     /**
@@ -114,7 +115,7 @@ class VaccinationStopScheduleUnitTest extends VaccinationTestBase {
     @Test
     void stopScheduleUTCID06_reasonOf501CharactersIsRejected() {
         var s = schedule("Tiêm THT tháng 10", 1, 28, herd);
-        assertDomain("stopSchedule UTCID06", () -> vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()), "x".repeat(501)), MessageCodes.COM_10);
+        assertDomain("stopSchedule UTCID06", () -> vaccination.stopSchedule(farm.getId(), s.getId(), key(), scheduleVersion(s.getId()), "x".repeat(501)), MessageCodes.COM_10);
     }
 
     /**
@@ -129,7 +130,7 @@ class VaccinationStopScheduleUnitTest extends VaccinationTestBase {
     @Test
     void stopScheduleUTCID07_staleVersionIsRejected() {
         var s = schedule("Tiêm THT tháng 10", 1, 28, herd);
-        assertDomain("stopSchedule UTCID07", () -> vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()) + 1, "Đổi vắc-xin"), MessageCodes.COM_05);
+        assertDomain("stopSchedule UTCID07", () -> vaccination.stopSchedule(farm.getId(), s.getId(), key(), scheduleVersion(s.getId()) + 1, "Đổi vắc-xin"), MessageCodes.COM_05);
     }
 
     /**
@@ -145,10 +146,8 @@ class VaccinationStopScheduleUnitTest extends VaccinationTestBase {
     @Test
     void stopScheduleUTCID08_scheduleOfAnotherFarmIsNotFound() {
         var s = schedule("Tiêm THT tháng 10", 1, 28, herd);
-        var other = farm();
-        var otherManager = memberWithRole(other, vn.edu.fpt.beefcare.domain.enumeration.FarmRole.MANAGER);
-        actAs(otherManager);
-        assertDomain("stopSchedule UTCID08", () -> vaccination.stopSchedule(other.getId(), s.id(), key(), scheduleVersion(s.id()), "Đổi vắc-xin"), MessageCodes.COM_08);
+        actAsManagerOfOtherFarm();
+        assertDomain("stopSchedule UTCID08", () -> vaccination.stopSchedule(OTHER_FARM_ID, s.getId(), key(), scheduleVersion(s.getId()), "Đổi vắc-xin"), MessageCodes.COM_08);
     }
 
     /**
@@ -163,7 +162,7 @@ class VaccinationStopScheduleUnitTest extends VaccinationTestBase {
     @Test
     void stopScheduleUTCID09_technicianCannotStop() {
         var s = schedule("Tiêm THT tháng 10", 1, 28, herd);
-        actAs(technician);
-        assertDomain("stopSchedule UTCID09", () -> vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()), "Đổi vắc-xin"), MessageCodes.COM_01);
+        actAs(FarmRole.TECHNICIAN);
+        assertDomain("stopSchedule UTCID09", () -> vaccination.stopSchedule(farm.getId(), s.getId(), key(), scheduleVersion(s.getId()), "Đổi vắc-xin"), MessageCodes.COM_01);
     }
 }

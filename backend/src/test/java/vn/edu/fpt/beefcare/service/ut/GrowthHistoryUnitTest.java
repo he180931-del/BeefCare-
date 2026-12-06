@@ -3,7 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.Cattle;
 import vn.edu.fpt.beefcare.domain.Growth;
 import vn.edu.fpt.beefcare.service.GrowthAssessmentService;
@@ -11,10 +11,8 @@ import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.GrowthDtos;
 
 /** Sheet "GrowthSvc.history" – UC-FE08-02 View Growth and BCS History (một con). */
-class GrowthHistoryUnitTest extends CareUnitTestBase {
+class GrowthHistoryUnitTest extends GrowthTestBase {
 
-    @Autowired
-    GrowthAssessmentService growth;
 
     /**
      * Test Case ID: UTCID01 (Normal)
@@ -56,7 +54,7 @@ class GrowthHistoryUnitTest extends CareUnitTestBase {
     void historyUTCID02_technicianCanViewHistory() {
         Cattle steer = steer();
         weight(steer, TODAY.minusDays(10), "330");
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertThat(growth.history(farm.getId(), steer.getId(), 30).measurements()).as("history UTCID02 is failed").isEqualTo(1);
     }
 
@@ -98,7 +96,6 @@ class GrowthHistoryUnitTest extends CareUnitTestBase {
         weight(steer, TODAY.minusDays(20), "320");
         Growth wrong = weight(steer, TODAY.minusDays(5), "500");
         wrong.setStatus("EXCLUDED");
-        save(wrong);
         GrowthDtos.Summary summary = growth.history(farm.getId(), steer.getId(), 90);
         assertThat(summary.currentWeight().weightKg()).as("history UTCID04 is failed").isEqualByComparingTo("320");
     }
@@ -132,9 +129,8 @@ class GrowthHistoryUnitTest extends CareUnitTestBase {
      */
     @Test
     void historyUTCID06_cattleOfAnotherFarmIsNotFound() {
-        var otherFarm = farm();
-        Cattle foreign = cattle(otherFarm, breed(otherFarm), purpose(otherFarm, vn.edu.fpt.beefcare.domain.enumeration.PurposeType.FATTENING),
-            vn.edu.fpt.beefcare.domain.enumeration.Sex.MALE, vn.edu.fpt.beefcare.domain.enumeration.LifeStage.YOUNG_STOCK);
+        Cattle foreign = steer();
+        foreign.setFarm(otherFarm);
         assertDomain("history UTCID06", () -> growth.history(farm.getId(), foreign.getId(), 90), MessageCodes.COM_08);
     }
 
@@ -151,7 +147,7 @@ class GrowthHistoryUnitTest extends CareUnitTestBase {
     @Test
     void historyUTCID07_nonMemberIsDenied() {
         Cattle steer = steer();
-        actAs(user());
+        actAsOutsider();
         assertDomain("history UTCID07", () -> growth.history(farm.getId(), steer.getId(), 90), MessageCodes.COM_01);
     }
 }

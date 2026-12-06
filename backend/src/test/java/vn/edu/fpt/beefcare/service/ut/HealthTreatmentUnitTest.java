@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
 
@@ -25,7 +26,7 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     @Test
     void recordTreatmentUTCID01_threeDayCourseSetsWithdrawalEnd() {
         var c = open(sick);
-        var result = health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, "20 ml", 3, 30, null));
+        var result = health.recordTreatment(farm.getId(), c.getId(), key(), treatment(c.getId(), null, "20 ml", 3, 30, null));
         assertThat(result.withdrawalEndDate()).as("recordTreatment UTCID01 is failed").isEqualTo(TODAY.plusDays(32));
         assertThat(result.cattleWithdrawalEndDate()).as("recordTreatment UTCID01 is failed").isEqualTo(TODAY.plusDays(32));
         assertThat(result.courseDays()).as("recordTreatment UTCID01 is failed").isEqualTo(3);
@@ -45,7 +46,7 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     @Test
     void recordTreatmentUTCID02_defaultsComeFromTheMedicine() {
         var c = open(sick);
-        var result = health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, "20 ml", null, null, null));
+        var result = health.recordTreatment(farm.getId(), c.getId(), key(), treatment(c.getId(), null, "20 ml", null, null, null));
         assertThat(result.courseDays()).as("recordTreatment UTCID02 is failed").isEqualTo(1);
         assertThat(result.withdrawalEndDate()).as("recordTreatment UTCID02 is failed").isEqualTo(TODAY.plusDays(30));
     }
@@ -64,8 +65,8 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     @Test
     void recordTreatmentUTCID03_treatmentReturnsAChronicCaseToOpen() {
         var c = open(sick);
-        health.updateStatus(farm.getId(), c.id(), key(), status(c.id(), "TO_CHRONIC", null, null, null));
-        var result = health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, "20 ml", 1, 30, null));
+        chronic(c);
+        var result = health.recordTreatment(farm.getId(), c.getId(), key(), treatment(c.getId(), null, "20 ml", 1, 30, null));
         assertThat(result.returnedToOpen()).as("recordTreatment UTCID03 is failed").isTrue();
         assertThat(result.caseStatus()).as("recordTreatment UTCID03 is failed").isEqualTo("OPEN");
     }
@@ -84,8 +85,8 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     @Test
     void recordTreatmentUTCID04_maintenanceTreatmentKeepsTheCaseChronic() {
         var c = open(sick);
-        health.updateStatus(farm.getId(), c.id(), key(), status(c.id(), "TO_CHRONIC", null, null, null));
-        var result = health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, "20 ml", 1, 7, false));
+        chronic(c);
+        var result = health.recordTreatment(farm.getId(), c.getId(), key(), treatment(c.getId(), null, "20 ml", 1, 7, false));
         assertThat(result.returnedToOpen()).as("recordTreatment UTCID04 is failed").isFalse();
         assertThat(result.caseStatus()).as("recordTreatment UTCID04 is failed").isEqualTo("CHRONIC");
     }
@@ -103,7 +104,7 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     @Test
     void recordTreatmentUTCID05_courseAndWithdrawalBoundsAreAccepted() {
         var c = open(sick);
-        var result = health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, "20 ml", 30, 365, null));
+        var result = health.recordTreatment(farm.getId(), c.getId(), key(), treatment(c.getId(), null, "20 ml", 30, 365, null));
         assertThat(result.withdrawalEndDate()).as("recordTreatment UTCID05 is failed").isEqualTo(TODAY.plusDays(29 + 365));
     }
 
@@ -119,8 +120,8 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     @Test
     void recordTreatmentUTCID06_missingMedicineIsRejected() {
         var c = open(sick);
-        assertDomain("recordTreatment UTCID06", () -> health.recordTreatment(farm.getId(), c.id(), key(),
-            new CareDtos.TreatmentCommand(caseVersion(c.id()), null, null, "20 ml", "INTRAMUSCULAR", 1, 30, null, "Local Manager", null, null)), MessageCodes.COM_06);
+        assertDomain("recordTreatment UTCID06", () -> health.recordTreatment(farm.getId(), c.getId(), key(),
+            new CareDtos.TreatmentCommand(caseVersion(c.getId()), null, null, "20 ml", "INTRAMUSCULAR", 1, 30, null, "Local Manager", null, null)), MessageCodes.COM_06);
     }
 
     /**
@@ -135,7 +136,7 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     @Test
     void recordTreatmentUTCID07_courseAbove30DaysIsRejected() {
         var c = open(sick);
-        assertDomain("recordTreatment UTCID07", () -> health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, "20 ml", 31, 30, null)), MessageCodes.COM_10);
+        assertDomain("recordTreatment UTCID07", () -> health.recordTreatment(farm.getId(), c.getId(), key(), treatment(c.getId(), null, "20 ml", 31, 30, null)), MessageCodes.COM_10);
     }
 
     /**
@@ -152,8 +153,8 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     void recordTreatmentUTCID08_medicineNoLongerInUseIsRejected() {
         var c = open(sick);
         var old = medicine(28, false);
-        assertDomain("recordTreatment UTCID08", () -> health.recordTreatment(farm.getId(), c.id(), key(),
-            new CareDtos.TreatmentCommand(caseVersion(c.id()), old.id(), null, "10 ml", "INTRAMUSCULAR", 1, null, null, "Local Manager", null, null)), MessageCodes.FE18_08);
+        assertDomain("recordTreatment UTCID08", () -> health.recordTreatment(farm.getId(), c.getId(), key(),
+            new CareDtos.TreatmentCommand(caseVersion(c.getId()), old.getId(), null, "10 ml", "INTRAMUSCULAR", 1, null, null, "Local Manager", null, null)), MessageCodes.FE18_08);
     }
 
     /**
@@ -168,7 +169,7 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     @Test
     void recordTreatmentUTCID09_blankDoseIsRejected() {
         var c = open(sick);
-        assertDomain("recordTreatment UTCID09", () -> health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, " ", 1, 30, null)), MessageCodes.COM_06);
+        assertDomain("recordTreatment UTCID09", () -> health.recordTreatment(farm.getId(), c.getId(), key(), treatment(c.getId(), null, " ", 1, 30, null)), MessageCodes.COM_06);
     }
 
     /**
@@ -184,8 +185,8 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     @Test
     void recordTreatmentUTCID10_closedCaseCannotBeTreated() {
         var c = open(sick);
-        health.updateStatus(farm.getId(), c.id(), key(), status(c.id(), "CLOSE", "RECOVERED", null, null));
-        assertDomain("recordTreatment UTCID10", () -> health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, "20 ml", 1, 30, null)), MessageCodes.COM_05);
+        closed(c, "RECOVERED");
+        assertDomain("recordTreatment UTCID10", () -> health.recordTreatment(farm.getId(), c.getId(), key(), treatment(c.getId(), null, "20 ml", 1, 30, null)), MessageCodes.COM_05);
     }
 
     /**
@@ -200,7 +201,7 @@ class HealthTreatmentUnitTest extends HealthTestBase {
     @Test
     void recordTreatmentUTCID11_technicianCannotTreat() {
         var c = open(sick);
-        actAs(technician);
-        assertDomain("recordTreatment UTCID11", () -> health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, "20 ml", 1, 30, null)), MessageCodes.COM_01);
+        actAs(FarmRole.TECHNICIAN);
+        assertDomain("recordTreatment UTCID11", () -> health.recordTreatment(farm.getId(), c.getId(), key(), treatment(c.getId(), null, "20 ml", 1, 30, null)), MessageCodes.COM_01);
     }
 }

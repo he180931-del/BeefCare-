@@ -3,6 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.HealthObservation;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
@@ -10,14 +11,7 @@ import vn.edu.fpt.beefcare.service.dto.CareDtos;
 /** Sheet "HealthCmdSvc.voidObservation" – UC-FE10-05 Void Follow-up. */
 class HealthVoidObservationUnitTest extends HealthTestBase {
 
-    Integer observationVersion(Long id) {
-        em.flush();
-        return versionOf(HealthObservation.class, id);
-    }
 
-    Long followUp(Long caseId) {
-        return health.updateStatus(farm.getId(), caseId, key(), status(caseId, "KEEP", null, "IMPROVED", "Đỡ sốt")).observationId();
-    }
 
     /**
      * Test Case ID: UTCID01 (Normal)
@@ -33,7 +27,7 @@ class HealthVoidObservationUnitTest extends HealthTestBase {
     @Test
     void voidObservationUTCID01_followUpIsVoidedWithReason() {
         var c = open(sick);
-        Long id = followUp(c.id());
+        Long id = followUp(c.getId());
         var result = health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), "Ghi nhầm con"));
         assertThat(result.status()).as("voidObservation UTCID01 is failed").isEqualTo("VOIDED");
         assertThat(result.caseStatus()).as("voidObservation UTCID01 is failed").isEqualTo("OPEN");
@@ -52,7 +46,7 @@ class HealthVoidObservationUnitTest extends HealthTestBase {
     @Test
     void voidObservationUTCID02_reasonIsOptional() {
         var c = open(sick);
-        Long id = followUp(c.id());
+        Long id = followUp(c.getId());
         assertThat(health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null)).status()).as("voidObservation UTCID02 is failed").isEqualTo("VOIDED");
     }
 
@@ -68,7 +62,7 @@ class HealthVoidObservationUnitTest extends HealthTestBase {
     @Test
     void voidObservationUTCID03_openingObservationCannotBeVoided() {
         var c = open(sick);
-        assertDomain("voidObservation UTCID03", () -> health.voidObservation(farm.getId(), c.observationId(), key(), new CareDtos.VoidRecord(observationVersion(c.observationId()), null)), "MSG-FE10-13");
+        assertDomain("voidObservation UTCID03", () -> health.voidObservation(farm.getId(), openingOf(c).getId(), key(), new CareDtos.VoidRecord(observationVersion(openingOf(c).getId()), null)), "MSG-FE10-13");
     }
 
     /**
@@ -84,8 +78,8 @@ class HealthVoidObservationUnitTest extends HealthTestBase {
     @Test
     void voidObservationUTCID04_alreadyVoidedFollowUpIsRejected() {
         var c = open(sick);
-        Long id = followUp(c.id());
-        health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null));
+        Long id = followUp(c.getId());
+        observationById(id).setStatus("VOIDED");
         assertDomain("voidObservation UTCID04", () -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null)), MessageCodes.COM_05);
     }
 
@@ -102,7 +96,7 @@ class HealthVoidObservationUnitTest extends HealthTestBase {
     @Test
     void voidObservationUTCID05_staleVersionIsRejected() {
         var c = open(sick);
-        Long id = followUp(c.id());
+        Long id = followUp(c.getId());
         assertDomain("voidObservation UTCID05", () -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id) + 1, null)), MessageCodes.COM_05);
     }
 
@@ -119,7 +113,7 @@ class HealthVoidObservationUnitTest extends HealthTestBase {
     @Test
     void voidObservationUTCID06_reasonAbove500IsRejected() {
         var c = open(sick);
-        Long id = followUp(c.id());
+        Long id = followUp(c.getId());
         assertDomain("voidObservation UTCID06", () -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), "x".repeat(501))), MessageCodes.COM_10);
     }
 
@@ -135,8 +129,8 @@ class HealthVoidObservationUnitTest extends HealthTestBase {
     @Test
     void voidObservationUTCID07_technicianCannotVoid() {
         var c = open(sick);
-        Long id = followUp(c.id());
-        actAs(technician);
+        Long id = followUp(c.getId());
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("voidObservation UTCID07", () -> health.voidObservation(farm.getId(), id, key(), new CareDtos.VoidRecord(observationVersion(id), null)), MessageCodes.COM_01);
     }
 }

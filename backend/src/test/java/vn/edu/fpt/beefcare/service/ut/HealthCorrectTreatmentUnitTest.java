@@ -11,8 +11,7 @@ import vn.edu.fpt.beefcare.service.dto.CareDtos;
 class HealthCorrectTreatmentUnitTest extends HealthTestBase {
 
     Long treated() {
-        var c = open(sick);
-        return health.recordTreatment(farm.getId(), c.id(), key(), treatment(c.id(), null, "20 ml", 3, 30, null)).id();
+        return treated(open(sick), 3, 30).getId();
     }
 
     CareDtos.CorrectTreatment change(Integer version, String reason, String dose, Integer course, Integer withdrawal) {
@@ -147,9 +146,8 @@ class HealthCorrectTreatmentUnitTest extends HealthTestBase {
     @Test
     void correctTreatmentUTCID08_treatmentOfAnotherFarmIsNotFound() {
         Long id = treated();
-        var other = farm();
-        actAs(memberWithRole(other, vn.edu.fpt.beefcare.domain.enumeration.FarmRole.MANAGER));
-        assertDomain("correctTreatment UTCID08", () -> health.correctTreatment(other.getId(), id, key(), change(1, null, "25 ml", null, null)), MessageCodes.COM_08);
+        actAsManagerOfOtherFarm();
+        assertDomain("correctTreatment UTCID08", () -> health.correctTreatment(OTHER_FARM_ID, id, key(), change(1, null, "25 ml", null, null)), MessageCodes.COM_08);
     }
 
     /**
@@ -181,8 +179,8 @@ class HealthCorrectTreatmentUnitTest extends HealthTestBase {
     void correctTreatmentUTCID10_medicineIsReplacedByAnotherInUse() {
         Long id = treated();
         var other = medicine(14, true);
-        health.correctTreatment(farm.getId(), id, key(), new CareDtos.CorrectTreatment(treatmentVersion(id), null, other.id(), null, null, null, null, null, null, null, null));
-        assertThat(em.find(Treatment.class, id).getMedicine().getId()).as("correctTreatment UTCID10 is failed").isEqualTo(other.id());
+        health.correctTreatment(farm.getId(), id, key(), new CareDtos.CorrectTreatment(treatmentVersion(id), null, other.getId(), null, null, null, null, null, null, null, null));
+        assertThat(treatmentById(id).getMedicine().getId()).as("correctTreatment UTCID10 is failed").isEqualTo(other.getId());
     }
 
     /**
@@ -200,7 +198,7 @@ class HealthCorrectTreatmentUnitTest extends HealthTestBase {
         Long id = treated();
         var stopped = medicine(14, false);
         assertDomain("correctTreatment UTCID11", () -> health.correctTreatment(farm.getId(), id, key(),
-            new CareDtos.CorrectTreatment(treatmentVersion(id), null, stopped.id(), null, null, null, null, null, null, null, null)), MessageCodes.FE18_08);
+            new CareDtos.CorrectTreatment(treatmentVersion(id), null, stopped.getId(), null, null, null, null, null, null, null, null)), MessageCodes.FE18_08);
     }
 
     /**

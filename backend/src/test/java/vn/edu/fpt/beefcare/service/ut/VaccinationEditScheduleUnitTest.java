@@ -28,9 +28,9 @@ class VaccinationEditScheduleUnitTest extends VaccinationTestBase {
     @Test
     void editScheduleUTCID01_newIntervalRedatesOpenDoses() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        var result = vaccination.editSchedule(farm.getId(), s.id(), key(), edit(scheduleVersion(s.id()), null, 30, null));
+        var result = vaccination.editSchedule(farm.getId(), s.getId(), key(), edit(scheduleVersion(s.getId()), null, 30, null));
         assertThat(result.plannedDoseCount()).as("editSchedule UTCID01 is failed").isEqualTo(6);
-        assertThat(dose(s.id(), herd.get(0), 2).getDueDate()).as("editSchedule UTCID01 is failed").isEqualTo(TODAY.plusDays(30));
+        assertThat(dose(s.getId(), herd.get(0), 2).getDueDate()).as("editSchedule UTCID01 is failed").isEqualTo(TODAY.plusDays(30));
     }
 
     /**
@@ -45,7 +45,7 @@ class VaccinationEditScheduleUnitTest extends VaccinationTestBase {
     @Test
     void editScheduleUTCID02_renameIsSaved() {
         var s = schedule("Tiêm THT tháng 10", 1, 28, herd);
-        var result = vaccination.editSchedule(farm.getId(), s.id(), key(), edit(scheduleVersion(s.id()), "  Tiêm THT đợt 2  ", null, null));
+        var result = vaccination.editSchedule(farm.getId(), s.getId(), key(), edit(scheduleVersion(s.getId()), "  Tiêm THT đợt 2  ", null, null));
         assertThat(result.name()).as("editSchedule UTCID02 is failed").isEqualTo("Tiêm THT đợt 2");
     }
 
@@ -62,9 +62,9 @@ class VaccinationEditScheduleUnitTest extends VaccinationTestBase {
     @Test
     void editScheduleUTCID03_lowerDoseCountCancelsExtraOpenDoses() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        var result = vaccination.editSchedule(farm.getId(), s.id(), key(), edit(scheduleVersion(s.id()), null, null, 1));
+        var result = vaccination.editSchedule(farm.getId(), s.getId(), key(), edit(scheduleVersion(s.getId()), null, null, 1));
         assertThat(result.plannedDoseCount()).as("editSchedule UTCID03 is failed").isEqualTo(3);
-        assertThat(dose(s.id(), herd.get(0), 2).getStatus()).as("editSchedule UTCID03 is failed").isEqualTo("CANCELLED");
+        assertThat(dose(s.getId(), herd.get(0), 2).getStatus()).as("editSchedule UTCID03 is failed").isEqualTo("CANCELLED");
     }
 
     /**
@@ -79,7 +79,7 @@ class VaccinationEditScheduleUnitTest extends VaccinationTestBase {
     @Test
     void editScheduleUTCID04_staleVersionIsRejected() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        assertDomain("editSchedule UTCID04", () -> vaccination.editSchedule(farm.getId(), s.id(), key(), edit(scheduleVersion(s.id()) + 1, null, 30, null)), MessageCodes.COM_05);
+        assertDomain("editSchedule UTCID04", () -> vaccination.editSchedule(farm.getId(), s.getId(), key(), edit(scheduleVersion(s.getId()) + 1, null, 30, null)), MessageCodes.COM_05);
     }
 
     /**
@@ -95,8 +95,8 @@ class VaccinationEditScheduleUnitTest extends VaccinationTestBase {
     @Test
     void editScheduleUTCID05_stoppedScheduleCannotBeEdited() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        vaccination.stopSchedule(farm.getId(), s.id(), key(), scheduleVersion(s.id()), "Đổi vắc-xin");
-        assertDomain("editSchedule UTCID05", () -> vaccination.editSchedule(farm.getId(), s.id(), key(), edit(scheduleVersion(s.id()), null, 30, null)), MessageCodes.COM_05);
+        stopped(s, "Đổi vắc-xin");
+        assertDomain("editSchedule UTCID05", () -> vaccination.editSchedule(farm.getId(), s.getId(), key(), edit(scheduleVersion(s.getId()), null, 30, null)), MessageCodes.COM_05);
     }
 
     /**
@@ -112,8 +112,8 @@ class VaccinationEditScheduleUnitTest extends VaccinationTestBase {
     @Test
     void editScheduleUTCID06_intervalIsLockedAfterADoseIsGiven() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        give(herd.get(0), dose(s.id(), herd.get(0), 1));
-        assertDomain("editSchedule UTCID06", () -> vaccination.editSchedule(farm.getId(), s.id(), key(), edit(scheduleVersion(s.id()), null, 30, null)), MessageCodes.COM_05);
+        give(herd.get(0), dose(s.getId(), herd.get(0), 1));
+        assertDomain("editSchedule UTCID06", () -> vaccination.editSchedule(farm.getId(), s.getId(), key(), edit(scheduleVersion(s.getId()), null, 30, null)), MessageCodes.COM_05);
     }
 
     /**
@@ -128,7 +128,7 @@ class VaccinationEditScheduleUnitTest extends VaccinationTestBase {
     @Test
     void editScheduleUTCID07_intervalZeroIsRejected() {
         var s = schedule("Tiêm THT tháng 10", 2, 28, herd);
-        assertDomain("editSchedule UTCID07", () -> vaccination.editSchedule(farm.getId(), s.id(), key(), edit(scheduleVersion(s.id()), null, 0, null)), MessageCodes.COM_10);
+        assertDomain("editSchedule UTCID07", () -> vaccination.editSchedule(farm.getId(), s.getId(), key(), edit(scheduleVersion(s.getId()), null, 0, null)), MessageCodes.COM_10);
     }
 
     /**
@@ -145,6 +145,6 @@ class VaccinationEditScheduleUnitTest extends VaccinationTestBase {
     void editScheduleUTCID08_nameOfAnotherActiveScheduleIsRejected() {
         schedule("Tiêm LMLM tháng 10", 1, 28, List.of(herd.get(1)));
         var s = schedule("Tiêm THT tháng 10", 1, 28, List.of(herd.get(0)));
-        assertDomain("editSchedule UTCID08", () -> vaccination.editSchedule(farm.getId(), s.id(), key(), edit(scheduleVersion(s.id()), "Tiêm LMLM tháng 10", null, null)), MessageCodes.COM_05);
+        assertDomain("editSchedule UTCID08", () -> vaccination.editSchedule(farm.getId(), s.getId(), key(), edit(scheduleVersion(s.getId()), "Tiêm LMLM tháng 10", null, null)), MessageCodes.COM_05);
     }
 }

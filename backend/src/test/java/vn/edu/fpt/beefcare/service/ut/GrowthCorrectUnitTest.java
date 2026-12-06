@@ -3,7 +3,7 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.Cattle;
 import vn.edu.fpt.beefcare.domain.Growth;
 import vn.edu.fpt.beefcare.service.GrowthAssessmentService;
@@ -11,23 +11,22 @@ import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.GrowthDtos;
 
 /** Sheet "GrowthSvc.correct" – UC-FE08-03 Correct Growth Assessment Record. */
-class GrowthCorrectUnitTest extends CareUnitTestBase {
+class GrowthCorrectUnitTest extends GrowthTestBase {
 
-    @Autowired
-    GrowthAssessmentService growth;
 
     Cattle steer;
-    GrowthDtos.Record recorded;
+    Growth recorded;
 
     void recorded352() {
         steer = steer();
-        recorded = growth.record(farm.getId(), steer.getId(),
-            new GrowthDtos.Measurement(NOW.minusSeconds(3600), null, kg("352"), kg("3"), null, false));
-        em.flush();
+        recorded = weight(steer, TODAY, "352");
+        recorded.setObservedAt(NOW.minusSeconds(3600));
+        recorded.setBcsScore(kg("3"));
+        recorded.setBcs(3);
     }
 
     Integer version() {
-        return versionOf(Growth.class, recorded.id());
+        return versionOf(recorded);
     }
 
     GrowthDtos.Measurement values(String kg) {
@@ -51,8 +50,8 @@ class GrowthCorrectUnitTest extends CareUnitTestBase {
     @Test
     void correctUTCID01_correctedWeightKeepsRevision() {
         recorded352();
-        actAs(owner);
-        GrowthDtos.Record result = growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        actAs(FarmRole.OWNER);
+        GrowthDtos.Record result = growth.correct(farm.getId(), steer.getId(), recorded.getId(),
             new GrowthDtos.Correction("CORRECT", values("350"), "Đọc nhầm số trên cân", version()));
         assertThat(result.weightKg()).as("correct UTCID01 is failed").isEqualByComparingTo("350");
         assertThat(result.corrected()).as("correct UTCID01 is failed").isTrue();
@@ -72,10 +71,10 @@ class GrowthCorrectUnitTest extends CareUnitTestBase {
     @Test
     void correctUTCID02_excludedRecordIsKeptButNotValid() {
         recorded352();
-        GrowthDtos.Record result = growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        GrowthDtos.Record result = growth.correct(farm.getId(), steer.getId(), recorded.getId(),
             new GrowthDtos.Correction("EXCLUDE", null, null, version()));
         assertThat(result.status()).as("correct UTCID02 is failed").isEqualTo("EXCLUDED");
-        assertThat(em.find(Growth.class, recorded.id())).as("correct UTCID02 is failed").isNotNull();
+        assertThat(growthById(recorded.getId())).as("correct UTCID02 is failed").isNotNull();
     }
 
     /**
@@ -93,7 +92,7 @@ class GrowthCorrectUnitTest extends CareUnitTestBase {
     @Test
     void correctUTCID03_correctionWithBlankNoteIsAccepted() {
         recorded352();
-        GrowthDtos.Record result = growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        GrowthDtos.Record result = growth.correct(farm.getId(), steer.getId(), recorded.getId(),
             new GrowthDtos.Correction("CORRECT", values("1500"), "   ", version()));
         assertThat(result.weightKg()).as("correct UTCID03 is failed").isEqualByComparingTo("1500");
     }
@@ -111,7 +110,7 @@ class GrowthCorrectUnitTest extends CareUnitTestBase {
     @Test
     void correctUTCID04_staleVersionIsRejected() {
         recorded352();
-        assertDomain("correct UTCID04", () -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        assertDomain("correct UTCID04", () -> growth.correct(farm.getId(), steer.getId(), recorded.getId(),
             new GrowthDtos.Correction("CORRECT", values("350"), null, version() + 1)), MessageCodes.COM_05);
     }
 
@@ -127,7 +126,7 @@ class GrowthCorrectUnitTest extends CareUnitTestBase {
     @Test
     void correctUTCID05_unknownActionIsRejected() {
         recorded352();
-        assertDomain("correct UTCID05", () -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        assertDomain("correct UTCID05", () -> growth.correct(farm.getId(), steer.getId(), recorded.getId(),
             new GrowthDtos.Correction("DELETE", null, null, version())), MessageCodes.COM_10);
     }
 
@@ -144,7 +143,7 @@ class GrowthCorrectUnitTest extends CareUnitTestBase {
     @Test
     void correctUTCID06_correctWithoutValuesIsRejected() {
         recorded352();
-        assertDomain("correct UTCID06", () -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        assertDomain("correct UTCID06", () -> growth.correct(farm.getId(), steer.getId(), recorded.getId(),
             new GrowthDtos.Correction("CORRECT", null, null, version())), MessageCodes.COM_06);
     }
 
@@ -161,7 +160,7 @@ class GrowthCorrectUnitTest extends CareUnitTestBase {
     @Test
     void correctUTCID07_invalidCorrectedWeightIsRejected() {
         recorded352();
-        assertDomain("correct UTCID07", () -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        assertDomain("correct UTCID07", () -> growth.correct(farm.getId(), steer.getId(), recorded.getId(),
             new GrowthDtos.Correction("CORRECT", values("0"), null, version())), MessageCodes.COM_10);
     }
 
@@ -180,7 +179,7 @@ class GrowthCorrectUnitTest extends CareUnitTestBase {
     void correctUTCID08_recordOfAnotherCattleIsNotFound() {
         recorded352();
         Cattle other = steer();
-        assertDomain("correct UTCID08", () -> growth.correct(farm.getId(), other.getId(), recorded.id(),
+        assertDomain("correct UTCID08", () -> growth.correct(farm.getId(), other.getId(), recorded.getId(),
             new GrowthDtos.Correction("EXCLUDE", null, null, version())), MessageCodes.COM_08);
     }
 
@@ -196,8 +195,8 @@ class GrowthCorrectUnitTest extends CareUnitTestBase {
     @Test
     void correctUTCID09_technicianCannotCorrect() {
         recorded352();
-        actAs(technician);
-        assertDomain("correct UTCID09", () -> growth.correct(farm.getId(), steer.getId(), recorded.id(),
+        actAs(FarmRole.TECHNICIAN);
+        assertDomain("correct UTCID09", () -> growth.correct(farm.getId(), steer.getId(), recorded.getId(),
             new GrowthDtos.Correction("EXCLUDE", null, null, version())), MessageCodes.COM_01);
     }
 }

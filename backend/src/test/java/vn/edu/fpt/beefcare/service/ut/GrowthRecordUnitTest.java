@@ -3,17 +3,15 @@ package vn.edu.fpt.beefcare.service.ut;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.Cattle;
 import vn.edu.fpt.beefcare.service.GrowthAssessmentService;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.GrowthDtos;
 
 /** Sheet "GrowthSvc.record" – UC-FE08-01 Record Cattle Growth Assessment. */
-class GrowthRecordUnitTest extends CareUnitTestBase {
+class GrowthRecordUnitTest extends GrowthTestBase {
 
-    @Autowired
-    GrowthAssessmentService growth;
 
     GrowthDtos.Measurement measure(java.time.Instant when, String kg, String bcs, boolean acknowledged) {
         return new GrowthDtos.Measurement(when, null, kg == null ? null : kg(kg), bcs == null ? null : kg(bcs), "Cân định kỳ", acknowledged);
@@ -198,7 +196,7 @@ class GrowthRecordUnitTest extends CareUnitTestBase {
     @Test
     void recordUTCID10_technicianCannotRecord() {
         Cattle steer = steer();
-        actAs(technician);
+        actAs(FarmRole.TECHNICIAN);
         assertDomain("record UTCID10", () -> growth.record(farm.getId(), steer.getId(), measure(NOW, "340", null, false)), MessageCodes.COM_01);
     }
 
