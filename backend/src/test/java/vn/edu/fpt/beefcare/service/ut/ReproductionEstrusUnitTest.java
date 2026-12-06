@@ -178,4 +178,44 @@ class ReproductionEstrusUnitTest extends ReproductionTestBase {
         actAs(FarmRole.TECHNICIAN);
         assertDomain("recordEstrus UTCID10", () -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)), MessageCodes.COM_01);
     }
+
+    /**
+     * Test Case ID: UTCID11 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     Parameter version: breeding window 8–12 h after estrus.
+     * Input
+     *     EstrusCommand.observedAt = 06:00 today
+     * Output
+     *     Window.from = 14:00 today
+     *     Window.to = 18:00 today
+     *     EventResult.parameterMissing = null
+     */
+    @Test
+    void recordEstrusUTCID11_configuredBreedingWindowIsReturned() {
+        parameters = "{\"BREEDING_WINDOW_START_HOURS\":8,\"BREEDING_WINDOW_END_HOURS\":12}";
+        var result = repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(4), List.of("STANDING"), null));
+        assertThat(result.window().from()).as("recordEstrus UTCID11 is failed").isEqualTo(at(TODAY, 14, 0));
+        assertThat(result.window().to()).as("recordEstrus UTCID11 is failed").isEqualTo(at(TODAY, 18, 0));
+        assertThat(result.parameterMissing()).as("recordEstrus UTCID11 is failed").isNull();
+    }
+
+    /**
+     * Test Case ID: UTCID12 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     Parameter version: window start 8 h, no window end.
+     * Input
+     *     EstrusCommand.observedAt = 06:00 today
+     * Output
+     *     EventResult.window = null
+     *     EventResult.parameterMissing = BREEDING_WINDOW_END_HOURS
+     */
+    @Test
+    void recordEstrusUTCID12_missingWindowEndIsReported() {
+        parameters = "{\"BREEDING_WINDOW_START_HOURS\":8}";
+        var result = repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(4), List.of("STANDING"), null));
+        assertThat(result.window()).as("recordEstrus UTCID12 is failed").isNull();
+        assertThat(result.parameterMissing()).as("recordEstrus UTCID12 is failed").isEqualTo("BREEDING_WINDOW_END_HOURS");
+    }
 }

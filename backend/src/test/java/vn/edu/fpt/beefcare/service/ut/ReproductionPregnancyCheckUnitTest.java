@@ -183,4 +183,52 @@ class ReproductionPregnancyCheckUnitTest extends ReproductionTestBase {
         assertThat(result.episode().episodeId()).as("recordPregnancyCheck UTCID10 is failed").isEqualTo(first);
         assertThat(openEpisode(dam).getLinkedBreeding().getId()).as("recordPregnancyCheck UTCID10 is failed").isEqualTo(b.getId());
     }
+
+    /**
+     * Test Case ID: UTCID11 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     Gestation length 283 days is configured.
+     *     D1 bred by AI yesterday 04:00.
+     * Input
+     *     PregnancyCheckCommand.result = PREGNANT
+     *     PregnancyCheckCommand.linkedBreedingId = the breeding
+     * Output
+     *     EpisodeInfo.expectedDate = 2027-08-06
+     *     EpisodeInfo.basis = CONFIRMED
+     *     EventResult.parameterMissing = null
+     */
+    @Test
+    void recordPregnancyCheckUTCID11_linkedBreedingGivesTheConfirmedCalvingDate() {
+        gestation = 283;
+        var b = bred(dam, hoursAgo(30));
+        var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", b.getId(), null));
+        assertThat(result.episode().expectedDate()).as("recordPregnancyCheck UTCID11 is failed").isEqualTo(java.time.LocalDate.of(2027, 8, 6));
+        assertThat(result.episode().basis()).as("recordPregnancyCheck UTCID11 is failed").isEqualTo("CONFIRMED");
+        assertThat(result.parameterMissing()).as("recordPregnancyCheck UTCID11 is failed").isNull();
+    }
+
+    /**
+     * Test Case ID: UTCID12 (Normal)
+     * Precondition
+     *     Caller is Manager.
+     *     Gestation length 283 days is configured.
+     *     D1 has an OPEN pregnancy (no breeding, no expected date) since yesterday 04:00.
+     * Input
+     *     PregnancyCheckCommand.result = PREGNANT
+     *     PregnancyCheckCommand.estimatedMonths = 5
+     * Output
+     *     EpisodeInfo.episodeId = same episode
+     *     EpisodeInfo.expectedDate = 2027-03-10
+     *     EpisodeInfo.basis = ESTIMATED
+     */
+    @Test
+    void recordPregnancyCheckUTCID12_secondCheckEstimatesTheMissingCalvingDate() {
+        gestation = 283;
+        Long first = episodeOf(pregnant(dam, hoursAgo(30)));
+        var result = repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 5));
+        assertThat(result.episode().episodeId()).as("recordPregnancyCheck UTCID12 is failed").isEqualTo(first);
+        assertThat(result.episode().expectedDate()).as("recordPregnancyCheck UTCID12 is failed").isEqualTo(java.time.LocalDate.of(2027, 3, 10));
+        assertThat(result.episode().basis()).as("recordPregnancyCheck UTCID12 is failed").isEqualTo("ESTIMATED");
+    }
 }
