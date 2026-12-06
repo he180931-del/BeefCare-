@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "21"
           cache: maven
           cache-dependency-path: backend/pom.xml
       - name: Run service/ut unit tests with JaCoCo
@@ -77,6 +77,12 @@ jobs:
           for k, (m, cv) in total.items():
               print(f"COVTOTAL {k} {cv}/{m + cv} = {100 * cv / (m + cv):.1f}%")
           PY
+      - name: Environment (log)
+        if: always()
+        run: |
+          java -version 2>&1 | head -1
+          ./mvnw --version | head -1
+          echo "OS: $(uname -sr)"
       - name: Pack reports into log
         if: always()
         run: |
