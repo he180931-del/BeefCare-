@@ -30,7 +30,7 @@ class VaccinationSchedulesUnitTest extends VaccinationTestBase {
         assertThat(views).as("schedules UTCID01 is failed").singleElement().satisfies(v -> {
             assertThat(v.id()).as("schedules UTCID01 is failed").isEqualTo(created.getId());
             assertThat(v.status()).as("schedules UTCID01 is failed").isEqualTo("ACTIVE");
-            assertThat(v.dosesOf()).as("schedules UTCID01 is failed").hasSize(6);
+            assertThat(v.doses()).as("schedules UTCID01 is failed").hasSize(6);
             assertThat(v.completed()).as("schedules UTCID01 is failed").isFalse();
         });
     }
