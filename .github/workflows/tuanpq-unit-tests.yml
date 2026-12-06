@@ -63,8 +63,53 @@ jobs:
                   print(f"COV {name} line {c['LINE'][1]}/{sum(c['LINE'])} branch {c['BRANCH'][1]}/{sum(c['BRANCH'])}")
                   partial = [l.get('nr') + ':' + l.get('mb') for l in sf.findall('line') if int(l.get('mb')) > 0]
                   print(f"MISSB {name} " + ' '.join(partial))
+          for pkg in root.iter('package'):
+              if pkg.get('name') != 'vn/edu/fpt/beefcare/service':
+                  continue
+              for cl in pkg.findall('class'):
+                  cname = cl.get('name').split('/')[-1]
+                  if cname not in SERVICES:
+                      continue
+                  for m in cl.findall('method'):
+                      c = {x.get('type'): (int(x.get('missed')), int(x.get('covered'))) for x in m.findall('counter')}
+                      ln, br = c.get('LINE', (0, 0)), c.get('BRANCH', (0, 0))
+                      print(f"METH {cname} {m.get('name')} {m.get('line')} L{ln[1]}/{sum(ln)} B{br[1]}/{sum(br)}")
           for k, (m, cv) in total.items():
               print(f"COVTOTAL {k} {cv}/{m + cv} = {100 * cv / (m + cv):.1f}%")
+          PY
+      - name: Pack reports into log
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import base64, glob, io, os, tarfile, xml.etree.ElementTree as ET
+          buf = io.BytesIO()
+          with tarfile.open(fileobj=buf, mode='w:gz') as tar:
+              for f in ['target/site/jacoco/jacoco.xml', 'target/site/jacoco/jacoco.csv']:
+                  tar.add(f, arcname=f.replace('target/', ''))
+              tar.add('target/site/jacoco/jacoco-resources', arcname='site/jacoco/jacoco-resources')
+              d = 'target/site/jacoco/vn.edu.fpt.beefcare.service'
+              for f in glob.glob(d + '/*'):
+                  b = os.path.basename(f)
+                  if b == 'index.html' or b == 'index.source.html' or any(b.startswith(n + '.') for n in [
+                          'GrowthAssessmentService', 'GrowthOverviewService', 'VaccinationCommandService', 'CareReadService',
+                          'HealthCareCommandService', 'ReproductionReadService', 'ReproductionCommandService']):
+                      tar.add(f, arcname=f.replace('target/', ''))
+              for f in glob.glob('target/surefire-reports/TEST-vn.edu.fpt.beefcare.service.ut.*.xml'):
+                  root = ET.parse(f).getroot()
+                  for tc in root.iter('testcase'):
+                      for tag in ('system-out', 'system-err'):
+                          for e in tc.findall(tag):
+                              tc.remove(e)
+                  for tag in ('system-out', 'system-err', 'properties'):
+                      for e in root.findall(tag):
+                          root.remove(e)
+                  data = ET.tostring(root)
+                  ti = tarfile.TarInfo('surefire/' + os.path.basename(f)); ti.size = len(data)
+                  tar.addfile(ti, io.BytesIO(data))
+          enc = base64.b64encode(buf.getvalue()).decode()
+          print('PACKSIZE', len(enc))
+          for i in range(0, len(enc), 4000):
+              print('PACK ' + enc[i:i + 4000])
           PY
       - name: Upload reports
         if: always()
