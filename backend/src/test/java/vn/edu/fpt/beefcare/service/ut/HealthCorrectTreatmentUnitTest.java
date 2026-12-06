@@ -34,10 +34,10 @@ class HealthCorrectTreatmentUnitTest extends HealthTestBase {
     }
 
     @Test
-    void utcid03_withdrawalZeroIsAccepted() {
+    void utcid03_withdrawalZeroEndsOnTheLastDoseDay() {
         Long id = treated();
         var result = health.correctTreatment(farm.getId(), id, key(), change(treatmentVersion(id), null, null, 1, 0));
-        assertThat(result.withdrawalAfter()).isNull();
+        assertThat(result.withdrawalAfter()).isEqualTo(TODAY);
     }
 
     @Test

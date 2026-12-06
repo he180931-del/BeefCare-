@@ -41,6 +41,31 @@ jobs:
           -Dsurefire.failIfNoSpecifiedTests=false
           -Dmaven.test.failure.ignore=true
           test
+      - name: Coverage summary (log)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          SERVICES = {'GrowthAssessmentService', 'GrowthOverviewService', 'VaccinationCommandService', 'CareReadService',
+                      'HealthCareCommandService', 'ReproductionReadService', 'ReproductionCommandService'}
+          root = ET.parse('target/site/jacoco/jacoco.xml').getroot()
+          total = {'LINE': [0, 0], 'BRANCH': [0, 0]}
+          for pkg in root.iter('package'):
+              if pkg.get('name') != 'vn/edu/fpt/beefcare/service':
+                  continue
+              for sf in pkg.iter('sourcefile'):
+                  name = sf.get('name')[:-5]
+                  if name not in SERVICES:
+                      continue
+                  c = {x.get('type'): (int(x.get('missed')), int(x.get('covered'))) for x in sf.findall('counter')}
+                  for k in total:
+                      total[k][0] += c[k][0]; total[k][1] += c[k][1]
+                  print(f"COV {name} line {c['LINE'][1]}/{sum(c['LINE'])} branch {c['BRANCH'][1]}/{sum(c['BRANCH'])}")
+                  partial = [l.get('nr') + ':' + l.get('mb') for l in sf.findall('line') if int(l.get('mb')) > 0]
+                  print(f"MISSB {name} " + ' '.join(partial))
+          for k, (m, cv) in total.items():
+              print(f"COVTOTAL {k} {cv}/{m + cv} = {100 * cv / (m + cv):.1f}%")
+          PY
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4

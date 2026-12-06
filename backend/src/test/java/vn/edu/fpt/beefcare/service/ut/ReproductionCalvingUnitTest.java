@@ -17,7 +17,7 @@ class ReproductionCalvingUnitTest extends ReproductionTestBase {
         assertThat(result.status()).isEqualTo("VALID");
         assertThat(result.calves()).singleElement().satisfies(c -> {
             assertThat(c.outcome()).isEqualTo("LIVE");
-            assertThat(c.registration()).isEqualTo("DRAFT");
+            assertThat(c.registration()).isEqualTo("PENDING_CONFIRMATION");
         });
         assertThat(result.episodeId()).isNotNull();
     }

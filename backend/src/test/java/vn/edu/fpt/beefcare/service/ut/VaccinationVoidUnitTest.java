@@ -50,9 +50,12 @@ class VaccinationVoidUnitTest extends VaccinationTestBase {
     }
 
     @Test
-    void utcid06_missingRequestIsRejected() {
+    void utcid06_recordOfAnotherFarmIsNotFound() {
         Long id = give(herd.get(0), null).vaccinationIds().get(0);
-        assertDomain(() -> vaccination.voidRecord(farm.getId(), id, key(), null), MessageCodes.COM_05);
+        Integer version = vaccinationVersion(id);
+        var other = farm();
+        actAs(memberWithRole(other, vn.edu.fpt.beefcare.domain.enumeration.FarmRole.MANAGER));
+        assertDomain(() -> vaccination.voidRecord(other.getId(), id, key(), new CareDtos.VoidRecord(version, null)), MessageCodes.COM_08);
     }
 
     @Test
