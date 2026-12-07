@@ -15,7 +15,8 @@ class VaccinationHistoryUnitTest extends VaccinationTestBase {
      *     Caller is Manager.
      *     C1 and C2 vaccinated today with VX.
      * Input
-     *     from / to = null / null
+     *     from = null
+     *     to = null
      * Output
      *     List<VaccinationHistoryRow> = 2 items
      *     VaccinationHistoryRow.vaccineName = Vắc-xin Tụ huyết trùng
@@ -55,7 +56,8 @@ class VaccinationHistoryUnitTest extends VaccinationTestBase {
      *     Caller is Manager.
      *     C1 vaccinated today.
      * Input
-     *     from / to = 2026-10-28 / 2026-10-28
+     *     from = 2026-10-28
+     *     to = 2026-10-28
      * Output
      *     List<VaccinationHistoryRow> = 1 item
      */
@@ -87,7 +89,8 @@ class VaccinationHistoryUnitTest extends VaccinationTestBase {
      * Precondition
      *     Caller is Manager.
      * Input
-     *     from / to = 2026-10-28 / 2026-10-27
+     *     from = 2026-10-28
+     *     to = 2026-10-27
      * Output
      *     exception MSG-COM-10 (400)
      */
@@ -116,7 +119,8 @@ class VaccinationHistoryUnitTest extends VaccinationTestBase {
      *     Caller is Technician.
      *     C1 vaccinated today.
      * Input
-     *     from / to = null / null
+     *     from = null
+     *     to = null
      * Output
      *     List<VaccinationHistoryRow> = 1 item
      */

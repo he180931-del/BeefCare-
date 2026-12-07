@@ -60,16 +60,17 @@ class ReproductionEstrusUnitTest extends ReproductionTestBase {
      *     D1 has estrus at 00:00 today.
      * Input
      *     EstrusCommand.observedAt = 09:00 today
-     *     EstrusCommand.confirmDuplicate = null, then true
+     *     EstrusCommand.confirmDuplicate = Call 1: null
+     *     EstrusCommand.confirmDuplicate = Call 2: true
      * Output
-     *     EventResult.status = VALID (after confirmation)
-     *     exception MSG-FE11-03 (409)
+     *     EventResult.status = Call 2: VALID
+     *     exception Call 1: MSG-FE11-03 (409)
      */
     @Test
     void recordEstrusUTCID03_secondEstrusWithinTwelveHoursNeedsConfirmation() {
         estrus(dam, hoursAgo(10));
-        assertDomain("recordEstrus UTCID03", () -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)), "MSG-FE11-03");
-        assertThat(repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, true)).status()).as("recordEstrus UTCID03 is failed").isEqualTo("VALID");
+        assertDomain("recordEstrus UTCID03 call 1", () -> repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, null)), "MSG-FE11-03");
+        assertThat(repro.recordEstrus(farm.getId(), dam.getId(), key(), estrusAt(hoursAgo(1), null, true)).status()).as("recordEstrus UTCID03 call 2 is failed").isEqualTo("VALID");
     }
 
     /**

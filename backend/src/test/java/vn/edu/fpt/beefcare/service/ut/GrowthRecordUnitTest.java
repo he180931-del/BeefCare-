@@ -66,19 +66,29 @@ class GrowthRecordUnitTest extends GrowthTestBase {
      * Test Case ID: UTCID03 (Boundary)
      * Precondition
      *     Caller is Manager.
+     *     Steers C1 and C2 are ACTIVE with no weighing.
      * Input
-     *     Measurement.weightKg = 1 and 1500 (two animals)
+     *     cattleId = Call 1: C1
+     *     Measurement.weightKg = Call 1: 1
+     *     cattleId = Call 2: C2
+     *     Measurement.weightKg = Call 2: 1500
      *     Measurement.measuredAt = 10:00 today
      * Output
-     *     Record.weightKg = 1 / 1500
-     *     Record.status = VALID
+     *     Record.weightKg = Call 1: 1
+     *     Record.status = Call 1: VALID
+     *     Record.weightKg = Call 2: 1500
+     *     Record.status = Call 2: VALID
      */
     @Test
     void recordUTCID03_lowerAndUpperWeightBoundsAreAccepted() {
         Cattle first = steer();
         Cattle second = steer();
-        assertThat(growth.record(farm.getId(), first.getId(), measure(NOW, "1", null, false)).weightKg()).as("record UTCID03 is failed").isEqualByComparingTo("1");
-        assertThat(growth.record(farm.getId(), second.getId(), measure(NOW, "1500", null, false)).weightKg()).as("record UTCID03 is failed").isEqualByComparingTo("1500");
+        var call1 = growth.record(farm.getId(), first.getId(), measure(NOW, "1", null, false));
+        assertThat(call1.weightKg()).as("record UTCID03 call 1 is failed").isEqualByComparingTo("1");
+        assertThat(call1.status()).as("record UTCID03 call 1 is failed").isEqualTo("VALID");
+        var call2 = growth.record(farm.getId(), second.getId(), measure(NOW, "1500", null, false));
+        assertThat(call2.weightKg()).as("record UTCID03 call 2 is failed").isEqualByComparingTo("1500");
+        assertThat(call2.status()).as("record UTCID03 call 2 is failed").isEqualTo("VALID");
     }
 
     /**
@@ -154,17 +164,18 @@ class GrowthRecordUnitTest extends GrowthTestBase {
      *     C1 has a VALID weighing of 300 kg on 2026-10-18.
      * Input
      *     Measurement.weightKg = 361
-     *     Measurement.acknowledgedLargeChange = false, then true
+     *     Measurement.acknowledgedLargeChange = Call 1: false
+     *     Measurement.acknowledgedLargeChange = Call 2: true
      * Output
-     *     Record.weightKg = 361 (after acknowledgement)
-     *     exception MSG-FE08-04 (422)
+     *     Record.weightKg = Call 2: 361
+     *     exception Call 1: MSG-FE08-04 (422)
      */
     @Test
     void recordUTCID08_changeAboveTwentyPercentNeedsConfirmation() {
         Cattle steer = steer();
         weight(steer, TODAY.minusDays(10), "300");
-        assertDomain("record UTCID08", () -> growth.record(farm.getId(), steer.getId(), measure(NOW, "361", null, false)), "MSG-FE08-04");
-        assertThat(growth.record(farm.getId(), steer.getId(), measure(NOW, "361", null, true)).weightKg()).as("record UTCID08 is failed").isEqualByComparingTo("361");
+        assertDomain("record UTCID08 call 1", () -> growth.record(farm.getId(), steer.getId(), measure(NOW, "361", null, false)), "MSG-FE08-04");
+        assertThat(growth.record(farm.getId(), steer.getId(), measure(NOW, "361", null, true)).weightKg()).as("record UTCID08 call 2 is failed").isEqualByComparingTo("361");
     }
 
     /**

@@ -56,15 +56,20 @@ class HealthOpenUnitTest extends HealthTestBase {
      * Test Case ID: UTCID03 (Boundary)
      * Precondition
      *     Caller is Manager.
+     *     Steer C2 is ACTIVE.
      * Input
-     *     OpenHealthCase.temperatureC = 30.0 and 45.0 (two animals)
+     *     OpenHealthCase.cattleId = Call 1: C1
+     *     OpenHealthCase.temperatureC = Call 1: 30.0
+     *     OpenHealthCase.cattleId = Call 2: C2
+     *     OpenHealthCase.temperatureC = Call 2: 45.0
      * Output
-     *     HealthCaseResult.status = OPEN
+     *     HealthCaseResult.status = Call 1: OPEN
+     *     HealthCaseResult.status = Call 2: OPEN
      */
     @Test
     void openUTCID03_temperatureBoundsAreAccepted() {
-        assertThat(health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "30.0", "Thân nhiệt thấp", "SEVERE")).status()).as("open UTCID03 is failed").isEqualTo("OPEN");
-        assertThat(health.open(farm.getId(), key(), openRequest(steer(), hoursAgo(2), "45.0", "Sốt rất cao", "SEVERE")).status()).as("open UTCID03 is failed").isEqualTo("OPEN");
+        assertThat(health.open(farm.getId(), key(), openRequest(sick, hoursAgo(2), "30.0", "Thân nhiệt thấp", "SEVERE")).status()).as("open UTCID03 call 1 is failed").isEqualTo("OPEN");
+        assertThat(health.open(farm.getId(), key(), openRequest(steer(), hoursAgo(2), "45.0", "Sốt rất cao", "SEVERE")).status()).as("open UTCID03 call 2 is failed").isEqualTo("OPEN");
     }
 
     /**

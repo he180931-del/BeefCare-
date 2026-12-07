@@ -18,7 +18,8 @@ class GrowthListUnitTest extends GrowthTestBase {
      *     Two ACTIVE steers weighed 10-23, one EXITED steer.
      * Input
      *     window = 30
-     *     page / size = 0 / 20
+     *     page = 0
+     *     size = 20
      * Output
      *     Page.total = 2
      */
@@ -63,7 +64,8 @@ class GrowthListUnitTest extends GrowthTestBase {
      *     One ACTIVE steer.
      * Input
      *     window = 180
-     *     page / size = 0 / 200
+     *     page = 0
+     *     size = 200
      *     sort = code
      * Output
      *     Page.size = 200
@@ -84,7 +86,8 @@ class GrowthListUnitTest extends GrowthTestBase {
      *     Farm F has no animal.
      * Input
      *     window = 30
-     *     page / size = 0 / 20
+     *     page = 0
+     *     size = 20
      * Output
      *     Page.total = 0
      *     Page.items = empty
@@ -131,7 +134,8 @@ class GrowthListUnitTest extends GrowthTestBase {
      *     Caller is Manager.
      * Input
      *     window = 30
-     *     page / size = 0 / 201
+     *     page = 0
+     *     size = 201
      * Output
      *     exception MSG-COM-10 (400)
      */

@@ -41,7 +41,8 @@ class VaccinationStopScheduleUnitTest extends VaccinationTestBase {
      * Input
      *     reason = Kết thúc đợt tiêm
      * Output
-     *     ScheduledDose.status = C1 dose 1 DONE, dose 2 CANCELLED
+     *     ScheduledDose[C1, dose 1].status = DONE
+     *     ScheduledDose[C1, dose 2].status = CANCELLED
      */
     @Test
     void stopScheduleUTCID02_givenDoseStaysDoneAfterStop() {

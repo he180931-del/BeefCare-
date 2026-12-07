@@ -59,15 +59,19 @@ class ReproductionPregnancyCheckUnitTest extends ReproductionTestBase {
      *     Caller is Manager.
      *     Cow D2 is ACTIVE.
      * Input
-     *     PregnancyCheckCommand.estimatedMonths = 9 (D1) and 1 (D2)
+     *     cattleId = Call 1: D1
+     *     PregnancyCheckCommand.estimatedMonths = Call 1: 9
+     *     cattleId = Call 2: D2
+     *     PregnancyCheckCommand.estimatedMonths = Call 2: 1
      * Output
-     *     EventResult.result = PREGNANT
+     *     EventResult.result = Call 1: PREGNANT
+     *     EventResult.result = Call 2: PREGNANT
      */
     @Test
     void recordPregnancyCheckUTCID03_estimatedMonthsBoundsAreAccepted() {
-        assertThat(repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 9)).result()).as("recordPregnancyCheck UTCID03 is failed").isEqualTo("PREGNANT");
+        assertThat(repro.recordPregnancyCheck(farm.getId(), dam.getId(), key(), check(dam, hoursAgo(2), "PREGNANT", null, 9)).result()).as("recordPregnancyCheck UTCID03 call 1 is failed").isEqualTo("PREGNANT");
         var other = cow();
-        assertThat(repro.recordPregnancyCheck(farm.getId(), other.getId(), key(), check(other, hoursAgo(2), "PREGNANT", null, 1)).result()).as("recordPregnancyCheck UTCID03 is failed").isEqualTo("PREGNANT");
+        assertThat(repro.recordPregnancyCheck(farm.getId(), other.getId(), key(), check(other, hoursAgo(2), "PREGNANT", null, 1)).result()).as("recordPregnancyCheck UTCID03 call 2 is failed").isEqualTo("PREGNANT");
     }
 
     /**

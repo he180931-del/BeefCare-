@@ -39,7 +39,8 @@ class HealthCasesUnitTest extends HealthTestBase {
      *     H1 is CLOSED as RECOVERED.
      * Input
      *     tab = closed
-     *     sort / dir = caseCode / asc
+     *     sort = caseCode
+     *     dir = asc
      * Output
      *     HealthCaseRow.outcome = RECOVERED
      */
@@ -107,7 +108,8 @@ class HealthCasesUnitTest extends HealthTestBase {
      * Precondition
      *     Caller is Manager.
      * Input
-     *     from / to = 2026-10-28 / 2026-10-27
+     *     from = 2026-10-28
+     *     to = 2026-10-27
      * Output
      *     exception MSG-COM-10 (400)
      */

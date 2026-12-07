@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import vn.edu.fpt.beefcare.domain.CalfOutcome;
 import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.dto.ReproductionDtos;
@@ -61,15 +62,21 @@ class ReproductionCalvingUnitTest extends ReproductionTestBase {
      * Precondition
      *     Caller is Manager.
      * Input
-     *     CalfCommand.birthWeightKg = 1 and 80 (two calves)
+     *     CalfCommand[1].birthWeightKg = 1
+     *     CalfCommand[2].birthWeightKg = 80
      * Output
-     *     CalvingResult.calves = 2 items
+     *     CalfResult[1].status = VALID
+     *     CalfResult[2].status = VALID
+     *     CalfOutcome[1].birthWeight = 1
+     *     CalfOutcome[2].birthWeight = 80
      */
     @Test
     void recordCalvingUTCID03_birthWeightBoundsAreAccepted() {
         pregnant(dam, hoursAgo(48));
         var result = repro.recordCalving(farm.getId(), key(), calving(dam, hoursAgo(3), List.of(liveDraftCalf("1"), liveDraftCalf("80"))));
-        assertThat(result.calves()).as("recordCalving UTCID03 is failed").hasSize(2);
+        assertThat(result.calves()).as("recordCalving UTCID03 is failed").extracting(ReproductionDtos.CalfResult::status).containsExactly("VALID", "VALID");
+        assertThat(calves).as("recordCalving UTCID03 is failed").extracting(CalfOutcome::getBirthWeight)
+            .usingElementComparator(java.math.BigDecimal::compareTo).containsExactly(new java.math.BigDecimal("1"), new java.math.BigDecimal("80"));
     }
 
     /**

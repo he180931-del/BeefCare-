@@ -30,7 +30,8 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
      *     VaccinationScheduleResult.status = ACTIVE
      *     VaccinationScheduleResult.targetCount = 3
      *     VaccinationScheduleResult.plannedDoseCount = 6
-     *     ScheduledDose.dueDate = 2026-10-28 / 2026-11-25
+     *     ScheduledDose[dose 1].dueDate = 2026-10-28
+     *     ScheduledDose[dose 2].dueDate = 2026-11-25
      */
     @Test
     void createScheduleUTCID01_twoDosesArePlannedForEachCattle() {
@@ -39,6 +40,10 @@ class VaccinationCreateScheduleUnitTest extends VaccinationTestBase {
         assertThat(result.targetCount()).as("createSchedule UTCID01 is failed").isEqualTo(3);
         assertThat(result.plannedDoseCount()).as("createSchedule UTCID01 is failed").isEqualTo(6);
         assertThat(dosesOf(result.id())).as("createSchedule UTCID01 is failed").extracting(ScheduledDose::getDueDate).containsOnly(TODAY, TODAY.plusDays(28));
+        for (var c : herd) {
+            assertThat(dose(result.id(), c, 1).getDueDate()).as("createSchedule UTCID01 dose 1 is failed").isEqualTo(TODAY);
+            assertThat(dose(result.id(), c, 2).getDueDate()).as("createSchedule UTCID01 dose 2 is failed").isEqualTo(TODAY.plusDays(28));
+        }
     }
 
     /**

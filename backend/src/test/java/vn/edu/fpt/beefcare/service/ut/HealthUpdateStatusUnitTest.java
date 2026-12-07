@@ -54,20 +54,22 @@ class HealthUpdateStatusUnitTest extends HealthTestBase {
      * Precondition
      *     Caller is Manager.
      * Input
-     *     CaseStatus.action = TO_CHRONIC, then TO_OPEN
+     *     CaseStatus.action = Call 1: TO_CHRONIC
+     *     CaseStatus.action = Call 2: TO_OPEN
      * Output
-     *     HealthCaseResult.status = CHRONIC, then OPEN
-     *     HealthCaseResult.chronicSince = 2026-10-28
+     *     HealthCaseResult.status = Call 1: CHRONIC
+     *     HealthCaseResult.chronicSince = Call 1: 2026-10-28
+     *     HealthCaseResult.status = Call 2: OPEN
      */
     @Test
     void updateStatusUTCID03_toChronicThenBackToOpen() {
         var opened = open(sick);
         var chronic = health.updateStatus(farm.getId(), opened.getId(), key(), status(opened.getId(), "TO_CHRONIC", null, null, null));
-        assertThat(chronic.status()).as("updateStatus UTCID03 is failed").isEqualTo("CHRONIC");
-        assertThat(chronic.chronicSince()).as("updateStatus UTCID03 is failed").isEqualTo(TODAY);
+        assertThat(chronic.status()).as("updateStatus UTCID03 call 1 is failed").isEqualTo("CHRONIC");
+        assertThat(chronic.chronicSince()).as("updateStatus UTCID03 call 1 is failed").isEqualTo(TODAY);
         var reopened = health.updateStatus(farm.getId(), opened.getId(), key(),
             new vn.edu.fpt.beefcare.service.dto.CareDtos.CaseStatus(caseVersion(opened.getId()), "TO_OPEN", null, null, null, null, null, null, null, NOW.minusSeconds(60), null));
-        assertThat(reopened.status()).as("updateStatus UTCID03 is failed").isEqualTo("OPEN");
+        assertThat(reopened.status()).as("updateStatus UTCID03 call 2 is failed").isEqualTo("OPEN");
     }
 
     /**
