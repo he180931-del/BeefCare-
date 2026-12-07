@@ -391,6 +391,8 @@ class CattleTimelineServiceUnitTest {
 
         Throwable thrown = catchThrowable(() -> timeline(null, false));
 
+        assertThat(thrown).isInstanceOf(DomainException.class);
+        assertThat(((DomainException) thrown).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(((DomainException) thrown).getCode()).isEqualTo(MessageCodes.COM_08);
     }
 
