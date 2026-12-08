@@ -14,8 +14,8 @@ export default function NotificationsPage() {
   const [page, setPage] = useState(1)
   const { data, loading, error, refetch } = useSupportNotifications()
   const { markNotificationRead, markAllNotificationsRead } = useSupportCommands()
-  if (loading && !data) return <Layout title={TITLE}><LoadingBlock /></Layout>
-  if (error || !data) return <Layout title={TITLE}><ErrorBlock message={errText(error, 'Không tải được thông báo.')} onRetry={refetch} /></Layout>
+  if (loading && !data) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
+  if (error || !data) return <Layout title={TITLE}><ErrorBlock variant="panel" message={errText(error, 'Không tải được thông báo.')} onRetry={refetch} /></Layout>
   const unread = data.filter((n) => !n.read).length
   const items = tab === 'unread' ? data.filter((n) => !n.read) : data
   const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
@@ -32,11 +32,11 @@ export default function NotificationsPage() {
           <Button disabled={unread === 0} onClick={async () => { await markAllNotificationsRead(); await refetch() }}><Icon name="checks" size={16} /> Đánh dấu đã đọc tất cả</Button>
         </PageHeader>
         <div><Segmented options={[{ value: 'all', label: 'Tất cả' }, { value: 'unread', label: `Chưa đọc ${unread}` }]} value={tab} onChange={(value) => { setTab(value); setPage(1) }} /></div>
-        <Card>
-          {items.length === 0 ? <EmptyBlock title="Không có thông báo" sub="Bạn đã đọc hết thông báo hỗ trợ." /> : (
+        <Card variant="panel">
+          {items.length === 0 ? <EmptyBlock variant="panel" title="Không có thông báo" sub="Bạn đã đọc hết thông báo hỗ trợ." /> : (
             <ul className="m-0 flex list-none flex-col p-0">
               {pageItems.map((n) => (
-                <li key={n.id} className={`flex items-center gap-3 border-b border-rule px-3 py-3 last:border-b-0 ${n.read ? 'bg-white' : 'bg-[#eef4ef]'}`}>
+                <li key={n.id} className={`flex items-center gap-3 border-b border-rule px-3 py-3 last:border-b-0 ${n.read ? 'bg-white' : 'bg-surface-soft'}`}>
                   <span aria-hidden className={`size-2 shrink-0 rounded-full ${n.read ? '' : 'bg-brand'}`} />
                   <div className="min-w-0 flex-1">
                     <p className={`m-0 text-[13px] text-ink ${n.read ? 'font-medium' : 'font-semibold'}`}>{n.title}</p>

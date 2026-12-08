@@ -46,7 +46,7 @@ export default function AccountDetailPanel({ account, onChanged, onReload }: {
     : account.ownerRegistrationCompletedAt ? `Có (${formatPlatformDate(account.ownerRegistrationCompletedAt)})` : 'Có'
 
   return (
-    <Card>
+    <Card variant="panel">
       <div className="flex min-w-0 flex-col gap-3.5">
         <div className="flex items-start justify-between gap-2">
           <PersonCell wrap name={account.fullName.trim() || 'Chưa có tên'} sub={`${account.email} · ${verificationText(account)}`} />

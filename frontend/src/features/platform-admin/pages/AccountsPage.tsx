@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { userFacingError } from '../../../shared/api/userFacingError'
-import { Button, Card, EmptyBlock, ErrorBlock, FilterSelect, LoadingBlock, PageHeader, Pagination, SearchInput, Table, Td, Th } from '../../../shared/ui'
+import { activateTableRow, activateTableRowByKey, Button, Card, EmptyBlock, ErrorBlock, FilterSelect, interactiveRowClass, LoadingBlock, PageHeader, Pagination, SearchInput, Table, Td, Th } from '../../../shared/ui'
 import { useSession } from '../../../app/session/sessionContext'
 import { useAccounts } from '../hooks/useAccounts'
 import AccountDetailPanel from '../components/AccountDetailPanel'
@@ -94,14 +94,14 @@ function AccountsContent() {
         </FilterSelect>
       </div>
 
-      {list.loading && !list.data && <LoadingBlock />}
-      {list.error != null && <ErrorBlock message={userFacingError(list.error, 'Không tải được danh sách tài khoản.')} onRetry={list.refetch} />}
+      {list.loading && !list.data && <LoadingBlock variant="panel" />}
+      {list.error != null && <ErrorBlock variant="panel" message={userFacingError(list.error, 'Không tải được danh sách tài khoản.')} onRetry={list.refetch} />}
       {list.data && list.error == null && rows.length === 0 && (
-        <EmptyBlock title="Không có bản ghi phù hợp với bộ lọc." action={<Button onClick={clearFilters}>Xóa bộ lọc</Button>} />
+        <EmptyBlock variant="panel" title="Không có bản ghi phù hợp với bộ lọc." action={<Button size="bento" onClick={clearFilters}>Xóa bộ lọc</Button>} />
       )}
       {list.data && list.error == null && rows.length > 0 && (
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_396px]">
-          <Card>
+          <Card variant="panel">
             <Table>
               <thead>
                 <tr>
@@ -118,7 +118,14 @@ function AccountsContent() {
                   const active = a.id === detailId
                   const revoked = revokedRoleNote(a)
                   return (
-                    <tr key={a.id} onClick={() => select(a)} className={`cursor-pointer ${active ? 'bg-[#eef4ef]' : ''}`}>
+                    <tr
+                      key={a.id}
+                      tabIndex={0}
+                      aria-selected={active}
+                      onClick={(event) => activateTableRow(event, () => select(a))}
+                      onKeyDown={(event) => activateTableRowByKey(event, () => select(a))}
+                      className={`${interactiveRowClass} ${active ? 'bg-surface-soft' : ''}`}
+                    >
                       <Td>
                         <button type="button" aria-current={active ? 'true' : undefined} onClick={(e) => { e.stopPropagation(); select(a) }} className="min-w-0 max-w-full text-left">
                           <PersonCell name={displayName(a)} sub={a.email} />
@@ -146,8 +153,8 @@ function AccountsContent() {
                 onChanged={(message) => { setToast(message); refresh() }}
               />
             ) : detail.error != null ? (
-              <ErrorBlock message={userFacingError(detail.error, 'Không tải được tài khoản.')} onRetry={detail.refetch} />
-            ) : <LoadingBlock />}
+              <ErrorBlock variant="panel" message={userFacingError(detail.error, 'Không tải được tài khoản.')} onRetry={detail.refetch} />
+            ) : <LoadingBlock variant="panel" />}
           </div>
         </div>
       )}

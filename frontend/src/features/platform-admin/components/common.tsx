@@ -11,7 +11,7 @@ export const errorMessage = (error: unknown, fallback = 'Không thể lưu dữ 
 
 export function Avatar({ name, system }: { name: string; system?: boolean }) {
   return (
-    <span aria-hidden className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#eef4ef] text-[9px] font-semibold text-brand">
+    <span aria-hidden className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-surface-soft text-[9px] font-semibold text-brand">
       {system ? <Icon name="user-cog" size={12} /> : initials(name)}
     </span>
   )

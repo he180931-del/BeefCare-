@@ -16,8 +16,8 @@ export function NoticeList({ kind, title, sub }: { kind: NoticeKind; title: stri
   const useCases = usePlatformFinanceUseCases()
   const { data, loading, error, refetch } = useFinanceNotices(kind)
 
-  if (loading && !data) return <Layout title={title}><LoadingBlock /></Layout>
-  if (error || !data) return <Layout title={title}><ErrorBlock message={financeError(error, 'Không tải được thông báo.')} onRetry={refetch} /></Layout>
+  if (loading && !data) return <Layout title={title}><LoadingBlock variant="panel" /></Layout>
+  if (error || !data) return <Layout title={title}><ErrorBlock variant="panel" message={financeError(error, 'Không tải được thông báo.')} onRetry={refetch} /></Layout>
 
   const unread = unreadCount(data.list)
   const shown = tab === 'UNREAD' ? data.list.filter((n) => !n.readTime) : data.list
@@ -40,13 +40,13 @@ export function NoticeList({ kind, title, sub }: { kind: NoticeKind; title: stri
         </PageHeader>
         <FlashNote flash={flash} />
         <div><Segmented value={tab} onChange={(v) => setTab(v as 'ALL' | 'UNREAD')} options={[{ value: 'ALL', label: 'Tất cả' }, { value: 'UNREAD', label: `Chưa đọc ${unread}` }]} /></div>
-        <Card>
-          {shown.length === 0 ? <EmptyBlock title="Không có thông báo" sub={tab === 'UNREAD' ? 'Bạn đã đọc hết thông báo.' : 'Chưa có thông báo nào.'} /> : (
+        <Card variant="panel">
+          {shown.length === 0 ? <EmptyBlock variant="panel" title="Không có thông báo" sub={tab === 'UNREAD' ? 'Bạn đã đọc hết thông báo.' : 'Chưa có thông báo nào.'} /> : (
             <ul className="m-0 flex list-none flex-col p-0">
               {shown.map((n) => {
                 const isUnread = !n.readTime
                 return (
-                  <li key={n.id} className={`flex flex-wrap items-center gap-3 border-b border-rule px-4 py-3 last:border-b-0 ${isUnread ? 'bg-[#eef4ef]' : ''}`}>
+                  <li key={n.id} className={`flex flex-wrap items-center gap-3 border-b border-rule px-4 py-3 last:border-b-0 ${isUnread ? 'bg-surface-soft' : ''}`}>
                     <span aria-label={isUnread ? 'Chưa đọc' : 'Đã đọc'} className={`h-2 w-2 shrink-0 rounded-full ${isUnread ? 'bg-brand' : 'bg-transparent'}`} />
                     <div className="min-w-[220px] flex-1">
                       <div className={`text-[13px] text-ink ${isUnread ? 'font-semibold' : 'font-medium'}`}>{n.title}</div>

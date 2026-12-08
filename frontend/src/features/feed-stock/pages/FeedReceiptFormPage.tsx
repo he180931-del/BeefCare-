@@ -483,8 +483,8 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
                           ? <><div className="font-medium">{line.lotNumber || '—'}</div>{line.expiryDate && <div className="whitespace-nowrap text-[11px] text-muted">Hạn sử dụng {formatDate(line.expiryDate)}</div>}</>
                           : (
                             <div className="flex flex-col gap-1">
-                              <input aria-label={`Số lô dòng ${lineNumber}`} placeholder="Số lô" maxLength={30} value={line.lotNumber} onChange={(event) => updateLine(index, 'lotNumber', event.target.value)} className="h-8 w-full rounded-lg border border-field bg-white px-2 text-xs outline-none focus:border-brand" />
-                              <input aria-label={`Hạn sử dụng dòng ${lineNumber}`} title="Hạn sử dụng phải sau ngày nhập kho" type="date" min={minimumExpiryDate(values.receiptDate)} value={line.expiryDate} onClick={(event) => event.currentTarget.showPicker?.()} onChange={(event) => updateLine(index, 'expiryDate', event.target.value)} className="h-8 w-full rounded-lg border border-field bg-white px-2 text-xs outline-none focus:border-brand" />
+                              <input aria-label={`Số lô dòng ${lineNumber}`} placeholder="Số lô" maxLength={30} value={line.lotNumber} onChange={(event) => updateLine(index, 'lotNumber', event.target.value)} className="h-8 w-full rounded-lg border border-field bg-white px-2 text-xs focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25" />
+                              <input aria-label={`Hạn sử dụng dòng ${lineNumber}`} title="Hạn sử dụng phải sau ngày nhập kho" type="date" min={minimumExpiryDate(values.receiptDate)} value={line.expiryDate} onClick={(event) => event.currentTarget.showPicker?.()} onChange={(event) => updateLine(index, 'expiryDate', event.target.value)} className="h-8 w-full rounded-lg border border-field bg-white px-2 text-xs focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25" />
                               {line.expiryDate && line.expiryDate <= values.receiptDate && <span className="text-[11px] text-err-fg">Hạn sử dụng phải sau ngày nhập kho.</span>}
                             </div>
                           )}
@@ -494,10 +494,10 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
                           ? line.quantityPurchase
                           : (
                             <div className="flex items-center gap-1">
-                              <input aria-label={`Số lượng dòng ${lineNumber}`} type="number" min="0.001" step="any" value={line.quantityPurchase} onChange={(event) => updateLine(index, 'quantityPurchase', event.target.value)} className="h-10 w-[76px] appearance-none rounded-xl border border-field bg-white px-2 text-sm outline-none focus:border-brand" />
+                              <input aria-label={`Số lượng dòng ${lineNumber}`} type="number" min="0.001" step="any" value={line.quantityPurchase} onChange={(event) => updateLine(index, 'quantityPurchase', event.target.value)} className="h-10 w-[76px] appearance-none rounded-xl border border-field bg-white px-2 text-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25" />
                               <span className="flex flex-col">
-                                <button type="button" aria-label={`Tăng số lượng dòng ${lineNumber}`} title="Tăng 0,1" onClick={() => adjustQuantity(index, 0.1)} className="grid h-5 w-6 place-items-center rounded-t-md border border-field bg-white text-[9px] leading-none text-muted hover:bg-chip">▲</button>
-                                <button type="button" aria-label={`Giảm số lượng dòng ${lineNumber}`} title="Giảm 0,1" disabled={Number(line.quantityPurchase) <= 0.1} onClick={() => adjustQuantity(index, -0.1)} className="grid h-5 w-6 place-items-center rounded-b-md border border-t-0 border-field bg-white text-[9px] leading-none text-muted enabled:hover:bg-chip disabled:cursor-not-allowed disabled:opacity-40">▼</button>
+                                <button type="button" aria-label={`Tăng số lượng dòng ${lineNumber}`} title="Tăng 0,1" onClick={() => adjustQuantity(index, 0.1)} className="grid h-6 w-7 cursor-pointer place-items-center rounded-t-md border border-field bg-white text-muted hover:bg-chip focus-visible:outline-2 focus-visible:outline-brand"><Icon name="chevron-down" size={12} className="rotate-180" /></button>
+                                <button type="button" aria-label={`Giảm số lượng dòng ${lineNumber}`} title="Giảm 0,1" disabled={Number(line.quantityPurchase) <= 0.1} onClick={() => adjustQuantity(index, -0.1)} className="grid h-6 w-7 cursor-pointer place-items-center rounded-b-md border border-t-0 border-field bg-white text-muted enabled:hover:bg-chip focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"><Icon name="chevron-down" size={12} /></button>
                               </span>
                             </div>
                           )}
@@ -518,7 +518,7 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
                           ? `${formatMoney(Number(line.unitPrice))}/${perUnit}`
                           : (
                             <div className="flex items-center gap-1">
-                              <input aria-label={`Đơn giá dòng ${lineNumber}`} type="number" min="0" step="1" value={line.unitPrice} onChange={(event) => updateLine(index, 'unitPrice', event.target.value)} className="h-10 w-[92px] rounded-xl border border-field bg-white px-2 text-sm outline-none focus:border-brand" />
+                              <input aria-label={`Đơn giá dòng ${lineNumber}`} type="number" min="0" step="1" value={line.unitPrice} onChange={(event) => updateLine(index, 'unitPrice', event.target.value)} className="h-10 w-[92px] rounded-xl border border-field bg-white px-2 text-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25" />
                               <span className="text-[11px] text-muted">/{perUnit}</span>
                             </div>
                           )}
@@ -604,7 +604,7 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
                     <thead><tr><Th>Ngày</Th><Th>Phương thức</Th><Th>Số tiền</Th><Th>Nội dung / người ghi</Th><Th>Trạng thái</Th><Th aria-label="Thao tác" /></tr></thead>
                     <tbody>
                       {currentRecord.payments.map((payment) => (
-                        <tr key={payment.id} className={payment.status === 'VOIDED' ? 'text-faint line-through' : ''}>
+                        <tr key={payment.id} className={payment.status === 'VOIDED' ? 'text-muted line-through' : ''}>
                           <Td className="whitespace-nowrap">{formatDate(payment.paymentDate)}</Td>
                           <Td>{payment.method === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}</Td>
                           <Td className="whitespace-nowrap">{formatMoney(payment.amount)}</Td>

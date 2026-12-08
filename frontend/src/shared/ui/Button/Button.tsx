@@ -1,9 +1,9 @@
 import type { ButtonHTMLAttributes } from 'react'
 import { cx } from '../cx'
 
-const BTN = 'inline-flex items-center justify-center gap-1.5 border font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-45'
+const BTN = 'inline-flex items-center justify-center gap-1.5 border font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45'
 const BTN_VARIANT: Record<ButtonVariant, string> = {
-  default: 'border-edge bg-white text-[#212121]',
+  default: 'border-edge bg-white text-ink-strong',
   primary: 'border-brand bg-brand text-white',
   danger: 'border-err-fg bg-err-fg text-white',
   link: 'border-transparent bg-transparent text-brand',

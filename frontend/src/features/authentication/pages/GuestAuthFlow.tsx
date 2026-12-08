@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { rememberInvitationLink } from "../invitationReturn";
 import type { AuthClient } from "../types";
@@ -14,8 +14,9 @@ import {
   ResetPasswordPage,
 } from "./RecoveryPages";
 import { SuspendedPage } from "./SuspendedPage";
-import LegalPage from "./LegalPage";
 import { AUTH_PATH } from "../domain/authPaths";
+
+const LegalPage = lazy(() => import("./LegalPage"));
 /** Các màn hình dành cho khách chưa đăng nhập; chọn màn hình theo đường dẫn. */
 export function GuestAuthFlow({
   client,
@@ -86,7 +87,7 @@ export function GuestAuthFlow({
         initialError={initialError}
       />
     );
-  return <>{page}{mockNotice}</>;
+  return <Suspense fallback={null}>{page}{mockNotice}</Suspense>;
 }
 
 export const guestAuthPaths = AUTH_PATH;

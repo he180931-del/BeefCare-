@@ -56,8 +56,8 @@ export default function SePayLookup({ onDone, onOpen }: Props) {
     }
   }
 
-  return <section aria-label="Tra cứu giao dịch SePay" className="mb-4">
-    <Card title="Tra cứu giao dịch SePay" sub="Tìm giao dịch webhook chưa gửi tới và lưu thành chứng từ một lần.">
+  return <div className="mb-4">
+    <Card variant="panel" title="Tra cứu giao dịch SePay" sub="Tìm giao dịch webhook chưa gửi tới và lưu thành chứng từ một lần.">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex w-[220px] max-w-full flex-col gap-1">
@@ -90,5 +90,5 @@ export default function SePayLookup({ onDone, onOpen }: Props) {
         </Table>
       </div>)}
     </Card>
-  </section>
+  </div>
 }

@@ -23,7 +23,9 @@ import { loadAdminNoticePage, loadAuditRoutes, loadStaffAccessRoutes, loadUserAc
 import { AccountRouteRedirect, HomeRedirect, RoleGate, type AppRole } from '../../features/authorization'
 import { useIsMobileViewport } from '../../shared/hooks/useIsMobileViewport'
 import { useSession } from '../session/sessionContext'
+import { LoadingBlock } from '../../shared/ui'
 import { RequireFarm } from './RequireFarm'
+import { RouteErrorBoundary } from './RouteErrorBoundary'
 import { loadLegalPage } from '../../features/authentication/routes'
 
 // Mỗi trang tải lazy: lỗi ở một trang không làm hỏng các trang khác.
@@ -128,8 +130,9 @@ function TechnicianKtRoute({ desktopTo, mobile, preserveWildcard = false }: { de
 
 export default function AppRoutes() {
   return (
-    <Suspense fallback={null}>
-      <Routes>
+    <RouteErrorBoundary>
+      <Suspense fallback={<div className="p-6"><LoadingBlock /></div>}>
+        <Routes>
         <Route path="/terms" element={<Legal kind="terms" />} />
         <Route path="/data-policy" element={<Legal kind="policy" />} />
         <Route path="/" element={<HomeRedirect />} />
@@ -215,6 +218,7 @@ export default function AppRoutes() {
 
         <Route path="*" element={<Placeholder />} />
       </Routes>
-    </Suspense>
+      </Suspense>
+    </RouteErrorBoundary>
   )
 }

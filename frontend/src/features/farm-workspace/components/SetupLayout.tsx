@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import logo from "../../../shared/assets/logo.png";
-import farm from "../../../shared/assets/farm.png";
-import wave from "../../../shared/assets/wave.png";
+import farm from "../../../shared/assets/farm.webp";
+import wave from "../../../shared/assets/wave.webp";
 import { useSession } from "../../../app/session/sessionContext";
 import { AccountMenu } from "../../account";
 import { demoSessionUser } from "../../../demo/demoModules";

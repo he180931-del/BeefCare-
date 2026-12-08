@@ -49,8 +49,8 @@ export default function FarmServiceRoutes() {
   const search = (value: string) => { setQ(value); setPage(0) }
   const filter = (value: ServiceStatus | '') => { setStatus(value); setPage(0) }
 
-  if (loading && !data) return <Layout title={TITLE}><LoadingBlock /></Layout>
-  if (error || !data) return <Layout title={TITLE}><ErrorBlock message={userFacingError(error, 'Không tải được danh sách trại.')} onRetry={refetch} /></Layout>
+  if (loading && !data) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
+  if (error || !data) return <Layout title={TITLE}><ErrorBlock variant="panel" message={userFacingError(error, 'Không tải được danh sách trại.')} onRetry={refetch} /></Layout>
 
   const { items, tiles, total } = data
   const mode = m === 'restore' ? 'restore' : m === 'suspend' ? 'suspend' : null
@@ -96,9 +96,9 @@ export default function FarmServiceRoutes() {
             key={tile.label} type="button" aria-pressed={status === tile.status}
             aria-label={`${tile.label} (${tile.value(tiles)}${tile.extra?.(tiles) ?? ''})`}
             onClick={() => filter(tile.status)}
-            className={`cursor-pointer rounded-md border-0 bg-transparent p-0 text-left ${status === tile.status ? 'ring-2 ring-brand' : ''}`}
+            className={`cursor-pointer rounded-2xl border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${status === tile.status ? 'ring-2 ring-brand' : ''}`}
           >
-            <Metric label={tile.label} value={String(tile.value(tiles))} note={tile.note(tiles)} warn={tile.warn} />
+            <Metric surface="panel" label={tile.label} value={String(tile.value(tiles))} note={tile.note(tiles)} warn={tile.warn} />
           </button>
         ))}
       </div>
@@ -110,9 +110,9 @@ export default function FarmServiceRoutes() {
           {(Object.keys(STATUS_LABEL) as ServiceStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
         </FilterSelect>
       </div>
-      <Card>
+      <Card variant="panel">
         {items.length === 0 ? (
-          <EmptyBlock title="Không có trại phù hợp" sub="Thử đổi từ khóa hoặc bộ lọc trạng thái." />
+          <EmptyBlock variant="panel" title="Không có trại phù hợp" sub="Thử đổi từ khóa hoặc bộ lọc trạng thái." />
         ) : (
           <Table wide>
             <thead>

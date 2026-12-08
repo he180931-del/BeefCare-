@@ -12,6 +12,9 @@
   --color-brand: #08734e;
   --color-brand-dark: #0b563c;
   --color-ink: #183528;
+  --color-ink-strong: #212121;
+  --color-surface-soft: #eef4ef;
+  --color-surface-hover: #f4f8f5;
   --color-muted: #666666;
   --color-faint: #8f8f8f;
   --color-subtle: #67766c;
@@ -27,6 +30,8 @@
   --color-err-fg: #b2332b;
   --color-warn-bg: #fff5e5;
   --color-warn-fg: #9e660d;
+  --color-info-bg: #e8f2fa;
+  --color-info-fg: #296194;
 }
 
 html {

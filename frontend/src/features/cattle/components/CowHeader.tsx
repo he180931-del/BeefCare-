@@ -122,7 +122,7 @@ export default function CowHeader({ cow, tab, canWrite, onTab, onOpenModal }: { 
           </div>
         )}
         <div className="flex flex-col items-end gap-1">
-          <Button small className="leading-[normal]" onClick={copyInternalId} title="Sao chép mã nội bộ để gửi hỗ trợ">⋯ Sao chép mã nội bộ</Button>
+          <Button small className="leading-[normal]" onClick={copyInternalId} title="Sao chép mã nội bộ để gửi hỗ trợ"><Icon name="clipboard-list" size={12} />Sao chép mã nội bộ</Button>
           {copied && <span className="text-[11px] text-muted" role="status">{copied}</span>}
         </div>
       </div>
@@ -134,10 +134,10 @@ export default function CowHeader({ cow, tab, canWrite, onTab, onOpenModal }: { 
             type="button"
             aria-current={v === tab ? 'page' : undefined}
             onClick={() => onTab(v)}
-            className="flex shrink-0 cursor-pointer flex-col items-start gap-1.5 whitespace-nowrap px-3 text-[13px] leading-[normal]"
+            className="flex shrink-0 cursor-pointer flex-col items-start gap-1.5 whitespace-nowrap rounded px-3 text-[13px] leading-[normal] focus-visible:outline-2 focus-visible:outline-brand"
           >
-            <span className={`flex items-center gap-1.5 ${v === tab ? 'font-semibold text-[#212121]' : 'text-muted'}`}><Icon name={icon} size={14} />{l}</span>
-            <span className={`h-[3px] w-full rounded-[2px] ${v === tab ? 'bg-brand' : ''}`} />
+            <span className={`flex items-center gap-1.5 ${v === tab ? 'font-semibold text-ink-strong' : 'text-muted'}`}><Icon name={icon} size={14} />{l}</span>
+            <span className={`h-[3px] w-full rounded-[2px] transition-colors motion-reduce:transition-none ${v === tab ? 'bg-brand' : ''}`} />
           </button>
         ))}
       </nav>

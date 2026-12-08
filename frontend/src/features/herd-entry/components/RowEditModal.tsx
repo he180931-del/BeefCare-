@@ -11,7 +11,7 @@ import type { EntryCow } from '../types'
 import type { Pen } from '../../pen-management'
 import type { EntryBreedOption, EntryPurposeOption, EntryVaccineOption } from '../api/herdEntryBackendApi'
 
-const compactInputCls = 'box-border h-[34px] min-w-0 w-full rounded-lg border border-field bg-white px-2 text-[12px] text-ink outline-none focus:border-brand aria-invalid:border-err-fg read-only:bg-page read-only:text-muted'
+const compactInputCls = 'box-border h-[34px] min-w-0 w-full rounded-lg border border-field bg-white px-2 text-[12px] text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 aria-invalid:border-err-fg read-only:bg-page read-only:text-muted'
 const compactSelectCls = '[&_select]:h-[34px] [&_select]:min-w-0 [&_select]:rounded-lg [&_select]:px-2 [&_select]:py-1 [&_select]:text-[12px]'
 const MONTHS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
 /** Backend accepts ages up to 240 months, so the year list covers 20 years before the entry year. */

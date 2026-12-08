@@ -38,7 +38,7 @@ export const Note = ({ tone = 'grey', children }: { tone?: 'grey' | 'warn' | 'er
     className={cx(
       'rounded-md px-3 py-2.5 text-xs',
       // grey đặt màu chữ riêng: trong khối xanh đậm (Panel emphasis) chữ kế thừa màu trắng, không đọc được trên nền xám.
-      { grey: 'bg-chip text-ink', warn: 'bg-warn-bg text-warn-fg', err: 'bg-err-bg text-err-fg', ok: 'bg-ok-bg text-ok-fg', info: 'bg-[#e8f2fa] text-[#296194]' }[tone],
+      { grey: 'bg-chip text-ink', warn: 'bg-warn-bg text-warn-fg', err: 'bg-err-bg text-err-fg', ok: 'bg-ok-bg text-ok-fg', info: 'bg-info-bg text-info-fg' }[tone],
     )}
   >
     {children}

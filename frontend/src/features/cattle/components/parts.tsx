@@ -91,10 +91,10 @@ export function Collapsible({ title, note, defaultOpen = false, className, child
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-[#212121]"
+          className="flex cursor-pointer items-center gap-1.5 rounded text-sm font-semibold text-ink-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           {title}
-          <Icon name="chevron-down" size={14} className={cx('transition-transform', open && 'rotate-180')} />
+          <Icon name="chevron-down" size={14} className={cx('transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
         </button>
         {note && <span className="text-[12px] text-muted">{note}</span>}
       </div>
@@ -128,4 +128,4 @@ export const Th = ({ className, ...p }: ThHTMLAttributes<HTMLTableCellElement>) 
 export const Td = ({ className, ...p }: TdHTMLAttributes<HTMLTableCellElement>) => <UiTd className={cx('!px-1 !text-[12px] !leading-[normal]', className)} {...p} />
 
 /** Ô nhập theo Figma trong modal: cao 44, chữ 14px, không dãn dòng. */
-export const fieldCls = 'w-full rounded-xl border border-field bg-white px-2.5 py-3 text-sm text-ink !leading-[normal] outline-none focus:border-brand read-only:bg-[#f7faf7] read-only:text-muted'
+export const fieldCls = 'w-full rounded-xl border border-field bg-white px-2.5 py-3 text-sm text-ink !leading-[normal] focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 read-only:bg-page read-only:text-muted'

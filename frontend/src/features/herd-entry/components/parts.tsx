@@ -6,7 +6,7 @@ import { money } from '../../../shared/lib/format'
 export function GhostSelect({ value, onChange, options, className }: { value: string; onChange: (value: string) => void; options: Array<{ value: string; label: string }>; className?: string }) {
   const label = options.find((o) => o.value === value)?.label ?? value
   return (
-    <span className={`relative inline-block whitespace-nowrap text-xs ${className || ''}`}>
+    <span className={`relative inline-block rounded whitespace-nowrap text-xs focus-within:ring-2 focus-within:ring-brand/30 ${className || ''}`}>
       {label} <Icon name="chevron-down" size={12} className="inline align-middle" />
       <select value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -25,7 +25,7 @@ export function GhostMoney({ value, onChange }: { value: number; onChange: (valu
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(Number(e.target.value.replace(/\D/g, '')) || 0)}
-      className="w-full bg-transparent p-0 text-[13px] font-medium text-ink outline-none focus:underline"
+      className="w-full rounded bg-transparent p-0 text-[13px] font-medium text-ink focus:outline-none focus:underline"
     />
   )
 }

@@ -26,7 +26,7 @@ export default function TechnicianReproductionPage() {
   return (
     <TechnicianLayout title="Sinh sản" sub={session?.farmName ?? undefined}>
       <div className="flex flex-col gap-3">
-        <input aria-label="Tìm bò" className="h-11 w-full rounded-xl border border-field bg-white px-3 text-sm outline-none focus:border-brand" placeholder="Tìm mã bò, số tai" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input aria-label="Tìm bò" className="h-11 w-full rounded-xl border border-field bg-white px-3 text-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25" placeholder="Tìm mã bò, số tai" value={query} onChange={(event) => setQuery(event.target.value)} />
         <div className="no-scrollbar max-w-full overflow-x-auto">
           <Segmented value={tab} onChange={(value) => setTab(value as WorklistTab)} className="w-max max-w-none! flex-nowrap! [&>button]:min-h-9" options={TABS.map((item) => ({ value: item.value, label: `${item.label} (${counts[item.value]})` }))} />
         </div>

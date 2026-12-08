@@ -24,6 +24,7 @@ export default function EvidenceTrack({ ev, candidates, cand, explicit, payments
   const allocated = payments.find((p) => p.id === ev.paymentId)
   return (
     <Card
+      variant="panel"
       title={`Theo dõi chứng từ ${ev.transactionId}`}
       sub={`Ngân hàng trả tiền ${fmtDateTime(ev.bankPaidAt)} · hệ thống nhận lần đầu ${toBusinessTime(ev.receivedAt).slice(11, 19)} · ${allocated ? 'đã xác nhận' : 'chưa xác nhận'}`}
       actions={

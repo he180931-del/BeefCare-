@@ -17,7 +17,7 @@ function planNote(years: 1 | 2 | 3, prices: Prices | null) {
   return saving > 0 ? `${term} · tiết kiệm ${saving}%` : term
 }
 
-const Skeleton = ({ className }: { className: string }) => <span aria-hidden="true" className={`block animate-pulse rounded-md bg-chip ${className}`} />
+const Skeleton = ({ className }: { className: string }) => <span aria-hidden="true" className={`block animate-pulse motion-reduce:animate-none rounded-md bg-chip ${className}`} />
 
 export function Pricing({ state, onRetry }: { state: PriceState; onRetry: () => void }) {
   const { status, prices } = state

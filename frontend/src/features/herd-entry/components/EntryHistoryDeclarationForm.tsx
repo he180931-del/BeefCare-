@@ -7,7 +7,7 @@ import type { EntryVaccineOption } from '../api/herdEntryBackendApi'
 import type { EntryHistory } from '../domain/entryHistory'
 
 const TH = 'px-1! first:pl-3! last:pr-3!'
-const compactInputCls = 'box-border min-w-0 w-full rounded-lg border border-field bg-white px-1.5 py-1.5 text-[12px] text-ink outline-none focus:border-brand read-only:bg-page read-only:text-muted sm:px-2 sm:py-2 sm:text-[13px]'
+const compactInputCls = 'box-border min-w-0 w-full rounded-lg border border-field bg-white px-1.5 py-1.5 text-[12px] text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 read-only:bg-page read-only:text-muted sm:px-2 sm:py-2 sm:text-[13px]'
 const HIST_OPTIONS = ['Có', 'Không', 'Không rõ']
 type HistoryDetail = 'vaccine' | 'disease' | 'repro'
 /** Ngày tiêm chọn bằng lịch (yyyy-mm-dd); khai báo cũ dạng tháng "03/2026" / "2026-03" mở thành ngày 01 như khi lưu. */

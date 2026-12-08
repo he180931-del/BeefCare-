@@ -110,7 +110,7 @@ export default function ExcelModal({ commandError, onReload, recordId, onAdd, on
 function ProcessingIndicator({ label }: { label: string }) {
   return (
     <span role="status" aria-live="polite" aria-label={label} className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-brand">
-      <span aria-hidden="true" className="inline-block size-3.5 animate-spin rounded-full border-2 border-brand/25 border-t-brand" />
+      <span aria-hidden="true" className="inline-block size-3.5 animate-spin motion-reduce:animate-none rounded-full border-2 border-brand/25 border-t-brand" />
       <span className="sr-only">{label}</span>
     </span>
   )

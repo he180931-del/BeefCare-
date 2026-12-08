@@ -1,8 +1,8 @@
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import logo from '../../../shared/assets/logo.png'
-import farm from '../../../shared/assets/farm.png'
-import wave from '../../../shared/assets/wave.png'
+import farm from '../../../shared/assets/farm.webp'
+import wave from '../../../shared/assets/wave.webp'
 import { Icon, Panel } from '../../../shared/ui'
 
 export const fieldClass = 'mt-2 block h-[53px] w-full rounded-xl border border-field bg-white px-4 text-[15px] text-ink outline-none transition placeholder:text-[#9aa79e] focus:border-brand focus:ring-2 focus:ring-brand/10 read-only:bg-chip disabled:bg-page'
@@ -78,14 +78,14 @@ export function FormField({ label, id, error, className = '', ...props }: {
   return (
     <label htmlFor={id} className="block text-sm font-bold text-ink">
       {label}
-      <input id={id} className={`${fieldClass} font-normal ${className} ${error || invalid ? '!border-[#b54843] focus:ring-red-100' : ''}`} aria-invalid={Boolean(error) || Boolean(invalid)} aria-describedby={error ? `${id}-error` : undefined} {...inputProps} />
-      {error && <span id={`${id}-error`} className="mt-1 block text-xs font-normal text-[#b54843]">{error}</span>}
+      <input id={id} className={`${fieldClass} font-normal ${className} ${error || invalid ? '!border-err-fg focus:ring-red-100' : ''}`} aria-invalid={Boolean(error) || Boolean(invalid)} aria-describedby={error ? `${id}-error` : undefined} {...inputProps} />
+      {error && <span id={`${id}-error`} className="mt-1 block text-xs font-normal text-err-fg">{error}</span>}
     </label>
   )
 }
 
 export function Alert({ children, tone = 'error' }: { children: ReactNode; tone?: 'error' | 'info' | 'success' }) {
-  const style = tone === 'error' ? 'bg-[#fff0ee] text-[#b54843]' : tone === 'success' ? 'bg-ok-bg text-ok-fg' : 'bg-[#eef4ef] text-ink'
+  const style = tone === 'error' ? 'bg-[#fff0ee] text-err-fg' : tone === 'success' ? 'bg-ok-bg text-ok-fg' : 'bg-surface-soft text-ink'
   return <div role={tone === 'error' ? 'alert' : 'status'} className={`mb-5 rounded-xl px-4 py-3 text-[13px] font-semibold leading-5 ${style}`}>{children}</div>
 }
 

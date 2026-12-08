@@ -39,13 +39,13 @@ function DetailPanel({ farmId, refresh, reveal }: { farmId: number; refresh: num
   useEffect(() => {
     if (reveal && shown === farmId && !wideScreen()) box.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
   }, [reveal, shown, farmId])
-  if (loading && !data) return <LoadingBlock />
-  if (error || !data) return <ErrorBlock message={userFacingError(error, 'Không tải được chi tiết gói.')} onRetry={refetch} />
+  if (loading && !data) return <LoadingBlock variant="panel" />
+  if (error || !data) return <ErrorBlock variant="panel" message={userFacingError(error, 'Không tải được chi tiết gói.')} onRetry={refetch} />
   const s = data.summary
   const latest = data.latestPurchase
   return (
     <section ref={box} aria-label={`Gói của ${s.farmName}`} className="scroll-mt-4">
-      <Card title={s.farmName} sub="Các kỳ đã mua" actions={<ServiceBadge status={s.serviceStatus} />}>
+      <Card variant="panel" title={s.farmName} sub="Các kỳ đã mua" actions={<ServiceBadge status={s.serviceStatus} />}>
         <Info cols={2} items={[
           ['Dịch vụ', `${STATUS_LABEL[s.serviceStatus]} · ${data.suspended ? `tạm ngưng từ ${fmtDate(data.suspendedSince)}` : 'không tạm ngưng'}`],
           ['Kỳ hiện tại', s.currentStart && s.currentEnd ? `${fmtDate(s.currentStart)} → ${fmtEndDate(s.currentEnd)}` : '—'],
@@ -136,17 +136,17 @@ export default function PlatformSubscriptionRoutes() {
         {rangeError && <p role="alert" className="mt-1 text-[12px] text-err-fg">Ngày bắt đầu không được sau ngày kết thúc.</p>}
       </div>
     </div>
-    {error ? <ErrorBlock message={userFacingError(error, 'Không tải được danh sách gói.')} onRetry={reload} /> : !data ? <LoadingBlock /> :
+    {error ? <ErrorBlock variant="panel" message={userFacingError(error, 'Không tải được danh sách gói.')} onRetry={reload} /> : !data ? <LoadingBlock variant="panel" /> :
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_396px]">
         <div aria-busy={loading}>
-          <Card>{data.items.length === 0 ? <EmptyBlock title="Không có trại phù hợp" sub="Thử đổi từ khóa hoặc khoảng hết kỳ." action={<Button onClick={clear}>Xóa bộ lọc</Button>} /> :
+          <Card variant="panel">{data.items.length === 0 ? <EmptyBlock variant="panel" title="Không có trại phù hợp" sub="Thử đổi từ khóa hoặc khoảng hết kỳ." action={<Button onClick={clear}>Xóa bộ lọc</Button>} /> :
             <Table stack={false}><thead><tr><Th>Trang trại / Chủ trại</Th><Th>Kỳ hiện tại</Th><Th>
               <button type="button" className="inline-flex min-h-6 cursor-pointer items-center" aria-label="Sắp xếp theo Xác nhận đến" onClick={() => change({ dir: controls.dir === 'desc' ? 'asc' : 'desc' })}>Xác nhận đến {controls.dir === 'asc' ? '↑' : '↓'}</button>
             </Th><Th>Dịch vụ</Th></tr></thead><tbody>{data.items.map((r) => <tr
               key={r.farmId}
               tabIndex={0}
               aria-label={`Chọn gói đăng ký của ${r.farmName}`}
-              className={`${interactiveRowClass} ${r.farmId === farmId ? 'bg-[#eef4ef]' : ''}`}
+              className={`${interactiveRowClass} ${r.farmId === farmId ? 'bg-surface-soft' : ''}`}
               onClick={(event) => activateTableRow(event, () => pick(r.farmId))}
               onKeyDown={(event) => activateTableRowByKey(event, () => pick(r.farmId))}
             >

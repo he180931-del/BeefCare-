@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Badge, Button, Checkbox, Field, Icon, inputCls, Modal, ModalButton, ModalFooter, Note, QrCamera, Select, Table, Td, Th } from '../../../shared/ui'
+import { activateTableRow, activateTableRowByKey, Badge, Button, Checkbox, Field, Icon, inputCls, interactiveRowClass, Modal, ModalButton, ModalFooter, Note, QrCamera, Select, Table, Td, Th } from '../../../shared/ui'
 import { money } from '../../../shared/lib/format'
 import { TH } from './parts'
 import type { ExitCandidateCow, HerdExit } from '../types'
@@ -113,7 +113,14 @@ export default function PickModal({ id, herdExits, candidates: availableCattle, 
         </thead>
         <tbody>
           {rows.map((c) => (
-            <tr key={c.code} data-cow-code={c.code} className={`cursor-pointer ${recentOrder.has(c.code) ? 'bg-page' : ''}`} onClick={() => toggle(c.code)}>
+            <tr
+              key={c.code}
+              tabIndex={0}
+              data-cow-code={c.code}
+              className={`${interactiveRowClass} ${recentOrder.has(c.code) ? 'bg-page' : ''}`}
+              onClick={(event) => activateTableRow(event, () => toggle(c.code))}
+              onKeyDown={(event) => activateTableRowByKey(event, () => toggle(c.code))}
+            >
               <Td className={TH} onClick={(e) => e.stopPropagation()}><Checkbox checked={selected.has(c.code)} onChange={() => toggle(c.code)} aria-label={c.code} /></Td>
               <Td className={TH}>{c.code} / {c.tag}</Td>
               <Td className={TH}>{c.group}<br />{c.stage}</Td>
