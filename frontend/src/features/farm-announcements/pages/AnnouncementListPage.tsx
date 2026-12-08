@@ -124,7 +124,7 @@ export default function AnnouncementListPage() {
                       aria-current={a.id === selectedId}
                       className={`flex w-full cursor-pointer flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-brand ${a.id === selectedId ? 'border-ok-bg bg-ok-bg' : 'border-transparent bg-white hover:bg-page'}`}
                     >
-                      <span className={`text-[13px] text-[#212121] ${a.unread ? 'font-bold' : 'font-semibold'}`}>{a.title}</span>
+                      <span className={`text-[13px] text-ink-strong ${a.unread ? 'font-bold' : 'font-semibold'}`}>{a.title}</span>
                       <span className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
                         <span>{metaOf(a, tab)}</span>
                         {a.state === 'DRAFT' ? <Badge tone="outline">Bản nháp</Badge> : <Badge tone="ok" icon="circle-check">Đã đăng</Badge>}

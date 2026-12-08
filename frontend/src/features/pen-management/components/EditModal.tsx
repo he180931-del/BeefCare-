@@ -159,7 +159,7 @@ export default function EditModal({ barn, barns, onSave, onClose, saving = false
         <span className="text-[11px] text-subtle">{desc.length}/500 ký tự</span>
       </Field>
 
-      <div className="text-[13px] font-semibold text-[#212121]">
+      <div className="text-[13px] font-semibold text-ink-strong">
         {isNew
           ? `Tiêu chí nhận bò (phiên bản 1, hiệu lực từ ${dmy(today)})`
           : `Tiêu chí nhận bò · đang dùng v${barn?.criteriaVersionNo ?? 1}${barn?.criteriaEffectiveFrom ? ` từ ${dmy(barn.criteriaEffectiveFrom)}` : ''}`}

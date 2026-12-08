@@ -22,7 +22,7 @@ export function PermissionChecklist({ role }: { role: FarmRole }) {
   return (
     <div className="flex flex-col gap-3 text-[13px]">
       <div className="flex flex-col gap-2.5">
-        {granted.map((row) => <div key={row.label} className="flex items-start gap-2 text-[#212121]">{permissionIcon(true)}<span>{row.label}<span className="text-[11px] text-muted"> · {row.text}</span></span></div>)}
+        {granted.map((row) => <div key={row.label} className="flex items-start gap-2 text-ink-strong">{permissionIcon(true)}<span>{row.label}<span className="text-[11px] text-muted"> · {row.text}</span></span></div>)}
       </div>
       {denied.length > 0 && (
         <>

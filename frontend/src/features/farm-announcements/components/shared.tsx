@@ -1,5 +1,6 @@
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useSession } from '../../../app/session/sessionContext'
+import { Toast } from '../../../shared/ui'
 import { parseRichText, type Inline } from '../domain/richText'
 import type { Viewer } from '../types'
 
@@ -24,7 +25,7 @@ function renderInline(nodes: Inline[]): ReactNode {
 /** Hiển thị nội dung đã đăng; chỉ dựng phần tử an toàn từ văn bản có đánh dấu. */
 export function RichText({ text, className = '' }: { text: string; className?: string }) {
   return (
-    <div className={`flex flex-col gap-2 text-sm leading-6 text-[#212121] ${className}`}>
+    <div className={`flex flex-col gap-2 text-sm leading-6 text-ink-strong ${className}`}>
       {parseRichText(text).map((block, i) => {
         if (block.type === 'p') return <p key={i} className="m-0 break-words">{renderInline(block.inline)}</p>
         const List = block.type === 'ul' ? 'ul' : 'ol'
@@ -34,13 +35,4 @@ export function RichText({ text, className = '' }: { text: string; className?: s
   )
 }
 
-export function Toast({ message, onClose }: { message: string; onClose: () => void }) {
-  useEffect(() => {
-    const timer = window.setTimeout(onClose, 5000)
-    return () => window.clearTimeout(timer)
-  }, [message, onClose])
-  if (!message) return null
-  return (
-    <div role="status" className="fixed bottom-6 right-6 z-50 max-w-[calc(100vw-3rem)] rounded-lg bg-[#183528] px-4 py-3 text-sm text-white shadow-lg">{message}</div>
-  )
-}
+export { Toast }

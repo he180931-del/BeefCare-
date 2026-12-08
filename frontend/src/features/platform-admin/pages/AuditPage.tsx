@@ -218,7 +218,7 @@ function AuditContent() {
                   <thead>
                     <tr>
                       <Th className="w-[108px]" aria-sort={dir === 'asc' ? 'ascending' : 'descending'}>
-                        <button type="button" className="inline-flex min-h-6 cursor-pointer items-center gap-1" onClick={() => filterChange(() => setDir(dir === 'asc' ? 'desc' : 'asc'))}>
+                        <button type="button" className="inline-flex min-h-8 cursor-pointer items-center gap-1" onClick={() => filterChange(() => setDir(dir === 'asc' ? 'desc' : 'asc'))}>
                           Thời gian <span aria-hidden="true">{dir === 'asc' ? '↑' : '↓'}</span>
                         </button>
                       </Th>

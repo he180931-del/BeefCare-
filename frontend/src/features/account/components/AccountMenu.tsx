@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from '../../../app/session/sessionContext'
-import { Icon, UserIdentity } from '../../../shared/ui'
+import { Icon, UserIdentity, handleMenuArrowKey } from '../../../shared/ui'
 import { useAccountDialog } from './AccountDialogContext'
 
 const initialsOf = (fullName: string) => {
@@ -55,12 +55,19 @@ export function AccountMenu({ fallbackName, fallbackInitials, fallbackRole }: {
         aria-expanded={open}
         aria-label={`${name}${role ? `, ${role}` : ''}`}
         onClick={() => setOpen((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' && !open) {
+            event.preventDefault()
+            setOpen(true)
+            requestAnimationFrame(() => menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus())
+          }
+        }}
         className="max-w-[220px] cursor-pointer rounded-xl border-0 bg-transparent p-0 text-left shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         <UserIdentity initials={initials} name={name} nameClassName="font-bold" />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-[52px] z-40 w-[200px] rounded-xl border border-field bg-white py-1 text-xs shadow-lg">
+        <div role="menu" onKeyDown={handleMenuArrowKey} className="absolute right-0 top-[52px] z-40 w-[200px] rounded-xl border border-field bg-white py-1 text-xs shadow-lg">
           <button role="menuitem" type="button" onClick={() => { setOpen(false); openAccountDialog('profile') }} className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-ink hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
             <Icon name="user-circle" />Hồ sơ của tôi
           </button>

@@ -100,7 +100,7 @@ function ProfilePreview() {
 
 export function Steps() {
   return (
-    <section id="steps" className="scroll-mt-20 lg:bg-[#eef4ef] lg:py-14">
+    <section id="steps" className="scroll-mt-20 lg:bg-surface-soft lg:py-14">
       <div className={`${container} py-6 lg:py-0`}>
         <p className={eyebrow}>Bắt đầu thật đơn giản</p>
         <h2 className={`${sectionTitle} lg:mt-3 lg:text-[27px]`}><span className="lg:hidden">Bốn bước nhẹ nhàng, cả trại vững vàng</span><span className="hidden lg:inline">Ghi đúng một lần, nắm rõ cả hành trình</span></h2>

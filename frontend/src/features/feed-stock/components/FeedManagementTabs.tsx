@@ -36,7 +36,7 @@ export default function FeedManagementTabs() {
             to={tab.to}
             role="tab"
             aria-selected={active}
-            className={`flex min-h-9 items-center justify-center whitespace-nowrap rounded-md border px-2.5 py-[7px] text-xs no-underline sm:px-3.5 ${isTechnician ? 'flex-1 sm:flex-none' : ''} ${active ? 'border-faint bg-white font-semibold text-[#212121]' : 'border-transparent text-muted'}`}
+            className={`flex min-h-9 items-center justify-center whitespace-nowrap rounded-md border px-2.5 py-[7px] text-xs no-underline sm:px-3.5 ${isTechnician ? 'flex-1 sm:flex-none' : ''} ${active ? 'border-faint bg-white font-semibold text-ink-strong' : 'border-transparent text-muted'}`}
           >
             {tab.label}
           </Link>

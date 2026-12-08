@@ -163,7 +163,7 @@ export default function MoveDialog({ from, cattle, pens, onClose, onReload = onC
         </div>
       </div>
 
-      <p className="m-0 text-[14px] font-semibold text-[#212121]">Bò được chọn</p>
+      <p className="m-0 text-[14px] font-semibold text-ink-strong">Bò được chọn</p>
       <Table stack={false}>
         <thead><tr><Th className={TH}>Mã</Th><Th className={TH}>Thẻ tai</Th><Th className={TH}>Giới tính</Th><Th className={TH}>Giai đoạn</Th><Th className={TH}>Ở chuồng từ</Th><Th className={TH}>Cân gần nhất</Th></tr></thead>
         <tbody>{cattle.map((cow) => <tr key={cow.code}>
@@ -176,7 +176,7 @@ export default function MoveDialog({ from, cattle, pens, onClose, onReload = onC
         </tr>)}</tbody>
       </Table>
 
-      <p className="m-0 text-[14px] font-semibold text-[#212121]">Kiểm tra nhận bò{to && ` · ${to.code} ${PEN_STATUS_LABELS.ACTIVE} và còn ${check?.freePlaces ?? Math.max(0, to.capacity - to.count)} chỗ`}</p>
+      <p className="m-0 text-[14px] font-semibold text-ink-strong">Kiểm tra nhận bò{to && ` · ${to.code} ${PEN_STATUS_LABELS.ACTIVE} và còn ${check?.freePlaces ?? Math.max(0, to.capacity - to.count)} chỗ`}</p>
       {checking && <Note>Đang kiểm tra…</Note>}
       {checkError && <Note tone="err">{checkError}</Note>}
       {blockText && <Note tone="err">{blockText}</Note>}

@@ -31,7 +31,7 @@ export default function ExcelModal({ commandError, onReload, recordId, onAdd, on
           {onDownloadTemplate ? <Button small disabled={loading} onClick={downloadTemplate}><Icon name="download" />Tải mẫu .xlsx</Button> : <a
             href="/templates/beefcare-herd-entry-template.xlsx"
             download
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-edge bg-white px-4 py-[9px] text-xs font-semibold text-[#212121]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-edge bg-white px-4 py-[9px] text-xs font-semibold text-ink-strong"
           ><Icon name="download" />Tải mẫu .xlsx</a>}
           <span className="max-w-[380px] text-[11px] text-muted">{onDownloadTemplate
             ? 'Cột: Số tai · Giống · Giới tính · Ngày sinh hoặc Tuổi (tháng) · Độ chính xác · Màu lông · Cân · Cơ sở cân · Chuồng · Mục đích · Đơn giá · Cách ly đến. Trang "Hướng dẫn" trong file giải thích từng cột.'

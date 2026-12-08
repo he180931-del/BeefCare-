@@ -75,7 +75,7 @@ export function AccountDialog({ active, mobilePage = false, onTabChange, onClose
               </button>
             )}
             <div className="min-w-0 flex-1">
-              <h2 className="m-0 truncate text-sm font-semibold leading-[18px] text-[#212121]">
+              <h2 className="m-0 truncate text-sm font-semibold leading-[18px] text-ink-strong">
                 {active === 'permissions' ? 'Quyền theo vai trò' : 'Tài khoản'}
               </h2>
               {active === 'profile' && session?.farmName && (

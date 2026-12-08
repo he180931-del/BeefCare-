@@ -27,10 +27,10 @@ export function purposeLabel(cow: CowSeed): string {
 function QuickAction({ icon, label, note, to }: { icon: IconName; label: string; note: string; to: string }) {
   const nav = useNavigate()
   return (
-    <button type="button" onClick={() => nav(to)} className="flex min-w-0 cursor-pointer items-center gap-3 rounded-2xl border border-field bg-white p-4 text-left hover:bg-[#f4f8f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+    <button type="button" onClick={() => nav(to)} className="flex min-w-0 cursor-pointer items-center gap-3 rounded-2xl border border-field bg-white p-4 text-left hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#cde9d8] text-brand"><Icon name={icon} size={20} /></span>
       <span className="flex min-w-0 flex-col gap-1 leading-[normal]">
-        <span className="text-sm font-semibold text-[#212121]">{label}</span>
+        <span className="text-sm font-semibold text-ink-strong">{label}</span>
         <span className="text-xs text-muted">{note}</span>
       </span>
     </button>
@@ -106,7 +106,7 @@ export default function OverviewTab({ cow, barns = {}, canWrite, onOpenModal, re
     ['Giai đoạn', <span key="stage" className="flex flex-col items-start gap-1">
       {cow.stageSince && cow.stageSince !== '—' ? `${cow.stage} · từ ${cow.stageSince}` : cow.stage}
       {stageSuggestion && (
-        <span className="flex flex-wrap items-center gap-1.5 text-[12px] font-normal text-[#296194]">
+        <span className="flex flex-wrap items-center gap-1.5 text-[12px] font-normal text-info-fg">
           {`Gợi ý: chuyển sang ${lifeStageLabel(stageSuggestion.stage)} từ ${stageSuggestion.due.label}`}
           {canWrite && onReviewStage && <Button variant="link" small className="leading-[normal]" onClick={() => onReviewStage(stageSuggestion)}>Xem xét</Button>}
         </span>

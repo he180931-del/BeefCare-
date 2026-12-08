@@ -15,6 +15,7 @@ import {
 } from "./RecoveryPages";
 import { SuspendedPage } from "./SuspendedPage";
 import { AUTH_PATH } from "../domain/authPaths";
+import { LoadingBlock } from "../../../shared/ui";
 
 const LegalPage = lazy(() => import("./LegalPage"));
 /** Các màn hình dành cho khách chưa đăng nhập; chọn màn hình theo đường dẫn. */
@@ -87,7 +88,7 @@ export function GuestAuthFlow({
         initialError={initialError}
       />
     );
-  return <Suspense fallback={null}>{page}{mockNotice}</Suspense>;
+  return <Suspense fallback={<div className="p-6"><LoadingBlock /></div>}>{page}{mockNotice}</Suspense>;
 }
 
 export const guestAuthPaths = AUTH_PATH;

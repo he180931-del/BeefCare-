@@ -60,7 +60,7 @@ export default function FarmServiceRoutes() {
   const arrow = (field: SortField) => (sort === field ? '↑' : sort === `-${field}` ? '↓' : '')
   const sortHeader = (field: SortField, label: string) => (
     <Th aria-sort={ariaSort(field)}>
-      <button type="button" onClick={() => toggleSort(field)} className="inline-flex min-h-6 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-semibold text-muted">
+      <button type="button" onClick={() => toggleSort(field)} className="inline-flex min-h-8 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-semibold text-muted">
         {label}<span aria-hidden="true">{arrow(field)}</span>
       </button>
     </Th>

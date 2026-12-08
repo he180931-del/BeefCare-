@@ -15,7 +15,7 @@ export function LandingHeader() {
           <img src={logo} alt="" className="size-9 rounded-[9px] object-cover lg:size-10 lg:rounded-[10px]" />BeefCare
         </a>
         <nav aria-label="Điều hướng trang" className="hidden items-center gap-9 text-[13px] font-bold text-ink lg:flex">
-          {NAV_LINKS.map(([label, href]) => <a key={href} href={href} className="text-ink no-underline hover:text-brand">{label}</a>)}
+          {NAV_LINKS.map(([label, href]) => <a key={href} href={href} className="inline-flex min-h-8 items-center text-ink no-underline hover:text-brand">{label}</a>)}
         </nav>
         <div className="hidden items-center gap-3 lg:flex">
           <Link to={AUTH_PATH.signIn} className="inline-flex h-12 items-center rounded-[14px] border border-field bg-white px-6 text-[15px] font-bold text-brand-dark no-underline hover:border-brand">Đăng nhập</Link>

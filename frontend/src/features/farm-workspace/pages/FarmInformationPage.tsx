@@ -76,7 +76,7 @@ function FarmInformationForm() {
           <Card variant="panel" title="Chủ sở hữu">
             <div className="flex items-center gap-3">
               <Avatar name={farm.ownerName ?? session?.fullName ?? '?'} />
-              <div><div className="text-[13px] font-semibold text-[#212121]">{farm.ownerName ?? session?.fullName ?? 'Chưa có dữ liệu từ máy chủ'}</div><div className="wrap-anywhere text-xs text-muted">{farm.ownerEmail ?? 'Chưa có dữ liệu từ máy chủ'}</div></div>
+              <div><div className="text-[13px] font-semibold text-ink-strong">{farm.ownerName ?? session?.fullName ?? 'Chưa có dữ liệu từ máy chủ'}</div><div className="wrap-anywhere text-xs text-muted">{farm.ownerEmail ?? 'Chưa có dữ liệu từ máy chủ'}</div></div>
             </div>
           </Card>
         </div>

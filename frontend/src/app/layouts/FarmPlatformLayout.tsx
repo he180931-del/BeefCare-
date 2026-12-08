@@ -10,7 +10,7 @@ import type { SessionFarm } from '../session/sessionTypes'
 import logo from '../../shared/assets/logo.png'
 import farm from '../../shared/assets/farm.webp'
 import wave from '../../shared/assets/wave.webp'
-import { Icon, LoadingBlock, TopbarTitleContext, type IconName } from '../../shared/ui'
+import { Icon, LoadingBlock, TopbarTitleContext, handleMenuArrowKey, type IconName } from '../../shared/ui'
 import { AccountMenu } from '../../features/account'
 import { demoSessionUser } from '../../demo/demoModules'
 
@@ -110,14 +110,38 @@ export default function Layout({ title, user = 'owner', children }: { title: str
   const [open, setOpen] = useState(false)
   const [farmMenu, setFarmMenu] = useState(false)
   const farmMenuRef = useRef<HTMLDivElement>(null)
+  const farmMenuTriggerRef = useRef<HTMLButtonElement>(null)
+  const drawerTriggerRef = useRef<HTMLButtonElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [override, setOverride] = useState<string | null>(null)
+  useEffect(() => {
+    const onGlobalKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return
+      if (document.querySelector('[role="dialog"]')) return
+      const input = searchInputRef.current
+      if (!input || input.offsetParent === null) return
+      event.preventDefault()
+      input.focus()
+      input.select()
+    }
+    window.addEventListener('keydown', onGlobalKey)
+    return () => window.removeEventListener('keydown', onGlobalKey)
+  }, [])
   useEffect(() => {
     if (!open && !farmMenu) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      setOpen(false)
-      setFarmMenu(false)
+      if (farmMenu) {
+        setFarmMenu(false)
+        farmMenuTriggerRef.current?.focus()
+      }
+      if (open) {
+        setOpen(false)
+        drawerTriggerRef.current?.focus()
+      }
     }
     const onPointerDown = (event: MouseEvent) => {
       if (farmMenu && farmMenuRef.current && !farmMenuRef.current.contains(event.target as Node)) {
@@ -224,24 +248,32 @@ export default function Layout({ title, user = 'owner', children }: { title: str
 
         <div className="min-h-screen min-w-0 bg-page bg-cover bg-center bg-no-repeat lg:ml-[264px] print:ml-0 print:bg-none! print:bg-white" style={{ backgroundImage: `url(${wave})` }}>
           <header className="flex min-h-[72px] items-center bg-white px-4 py-2 lg:pl-8 lg:pr-[30px] print:hidden">
-            <button type="button" aria-label="Mở menu" aria-expanded={open} onClick={() => setOpen(true)} className="mr-3 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-field text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:hidden">
+            <button ref={drawerTriggerRef} type="button" aria-label="Mở menu" aria-expanded={open} onClick={() => setOpen(true)} className="mr-3 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-field text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:hidden">
               <span aria-hidden="true" className="flex flex-col gap-[5px]"><span className="h-0.5 w-5 rounded bg-current" /><span className="h-0.5 w-5 rounded bg-current" /><span className="h-0.5 w-5 rounded bg-current" /></span>
             </button>
             <div className="min-w-0 flex-1 wrap-anywhere pr-3 text-sm font-bold leading-tight text-ink">{override || title}</div>
             {!platform && (
               <div ref={farmMenuRef} className="relative mr-2 shrink-0 lg:mr-3 xl:mr-[22px]">
                 <button
+                  ref={farmMenuTriggerRef}
                   type="button"
                   aria-haspopup="menu"
                   aria-expanded={farmMenu}
                   onClick={() => setFarmMenu((value) => !value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown' && !farmMenu) {
+                      event.preventDefault()
+                      setFarmMenu(true)
+                      requestAnimationFrame(() => farmMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus())
+                    }
+                  }}
                   className="flex h-[46px] w-[132px] cursor-pointer items-center gap-1 rounded-xl border border-field bg-white px-[13px] text-left text-[13px] font-bold text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:w-[175px] lg:w-[190px] xl:w-[200px]"
                 >
                   <span className="min-w-0 flex-1 truncate">{person?.farmName ?? 'Chọn trại'}</span>
                   <Icon name="chevron-down" size={14} />
                 </button>
                 {farmMenu && (
-                  <div role="menu" className="absolute right-0 top-[52px] z-40 w-[260px] rounded-xl border border-field bg-white py-1 shadow-lg">
+                  <div role="menu" onKeyDown={handleMenuArrowKey} className="absolute right-0 top-[52px] z-40 w-[260px] rounded-xl border border-field bg-white py-1 shadow-lg">
                     {session?.farms?.map((farm) => (
                       <button
                         key={farm.id}
@@ -268,7 +300,7 @@ export default function Layout({ title, user = 'owner', children }: { title: str
             )}
             <form role="search" onSubmit={search} className={`mr-4 hidden h-[46px] shrink-0 items-center gap-2 rounded-xl border border-field bg-page px-[13px] text-[13px] text-subtle focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25 lg:flex xl:mr-5 ${platform ? 'w-[260px] xl:w-[500px]' : 'w-[210px] xl:w-[278px]'}`}>
               <Icon name="search" />
-              <input aria-label={u.search} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={u.search} className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-subtle" />
+              <input ref={searchInputRef} aria-label={u.search} aria-keyshortcuts="/" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={u.search} className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-subtle" />
             </form>
             <Link to={u.notifications} aria-label="Thông báo" className="mr-4 grid size-9 shrink-0 place-items-center rounded-full bg-surface-soft text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
               <Icon name="bell" size={18} />

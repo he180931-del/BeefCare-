@@ -41,7 +41,7 @@ export function AuthShell({ title, description, eyebrow, children, footer, alert
       <div className="@container relative min-w-0 flex-1 overflow-hidden">
         <img src={wave} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full object-cover" />
         <div className="relative flex min-h-screen flex-col px-5 py-6 sm:px-12 lg:px-14">
-          <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-subtle no-underline hover:text-brand"><Icon name="arrow-left" size={14} />Trang chủ</Link>
+          <Link to="/" className="inline-flex min-h-8 items-center gap-1.5 text-sm text-subtle no-underline hover:text-brand"><Icon name="arrow-left" size={14} />Trang chủ</Link>
           <div className={`mx-auto flex w-full max-w-[620px] flex-1 flex-col py-8 ${align === 'start' ? 'justify-start @min-[640px]:pt-[72px]' : 'justify-center'}`}>
             <div className="mb-8 lg:hidden"><Brand /></div>
             <h1 className="m-0 text-[32px] font-bold leading-tight text-ink">{title}</h1>

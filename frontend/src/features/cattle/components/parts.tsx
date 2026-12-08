@@ -9,8 +9,8 @@ const CHIP_TONE = {
   ok: 'bg-ok-bg text-ok-fg',
   err: 'bg-err-bg text-err-fg',
   warn: 'bg-warn-bg text-warn-fg',
-  info: 'bg-[#e8f2fa] text-[#296194]',
-  grey: 'border border-edge bg-white text-[#212121]',
+  info: 'bg-info-bg text-info-fg',
+  grey: 'border border-edge bg-white text-ink-strong',
 }
 export function Chip({ tone = 'grey', icon, className, children }: { tone?: Tone; icon?: IconName; className?: string; children?: ReactNode }) {
   return (
@@ -42,7 +42,7 @@ export function Seg({ options, value, onChange, scroll }: { options: ReadonlyArr
           onClick={() => onChange(v)}
           className={cx(
             'shrink-0 cursor-pointer whitespace-nowrap rounded border px-3.5 py-[7px] text-xs leading-[normal]',
-            v === value ? 'border-faint bg-white font-semibold text-[#212121]' : 'border-transparent text-muted',
+            v === value ? 'border-faint bg-white font-semibold text-ink-strong' : 'border-transparent text-muted',
           )}
         >
           {label}
@@ -62,7 +62,7 @@ export function Panel({ title, action, gap = 'gap-3', pad = 'p-4', tone = 'defau
     <section className={cx('flex min-w-0 flex-col rounded-2xl border', tone === 'emphasis' ? 'border-brand-dark bg-brand-dark text-white' : tone === 'ok' ? 'border-ok-bg bg-ok-bg' : 'border-field bg-white', pad, gap, className)}>
       {(title || action) && (
         <div className="flex flex-wrap items-center gap-3">
-          {title && <h3 className={cx('m-0 text-sm font-semibold', tone === 'emphasis' ? 'text-white' : 'text-[#212121]')}>{title}</h3>}
+          {title && <h3 className={cx('m-0 text-sm font-semibold', tone === 'emphasis' ? 'text-white' : 'text-ink-strong')}>{title}</h3>}
           <div className="flex-1" />
           {action}
         </div>
@@ -113,7 +113,7 @@ export function Fields({ items, cols = 'grid-cols-2 sm:grid-cols-4', gap = 'gap-
       {items.map(([k, v, extra]) => (
         <div key={String(k)} className="min-w-0">
           <dt className={cx('mb-[3px] text-[11px]', dark ? 'text-side-text' : 'text-muted')}>{k}</dt>
-          <dd className={cx('m-0 break-words text-[13px] font-medium', dark ? 'text-white' : 'text-[#212121]')}>
+          <dd className={cx('m-0 break-words text-[13px] font-medium', dark ? 'text-white' : 'text-ink-strong')}>
             {v || '—'}
             {extra}
           </dd>

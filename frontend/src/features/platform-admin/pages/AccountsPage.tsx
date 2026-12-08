@@ -106,7 +106,7 @@ function AccountsContent() {
               <thead>
                 <tr>
                   <Th aria-sort={filters.dir === 'asc' ? 'ascending' : 'descending'}>
-                    <button type="button" className="inline-flex min-h-6 cursor-pointer items-center gap-1" onClick={() => choose({ dir: filters.dir === 'asc' ? 'desc' : 'asc' })}>
+                    <button type="button" className="inline-flex min-h-8 cursor-pointer items-center gap-1" onClick={() => choose({ dir: filters.dir === 'asc' ? 'desc' : 'asc' })}>
                       Người dùng <span aria-hidden="true">{filters.dir === 'asc' ? '↑' : '↓'}</span>
                     </button>
                   </Th>

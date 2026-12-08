@@ -167,12 +167,12 @@ export default function FeedFeedingPage() {
       <section role="tabpanel" aria-label="Nhật ký cho ăn" className="@container flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex h-11 w-full items-center justify-between gap-1 rounded-xl border border-field bg-white px-2 text-sm sm:w-auto sm:justify-start">
-            <button type="button" aria-label="Ngày trước" onClick={() => setSelectedDate(shiftDate(selectedDate, view === 'WEEK' ? -7 : -1))} className="grid size-7 cursor-pointer place-items-center rounded text-muted hover:bg-page"><Icon name="chevron-left" size={16} /></button>
+            <button type="button" aria-label="Ngày trước" onClick={() => setSelectedDate(shiftDate(selectedDate, view === 'WEEK' ? -7 : -1))} className="grid size-8 cursor-pointer place-items-center rounded text-muted hover:bg-page focus-visible:outline-2 focus-visible:outline-brand"><Icon name="chevron-left" size={16} /></button>
             <label className="relative min-w-[130px] cursor-pointer text-center text-ink">
               {dateLabel(selectedDate)}
               <input type="date" aria-label="Ngày" max={today()} value={selectedDate} onChange={(event) => event.target.value && setSelectedDate(event.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
             </label>
-            <button type="button" aria-label="Ngày sau" disabled={shiftDate(selectedDate, view === 'WEEK' ? 7 : 1) > today() && view === 'DAY'} onClick={() => setSelectedDate(shiftDate(selectedDate, view === 'WEEK' ? 7 : 1))} className="grid size-7 cursor-pointer place-items-center rounded text-muted hover:bg-page disabled:cursor-not-allowed disabled:opacity-40"><Icon name="chevron-right" size={16} /></button>
+            <button type="button" aria-label="Ngày sau" disabled={shiftDate(selectedDate, view === 'WEEK' ? 7 : 1) > today() && view === 'DAY'} onClick={() => setSelectedDate(shiftDate(selectedDate, view === 'WEEK' ? 7 : 1))} className="grid size-8 cursor-pointer place-items-center rounded text-muted hover:bg-page focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"><Icon name="chevron-right" size={16} /></button>
           </div>
           <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-2.5 sm:contents">
             <label className="sr-only" htmlFor="feeding-session-filter">Cữ</label>

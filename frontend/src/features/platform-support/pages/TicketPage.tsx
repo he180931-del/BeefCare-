@@ -242,7 +242,7 @@ export default function TicketPage() {
                           <Avatar name={x.author} />
                           <div className={`w-fit max-w-full min-w-0 ${x.authorRole === 'CS' ? 'text-right' : ''}`}>
                             <div className={`flex items-center gap-2 text-[10px] ${x.authorRole === 'CS' ? 'justify-end' : ''}`}><span className="font-semibold text-ink">{x.visibility === 'INTERNAL' ? x.author : x.authorRole === 'CS' ? 'Nhân viên hỗ trợ' : `${x.author} · Chủ trại`}</span></div>
-                            <div className={`mt-1 w-fit max-w-full rounded-lg border px-3 py-2.5 text-xs text-[#183528] ${x.authorRole === 'CS' ? 'ml-auto' : ''} ${x.visibility === 'INTERNAL' ? 'border-warn-bg bg-warn-bg' : x.authorRole === 'CS' ? 'border-[#bedbc6] bg-[#e8f4ec]' : 'border-edge bg-white'}`}>{x.text}</div>
+                            <div className={`mt-1 w-fit max-w-full rounded-lg border px-3 py-2.5 text-xs text-ink ${x.authorRole === 'CS' ? 'ml-auto' : ''} ${x.visibility === 'INTERNAL' ? 'border-warn-bg bg-warn-bg' : x.authorRole === 'CS' ? 'border-[#bedbc6] bg-[#e8f4ec]' : 'border-edge bg-white'}`}>{x.text}</div>
                             <div className={`mt-0.5 text-[10px] text-muted ${x.authorRole === 'CS' ? 'text-right' : ''}`}>{formatStamp(x.at)}</div>
                           </div>
                         </div>

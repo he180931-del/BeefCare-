@@ -102,7 +102,7 @@ export default function CowHeader({ cow, tab, canWrite, onTab, onOpenModal }: { 
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <div className="text-[22px] font-bold leading-[normal] text-[#212121]">
+          <div className="text-[22px] font-bold leading-[normal] text-ink-strong">
             {cow.name ? `${cow.code}  “${cow.name}”` : cow.code}
           </div>
           <div className="text-xs leading-[normal] text-muted">{cowDesc(cow)}</div>

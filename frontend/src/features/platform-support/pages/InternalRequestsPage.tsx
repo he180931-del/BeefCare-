@@ -154,7 +154,7 @@ function Detail({ ir, simulateFailure, onDone, onSaveFailed }: { ir: RecipientIn
         ['Người dùng và trang trại', [ir.ticketRequester, ir.farmName].filter(Boolean).join(' · ')],
         ['Người gửi', `${ir.from} (Nhân viên hỗ trợ)`],
       ]} />
-              <div className="rounded-md bg-page px-3 py-2.5 text-xs text-[#183528]"><b className="mb-1 block font-semibold">Nội dung yêu cầu</b>{requestText}</div>
+              <div className="rounded-md bg-page px-3 py-2.5 text-xs text-ink"><b className="mb-1 block font-semibold">Nội dung yêu cầu</b>{requestText}</div>
       <h3 className="m-0 text-sm font-semibold text-ink">Kết quả nội bộ</h3>
       {ir.status === 'OPEN' ? (
         <>
@@ -179,7 +179,7 @@ function Detail({ ir, simulateFailure, onDone, onSaveFailed }: { ir: RecipientIn
             ['Kết quả', ir.outcome ? OUTCOME_LABEL[ir.outcome] : IR_STATUS_LABEL[ir.status]],
             ['Người hoàn thành', ir.completedBy ?? '—'],
           ]} />
-          {resultNote && <div className="rounded-md bg-page px-3 py-2.5 text-xs text-[#183528]">{resultNote}</div>}
+          {resultNote && <div className="rounded-md bg-page px-3 py-2.5 text-xs text-ink">{resultNote}</div>}
           <div><Button variant="primary" onClick={() => navigate(BASE)}><Icon name="arrow-left" size={16} /> Về danh sách được giao</Button></div>
         </>
       )}

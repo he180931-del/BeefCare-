@@ -33,7 +33,7 @@ export function Pricing({ state, onRetry }: { state: PriceState; onRetry: () => 
       {status === 'unavailable' && (
         <div role="status" className="mt-5 flex max-w-[640px] flex-wrap items-center justify-between gap-4 rounded-xl border border-edge bg-white px-5 py-4">
           <div className="min-w-0 flex-1 basis-[280px]">
-            <p className="m-0 text-xl font-bold text-[#212121]">Giá chưa khả dụng</p>
+            <p className="m-0 text-xl font-bold text-ink-strong">Giá chưa khả dụng</p>
             <p className="m-0 mt-2 text-[13px] leading-5 text-muted">Chưa thể lấy đầy đủ bảng giá 1, 2 và 3 năm. Vui lòng thử lại; bạn vẫn có thể đăng ký, đăng nhập và xem các phần khác.</p>
           </div>
           <Button variant="primary" onClick={onRetry}>Thử lại</Button>

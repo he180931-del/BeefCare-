@@ -115,7 +115,7 @@ function ReconciliationPage() {
                     onClick={(event) => activateTableRow(event, () => { setRequestId(p.id); openModal('request') })}
                     onKeyDown={(event) => activateTableRowByKey(event, () => { setRequestId(p.id); openModal('request') })}
                   >
-                    <Td><button type="button" className="inline-flex min-h-6 items-center font-medium text-brand" onClick={() => { setRequestId(p.id); openModal('request') }}>{p.code}</button></Td>
+                    <Td><button type="button" className="inline-flex min-h-8 items-center font-medium text-brand" onClick={() => { setRequestId(p.id); openModal('request') }}>{p.code}</button></Td>
                     <Td>{p.farmName}</Td>
                     <Td>{p.termYears} năm</Td>
                     <Td>{fmtMoney(p.amount)}</Td>
@@ -147,7 +147,7 @@ function ReconciliationPage() {
                         onClick={(event) => activateTableRow(event, () => select(e.id))}
                         onKeyDown={(event) => activateTableRowByKey(event, () => select(e.id))}
                       >
-                        <Td><button type="button" className="inline-flex min-h-6 items-center whitespace-nowrap font-semibold text-brand" onClick={() => select(e.id)}>{maskTransaction(e.transactionId)}</button></Td>
+                        <Td><button type="button" className="inline-flex min-h-8 items-center whitespace-nowrap font-semibold text-brand" onClick={() => select(e.id)}>{maskTransaction(e.transactionId)}</button></Td>
                         <Td><span className="whitespace-nowrap">{fmtMoney(e.amount)}</span></Td>
                         <Td>{e.content}</Td>
                         <Td>{fmtShort(e.bankPaidAt)}</Td>

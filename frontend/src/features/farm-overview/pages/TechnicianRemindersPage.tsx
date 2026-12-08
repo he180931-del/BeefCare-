@@ -41,9 +41,9 @@ export default function TechnicianRemindersPage() {
       />
       {shown.length === 0 && <EmptyBlock title="Không có nhắc việc" sub="Chưa có mốc nào trong nhóm này." />}
       {shown.map((item) => (
-        <button key={item.id} type="button" onClick={() => open(item.id)} className="flex w-full cursor-pointer flex-col gap-1 rounded-2xl border border-field bg-white p-4 text-left active:bg-[#f4f8f5]">
+        <button key={item.id} type="button" onClick={() => open(item.id)} className="flex w-full cursor-pointer flex-col gap-1 rounded-2xl border border-field bg-white p-4 text-left active:bg-surface-hover">
           <span className="flex items-baseline justify-between gap-2">
-            <span className="text-[13px] font-semibold text-[#212121]">{item.title}</span>
+            <span className="text-[13px] font-semibold text-ink-strong">{item.title}</span>
             <span className="shrink-0 text-[11px] font-semibold text-muted">{dateText(item, data.today, data.timeZone)}</span>
           </span>
           <span className="text-[11px] text-muted">{[item.code ?? item.group, item.breed, item.pen].filter(Boolean).join(' · ')}</span>

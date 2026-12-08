@@ -61,7 +61,7 @@ function EvidencePanel({ id, refresh, onDone, onStale }: { id: number; refresh: 
         ['Ngân hàng ghi nhận', fmtSeconds(r.bankPaidAt)], ['Hệ thống nhận lần đầu', fmtSeconds(e.firstReceivedAt)],
         ['Kết quả khớp', MATCH_TEXT[r.matchResult]], ['Lý do đã ghi nhận', reasonText(r.reviewReason) ?? '—'],
       ]} />
-      {r.paymentId && <Link className="mt-3 inline-flex min-h-6 items-center font-semibold text-brand underline" to={paymentLink(r.paymentId)}>Xem thanh toán {r.paymentCode}</Link>}
+      {r.paymentId && <Link className="mt-3 inline-flex min-h-8 items-center font-semibold text-brand underline" to={paymentLink(r.paymentId)}>Xem thanh toán {r.paymentCode}</Link>}
     </Card>
     <div className="mt-4"><Card variant="panel" title="Lịch sử xử lý">
       {e.history.length === 0 ? <p className="text-sm text-muted">Chưa có lịch sử xử lý.</p> : (
@@ -101,9 +101,9 @@ function PaymentDetail({ id }: { id: number | null }) {
           ['Nguồn xác nhận', p.confirmationSource === null ? '—' : CONFIRMATION_SOURCE_TEXT[p.confirmationSource] ?? p.confirmationSource], ['Biên lai', p.receiptCode ?? '—'],
           ['Kỳ đã mua', p.purchasedStart && p.purchasedEnd ? `${fmtDate(p.purchasedStart)} → ${fmtEndDate(p.purchasedEnd)}` : '—'],
           ...(p.cancelledAt ? [['Owner hủy lúc', fmtSeconds(p.cancelledAt)] as [string, string], ['Lý do hủy', p.cancelReason ?? '—'] as [string, string]] : []),
-        ]} />{p.evidenceId && <Link className="mt-4 inline-flex min-h-6 items-center text-brand underline" to={`/nen-tang/thanh-toan?evidenceId=${p.evidenceId}`}>Xem chứng từ ngân hàng</Link>}</Card>}
+        ]} />{p.evidenceId && <Link className="mt-4 inline-flex min-h-8 items-center text-brand underline" to={`/nen-tang/thanh-toan?evidenceId=${p.evidenceId}`}>Xem chứng từ ngân hàng</Link>}</Card>}
     </section>
-    <Link className="mt-4 inline-flex min-h-6 items-center font-semibold text-brand underline" to="/nen-tang/thanh-toan">Quay lại danh sách thanh toán</Link>
+    <Link className="mt-4 inline-flex min-h-8 items-center font-semibold text-brand underline" to="/nen-tang/thanh-toan">Quay lại danh sách thanh toán</Link>
   </Layout>
 }
 
@@ -130,7 +130,7 @@ function EvidenceList({ filters, refresh, selected, choose, preview, changePage,
           onClick={(event) => activateTableRow(event, () => choose(e.id))}
           onKeyDown={(event) => activateTableRowByKey(event, () => choose(e.id))}
         >
-          <Td><button type="button" className="inline-flex min-h-6 items-center font-semibold text-brand underline" aria-current={selected === e.id ? 'true' : undefined} onClick={() => choose(e.id)}>{e.maskedTransactionId}</button></Td>
+          <Td><button type="button" className="inline-flex min-h-8 items-center font-semibold text-brand underline" aria-current={selected === e.id ? 'true' : undefined} onClick={() => choose(e.id)}>{e.maskedTransactionId}</button></Td>
           <Td>{fmtVnd(e.amount)}<div>{e.content ?? '—'}</div></Td><Td>{fmtSeconds(e.bankPaidAt)}</Td><Td><Badge tone={reviewTone(e.reviewStatus)}>{REVIEW_TEXT[e.reviewStatus]}</Badge><div>{MATCH_TEXT[e.matchResult]}</div></Td>
         </tr>)}</tbody></Table>}
     </Card>
@@ -160,7 +160,7 @@ function PaymentList({ filters, refresh, changePage, reload }: { filters: Paymen
         className={interactiveRowClass}
         onClick={(event) => activateTableRow(event, () => navigate(paymentLink(p.id)))}
         onKeyDown={(event) => activateTableRowByKey(event, () => navigate(paymentLink(p.id)))}
-      ><Td><Link className="inline-flex min-h-6 items-center font-semibold text-brand underline" to={paymentLink(p.id)}>{p.quoteRef}</Link><div>{p.farmName}</div></Td>
+      ><Td><Link className="inline-flex min-h-8 items-center font-semibold text-brand underline" to={paymentLink(p.id)}>{p.quoteRef}</Link><div>{p.farmName}</div></Td>
         <Td>{p.termYears} năm<div>{fmtVnd(p.amount)}</div></Td><Td>{fmtSeconds(p.requestedAt)}<div>{fmtSeconds(p.expiresAt)}</div></Td><Td><Badge tone={PAYMENT_STATE_TONE[p.state]}>{PAYMENT_STATE_LABEL[p.state]}</Badge></Td>
         <Td>{p.evidenceId ? <Link className="text-brand underline" to={`/nen-tang/thanh-toan?evidenceId=${p.evidenceId}`}>Xem chứng từ</Link> : '—'}</Td></tr>)}</tbody></Table>}</Card>
     {data.total > 0 && <div className="mt-3"><Pagination page={data.page + 1} pageCount={Math.ceil(data.total / 20)} onChange={(p) => changePage(p - 1)} summary={`Hiển thị ${data.page * 20 + 1}–${data.page * 20 + data.items.length} trong ${data.total} yêu cầu`} /></div>}
