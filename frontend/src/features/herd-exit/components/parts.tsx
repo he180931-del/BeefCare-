@@ -12,7 +12,7 @@ export const Box = ({ title, sub, actions, gap = 'gap-[10px]', className, childr
     {(title || actions) && (
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0">
-          <h3 className="m-0 text-sm font-semibold text-[#212121]">{title}</h3>
+          <h3 className="m-0 text-sm font-semibold text-ink-strong">{title}</h3>
           {sub && <div className="mt-[3px] text-[11px] text-muted">{sub}</div>}
         </div>
         <div className="flex-1" />

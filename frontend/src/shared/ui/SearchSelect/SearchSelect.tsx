@@ -89,11 +89,11 @@ export default function SearchSelect({ id, options, value, onChange, allLabel = 
         onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(0) }}
         onKeyDown={onKeyDown}
         onBlur={close}
-        className="h-[46px] w-full rounded-xl border border-field bg-white pl-3 pr-14 text-sm text-ink outline-none placeholder:text-muted focus:border-brand"
+        className="h-[46px] w-full rounded-xl border border-field bg-white pl-3 pr-14 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
       />
-      <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 text-[#66756b]">
+      <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 text-subtle">
         {clearable && value && (
-          <button type="button" aria-label={clearLabel} className="grid h-7 w-7 place-items-center rounded-md hover:bg-chip"
+          <button type="button" aria-label={clearLabel} className="grid size-8 place-items-center rounded-md hover:bg-chip focus-visible:outline-2 focus-visible:outline-brand"
             onMouseDown={(e) => e.preventDefault()} onClick={() => { pick(''); input.current?.blur() }}>
             <Icon name="x" size={14} />
           </button>
@@ -114,7 +114,7 @@ export default function SearchSelect({ id, options, value, onChange, allLabel = 
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}
               onClick={() => pick(o.value)}
-              className={`flex cursor-pointer flex-col px-3 py-1.5 text-sm ${i === active ? 'bg-[#eef4ef]' : ''} ${o.value === value ? 'font-semibold text-brand' : 'text-ink'}`}
+              className={`flex cursor-pointer flex-col px-3 py-1.5 text-sm ${i === active ? 'bg-surface-soft' : ''} ${o.value === value ? 'font-semibold text-brand' : 'text-ink'}`}
             >
               <span>{o.label}</span>
               {o.hint && <span className="font-mono text-[10px] font-normal text-muted">{o.hint}</span>}

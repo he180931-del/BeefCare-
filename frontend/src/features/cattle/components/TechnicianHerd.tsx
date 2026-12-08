@@ -43,9 +43,9 @@ export default function TechnicianHerd() {
       {rows.map((c) => {
         const badge = c.repro ?? c.health
         return (
-          <Link key={c.code} to={`${base}/${c.code}`} className="flex items-center gap-3 rounded-2xl border border-field bg-white p-4 text-inherit no-underline active:bg-[#f4f8f5]">
+          <Link key={c.code} to={`${base}/${c.code}`} className="flex items-center gap-3 rounded-2xl border border-field bg-white p-4 text-inherit no-underline active:bg-surface-hover">
             <span className="flex min-w-0 flex-1 flex-col gap-1 leading-[normal]">
-              <span className="text-sm font-semibold text-[#212121]">{c.code}</span>
+              <span className="text-sm font-semibold text-ink-strong">{c.code}</span>
               <span className="truncate text-[11px] text-muted">{[c.breed, c.sex, c.ageShort, c.barn].filter(Boolean).join(' · ')}</span>
               {badge && <span><Chip tone={badge.tone} icon={chipIcon(badge.label)}>{badge.label}</Chip></span>}
             </span>

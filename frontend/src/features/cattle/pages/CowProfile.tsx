@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
-import { Button, ErrorBlock, LoadingBlock, Note } from '../../../shared/ui'
+import { Button, ErrorBlock, Icon, LoadingBlock, Note } from '../../../shared/ui'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { useSession } from '../../../app/session/sessionContext'
 import { useCattleProfileQuery, useCattleRemindersQuery } from '../hooks/useCattleQueries'
@@ -26,6 +26,7 @@ import { HealthProfileTab } from '../../health'
 
 export default function CowProfile() {
   const { code } = useParams()
+  const navigate = useNavigate()
   const session = useSession()
   const [params, setParams] = useSearchParams()
   const [modal, openModal, closeModal] = useModalParam()
@@ -102,7 +103,7 @@ export default function CowProfile() {
         {!cow && !profileQuery.loading && (
           <>
             <ErrorBlock message={`Không tải được hồ sơ bò ${code}.`} onRetry={profileQuery.refetch} />
-            <div><Button className="leading-[normal]" onClick={() => window.history.back()}>← Về danh sách</Button></div>
+            <div><Button className="leading-[normal]" onClick={() => (window.history.length > 1 ? window.history.back() : navigate('/cattle'))}><Icon name="arrow-left" size={14} />Về danh sách</Button></div>
           </>
         )}
       </div>

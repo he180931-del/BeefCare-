@@ -210,7 +210,7 @@ function FeedRationForm({ record, rows, pens, feeds, saveVersion }: {
                 {values.sessionTimes.map((time, index) => (
                   <label key={index} className="inline-flex items-center gap-1">
                     {SESSION_LABEL[index]}
-                    <input aria-label={`Giờ cữ ${index + 1}`} type="time" disabled={saving} value={time} onChange={(event) => updateSessionTime(index, event.target.value)} className="h-8 rounded-lg border border-field bg-white px-1.5 text-xs text-ink outline-none focus:border-brand" />
+                    <input aria-label={`Giờ cữ ${index + 1}`} type="time" disabled={saving} value={time} onChange={(event) => updateSessionTime(index, event.target.value)} className="h-8 rounded-lg border border-field bg-white px-1.5 text-xs text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25" />
                   </label>
                 ))}
               </span>
@@ -237,7 +237,7 @@ function FeedRationForm({ record, rows, pens, feeds, saveVersion }: {
                         const key = (['session1Kg', 'session2Kg', 'session3Kg'] as const)[sessionIndex]
                         return (
                           <Td key={sessionIndex}>
-                            <input aria-label={`Kg/đầu/cữ ${sessionIndex + 1} dòng ${index + 1}`} type="number" min="0" step="0.001" disabled={saving} value={component[key]} onChange={(event) => updateComponent(index, key, event.target.value)} className="h-10 w-[76px] rounded-xl border border-field bg-white px-2 text-sm outline-none focus:border-brand" />
+                            <input aria-label={`Kg/đầu/cữ ${sessionIndex + 1} dòng ${index + 1}`} type="number" min="0" step="0.001" disabled={saving} value={component[key]} onChange={(event) => updateComponent(index, key, event.target.value)} className="h-10 w-[76px] rounded-xl border border-field bg-white px-2 text-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25" />
                           </Td>
                         )
                       })}

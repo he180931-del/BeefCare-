@@ -52,8 +52,8 @@ export default function CashReportRoutes() {
   }, [report.id, report.lines.length, s.scopes.length])
 
   const noSnapshot = error instanceof BackendError && (error.status === 404 || error.status === 410)
-  if (loading && !data && !noSnapshot) return <Layout title={TITLE}><LoadingBlock /></Layout>
-  if ((error && !noSnapshot) || (!data && !noSnapshot)) return <Layout title={TITLE}><ErrorBlock message={financeError(error, 'Không tải được báo cáo.')} onRetry={refetch} /></Layout>
+  if (loading && !data && !noSnapshot) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
+  if ((error && !noSnapshot) || (!data && !noSnapshot)) return <Layout title={TITLE}><ErrorBlock variant="panel" message={financeError(error, 'Không tải được báo cáo.')} onRetry={refetch} /></Layout>
 
   const hasSnapshot = report.id > 0
   const expired = report.expired
@@ -107,7 +107,7 @@ export default function CashReportRoutes() {
           <Button onClick={() => open('xuat')} disabled={!hasSnapshot}><Icon name="table-export" size={16} /> Xuất báo cáo</Button>
         </PageHeader>
         <FlashNote flash={flash} />
-        <div data-testid="report-filters" className="flex flex-wrap items-end gap-3 lg:flex-nowrap">
+        <div data-testid="report-filters" className="flex flex-wrap items-end gap-3 xl:flex-nowrap">
           <FilterField label="Từ ngày *" width={160}><DateInput compact id="rp-from" value={criteria.dateFrom} onChange={(v) => setCrit({ dateFrom: v })} /></FilterField>
           <FilterField label="Đến ngày *" width={160}><DateInput compact id="rp-to" value={criteria.dateTo} onChange={(v) => setCrit({ dateTo: v })} /></FilterField>
           <FilterField label="Trang trại" width={220}><FilterSelect aria-label="Trang trại" value={criteria.farmId ?? ''} onChange={(e) => setCrit({ farmId: e.target.value ? Number(e.target.value) : null })}><option value="">Tất cả</option>{(farms.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</FilterSelect></FilterField>
@@ -117,22 +117,22 @@ export default function CashReportRoutes() {
         {formError && <Note tone="err">{formError}</Note>}
         {expired && <div role="alert"><Note tone="warn">Kết quả báo cáo này đã hết hạn. Hãy chạy lại báo cáo.</Note></div>}
         <div className="grid gap-4 md:grid-cols-3">
-          <Metric label="Tổng thu" value={`${formatVnd(s.totalIncome)} đ`} note={`Gói ${formatVnd(s.subscriptionReceipts)} · thu khác ${formatVnd(s.otherIncome)}`} />
-          <Metric label="Tổng chi" value={`${formatVnd(s.totalExpense)} đ`} note="Chỉ khoản đã ghi sổ" />
-          <Metric label="Dòng tiền ròng" value={`${formatMoney(s.netCashFlow)} đ`} note="Thu − chi · không phải lợi nhuận theo luật định" />
+          <Metric surface="panel" label="Tổng thu" value={`${formatVnd(s.totalIncome)} đ`} note={`Gói ${formatVnd(s.subscriptionReceipts)} · thu khác ${formatVnd(s.otherIncome)}`} />
+          <Metric surface="panel" label="Tổng chi" value={`${formatVnd(s.totalExpense)} đ`} note="Chỉ khoản đã ghi sổ" />
+          <Metric surface="panel" label="Dòng tiền ròng" value={`${formatMoney(s.netCashFlow)} đ`} note="Thu − chi · không phải lợi nhuận theo luật định" />
         </div>
         {report.lines.length === 0 ? (
-          <Card><Note tone="info">{hasSnapshot ? 'Không có giao dịch trong kỳ. Bộ lọc và thời điểm chốt được giữ; XLSX vẫn xuất được với số 0.' : s.note}</Note></Card>
+          <Card variant="panel"><Note tone="info">{hasSnapshot ? 'Không có giao dịch trong kỳ. Bộ lọc và thời điểm chốt được giữ; XLSX vẫn xuất được với số 0.' : s.note}</Note></Card>
         ) : (
           <>
             <div className="grid gap-4 lg:grid-cols-2">
-              <Card title="Thu và chi theo ngày" sub="Triệu đồng · theo ngày dòng tiền"><IncomeExpenseChart days={days} /></Card>
-              <Card title="Xu hướng dòng tiền ròng" sub="Cộng dồn thu trừ chi theo ngày"><CumulativeChart days={days} /></Card>
+              <Card variant="panel" title="Thu và chi theo ngày" sub="Triệu đồng · theo ngày dòng tiền"><IncomeExpenseChart days={days} /></Card>
+              <Card variant="panel" title="Xu hướng dòng tiền ròng" sub="Cộng dồn thu trừ chi theo ngày"><CumulativeChart days={days} /></Card>
             </div>
             <div className="grid gap-4 lg:grid-cols-3">
-              <Card title="Cơ cấu thu" sub="Theo danh mục"><DonutChart items={sumBy(report.lines, 'IN', byCategory)} empty="Chưa có khoản thu." /></Card>
-              <Card title="Chi theo danh mục"><DonutChart items={sumBy(report.lines, 'OUT', byCategory)} empty="Chưa có khoản chi." /></Card>
-              <Card title="Thu theo trại"><RankBars items={sumBy(report.lines, 'IN', byFarm)} empty="Chưa có khoản thu." /></Card>
+              <Card variant="panel" title="Cơ cấu thu" sub="Theo danh mục"><DonutChart items={sumBy(report.lines, 'IN', byCategory)} empty="Chưa có khoản thu." /></Card>
+              <Card variant="panel" title="Chi theo danh mục"><DonutChart items={sumBy(report.lines, 'OUT', byCategory)} empty="Chưa có khoản chi." /></Card>
+              <Card variant="panel" title="Thu theo trại"><RankBars items={sumBy(report.lines, 'IN', byFarm)} empty="Chưa có khoản thu." /></Card>
             </div>
           </>
         )}

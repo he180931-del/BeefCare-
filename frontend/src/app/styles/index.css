@@ -12,9 +12,14 @@
   --color-brand: #08734e;
   --color-brand-dark: #0b563c;
   --color-ink: #183528;
+  --color-ink-strong: #212121;
+  --color-ink-value: #173629;
+  --color-surface-soft: #eef4ef;
+  --color-surface-hover: #f4f8f5;
   --color-muted: #666666;
   --color-faint: #8f8f8f;
   --color-subtle: #67766c;
+  --color-metric-muted: #66756b;
   /* Nhãn và dòng phụ trên khối Bento: ≥ 4,9:1 trên nền trắng, #f0f0f0 và ba nền nhạt ok/warn/err. */
   --color-label: #5b6a60;
   --color-edge: #bdbdbd;
@@ -26,7 +31,9 @@
   --color-err-bg: #fcebe8;
   --color-err-fg: #b2332b;
   --color-warn-bg: #fff5e5;
-  --color-warn-fg: #9e660d;
+  --color-warn-fg: #945f09;
+  --color-info-bg: #e8f2fa;
+  --color-info-fg: #296194;
 }
 
 html {
@@ -34,7 +41,7 @@ html {
 }
 
 body {
-  @apply bg-page font-sans text-[13px] text-[#212121];
+  @apply bg-page font-sans text-[13px] text-ink-strong;
 }
 
 /* Reports and feed documents opt into this page layout. */
@@ -111,6 +118,17 @@ body {
 
   body:not(:has(.print-layout-root)) main section {
     break-inside: avoid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

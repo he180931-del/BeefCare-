@@ -306,7 +306,7 @@ function HistoryRow({ r, change, canWrite, onCorrect, onDelete }: RowActions & {
   // D92: "Cân lúc nhập" ghi nguồn thay cho phương pháp – số cân lấy từ phiếu nhập.
   const method = entry ? `${ENTRY_WEIGHING_LABEL} · ${basis}` : r.method ? `${METHOD_LABEL[r.method]} · ${basis}` : '—'
   return (
-    <tr className={excluded ? 'text-faint' : undefined}>
+    <tr className={excluded ? 'text-muted' : undefined}>
       <Td className="font-medium">
         {/* D94: lần đo chỉ có ngày (kể cả "Cân lúc nhập") không hiện giờ 00:00; bản ghi cũ có giờ vẫn hiện giờ. */}
         <span className="whitespace-nowrap">{fmtMeasuredAt(r.measuredAt)}</span>

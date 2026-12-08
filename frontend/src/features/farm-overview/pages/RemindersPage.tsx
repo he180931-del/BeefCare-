@@ -131,7 +131,7 @@ export default function RemindersPage() {
 
         <section aria-label="Danh sách nhắc việc" className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between">
-            <h2 className="m-0 text-[17px] font-bold text-[#183528]">Danh sách nhắc việc</h2>
+            <h2 className="m-0 text-[17px] font-bold text-ink">Danh sách nhắc việc</h2>
             <span className="text-[11px] text-subtle">{visible.length} kết quả</span>
           </div>
           <div className="min-w-0 overflow-hidden rounded-2xl border border-field bg-white">

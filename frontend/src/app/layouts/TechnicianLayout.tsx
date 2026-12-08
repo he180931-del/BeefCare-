@@ -45,7 +45,7 @@ export default function TechnicianLayout({ title, sub, hero = false, back, actio
           {typeof back === 'string' && <Link to={back} className="-ml-1.5 grid size-10 shrink-0 place-items-center rounded-xl text-brand-dark hover:bg-page">{backIcon}</Link>}
           {back === true && <button type="button" onClick={() => navigate(-1)} className="-ml-1.5 grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-brand-dark hover:bg-page">{backIcon}</button>}
           <div className="min-w-0 flex-1">
-            <h1 className="m-0 truncate text-sm font-semibold leading-[18px] text-[#212121]">{title}</h1>
+            <h1 className="m-0 truncate text-sm font-semibold leading-[18px] text-ink-strong">{title}</h1>
             {sub && <p className="m-0 mt-0.5 truncate text-[11px] leading-[14px] text-muted">{sub}</p>}
           </div>
           {actions}

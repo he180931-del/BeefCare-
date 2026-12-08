@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { userFacingError } from '../../../shared/api/userFacingError'
-import { Button, Card, DateInput, EmptyBlock, ErrorBlock, FilterSelect, Icon, Info, LoadingBlock, PageHeader, Pagination, SearchInput, SearchSelect, Table, Td, Th } from '../../../shared/ui'
+import { activateTableRow, activateTableRowByKey, Button, Card, DateInput, EmptyBlock, ErrorBlock, FilterSelect, Icon, Info, interactiveRowClass, LoadingBlock, PageHeader, Pagination, SearchInput, SearchSelect, Table, Td, Th } from '../../../shared/ui'
 import { auditDefaultRange, useAudit, useAuditDetail } from '../hooks/useAudit'
 import { ICON_BUTTON, PersonCell, SaPage, Toast, restPathId, searchWithoutModal, wideScreen } from '../components/common'
 import { AUDIT_RANGE_HINT, AUDIT_TARGET_TYPES, auditActionLabel, auditChanges, auditRoleLabel, formatPlatformDateTime, targetTypeLabel } from '../domain/platformRules'
@@ -44,9 +44,9 @@ function AuditDetailCard({ id, reveal }: { id: number; reveal: boolean }) {
   useEffect(() => {
     if (reveal && shownId === id && !wideScreen()) box.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
   }, [reveal, shownId, id])
-  if (detail.error != null) return <Card><ErrorBlock message={userFacingError(detail.error, LOAD_ERROR)} onRetry={detail.refetch} /></Card>
+  if (detail.error != null) return <Card variant="panel"><ErrorBlock variant="panel" message={userFacingError(detail.error, LOAD_ERROR)} onRetry={detail.refetch} /></Card>
   const entry = detail.data
-  if (!entry || entry.id !== id) return <Card><LoadingBlock /></Card>
+  if (!entry || entry.id !== id) return <Card variant="panel"><LoadingBlock variant="panel" /></Card>
   const changes = auditChanges(entry.before, entry.after)
   const correlationId = entry.correlationId
   const copy = async () => {
@@ -59,7 +59,7 @@ function AuditDetailCard({ id, reveal }: { id: number; reveal: boolean }) {
     }
   }
   return (
-    <Card>
+    <Card variant="panel">
       <div ref={box} className="flex min-w-0 scroll-mt-4 flex-col gap-3.5">
         <div>
           <h2 className="m-0 text-sm font-semibold text-ink">Chi tiết mục audit</h2>
@@ -151,7 +151,7 @@ function AuditContent() {
         <div className="flex min-w-0 flex-col gap-1 sm:col-span-3 xl:col-span-1">
           <span className={LABEL_CLS}>
             Khoảng thời gian <span aria-hidden className="text-err-fg">*</span>
-            <span aria-hidden className="mx-1.5 font-normal text-faint">·</span>
+            <span aria-hidden className="mx-1.5 font-normal text-muted">·</span>
             <span className="text-[11px] font-normal text-muted">{AUDIT_RANGE_HINT}</span>
           </span>
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-sm text-ink xl:flex">
@@ -204,21 +204,21 @@ function AuditContent() {
       </div>
       {rangeError && <p role="alert" className="m-0 text-xs text-err-fg">{rangeError}</p>}
 
-      {loading && !data && !rangeError && error == null && <LoadingBlock />}
-      {error != null && <ErrorBlock message={userFacingError(error, LOAD_ERROR)} onRetry={refetch} />}
+      {loading && !data && !rangeError && error == null && <LoadingBlock variant="panel" />}
+      {error != null && <ErrorBlock variant="panel" message={userFacingError(error, LOAD_ERROR)} onRetry={refetch} />}
       {data && error == null && rows.length === 0 && !selectedId && (
-        <EmptyBlock title={NO_MATCH} action={<Button onClick={clearFilters}>Xóa bộ lọc</Button>} />
+        <EmptyBlock variant="panel" title={NO_MATCH} action={<Button size="bento" onClick={clearFilters}>Xóa bộ lọc</Button>} />
       )}
       {data && error == null && (rows.length > 0 || selectedId) && (
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_376px]">
           {rows.length > 0 ? (
-            <Card>
+            <Card variant="panel">
               <div className={`${LIST_CLS} transition-opacity ${reloading ? 'pointer-events-none opacity-60' : ''}`} aria-busy={reloading || undefined}>
                 <Table stack={false}>
                   <thead>
                     <tr>
                       <Th className="w-[108px]" aria-sort={dir === 'asc' ? 'ascending' : 'descending'}>
-                        <button type="button" className="inline-flex min-h-6 cursor-pointer items-center gap-1" onClick={() => filterChange(() => setDir(dir === 'asc' ? 'desc' : 'asc'))}>
+                        <button type="button" className="inline-flex min-h-8 cursor-pointer items-center gap-1" onClick={() => filterChange(() => setDir(dir === 'asc' ? 'desc' : 'asc'))}>
                           Thời gian <span aria-hidden="true">{dir === 'asc' ? '↑' : '↓'}</span>
                         </button>
                       </Th>
@@ -231,7 +231,14 @@ function AuditContent() {
                       const [date, time] = formatPlatformDateTime(e.time).split(' ')
                       const target = `${targetTypeLabel(e.targetType)} · ${e.targetLabel}`
                       return (
-                        <tr key={e.id} onClick={() => select(e.id)} className={`cursor-pointer hover:bg-[#f6faf7] ${active ? 'bg-[#eef4ef] hover:bg-[#eef4ef]' : ''} ${ROW_CLS}`}>
+                        <tr
+                          key={e.id}
+                          tabIndex={0}
+                          aria-selected={active}
+                          onClick={(ev) => activateTableRow(ev, () => select(e.id))}
+                          onKeyDown={(ev) => activateTableRowByKey(ev, () => select(e.id))}
+                          className={`${interactiveRowClass} ${active ? 'bg-surface-soft hover:bg-surface-soft' : ''} ${ROW_CLS}`}
+                        >
                           <Td className={`whitespace-nowrap font-medium @max-[560px]:col-start-2 @max-[560px]:row-start-1 @max-[560px]:text-right ${CELL_CLS}`}>
                             <button type="button" aria-current={active ? 'true' : undefined} onClick={(ev) => { ev.stopPropagation(); select(e.id) }} className="text-left @max-[560px]:text-right">
                               <span className="block text-ink">{date}</span>{' '}<span className="block text-[11px] font-normal text-muted">{time}</span>
@@ -258,7 +265,7 @@ function AuditContent() {
               <Pagination page={page} pageCount={data.totalPages} onChange={setPage} summary={`Hiển thị ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + rows.length} trong ${data.totalElements} mục`} />
             </Card>
           ) : (
-            <EmptyBlock title={NO_MATCH} action={<Button onClick={clearFilters}>Xóa bộ lọc</Button>} />
+            <EmptyBlock variant="panel" title={NO_MATCH} action={<Button size="bento" onClick={clearFilters}>Xóa bộ lọc</Button>} />
           )}
           {detailId != null && (
             // Sticky beside the list on wide screens so the detail stays visible while scrolling 20 rows.

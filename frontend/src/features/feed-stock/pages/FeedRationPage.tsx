@@ -160,7 +160,7 @@ export default function FeedRationPage() {
                   const cost = rationDailyCost(row)
                   const badge = STATUS_BADGES[row.status]
                   return (
-                    <tr key={row.id} className={`${row.status === 'SCHEDULED' ? 'bg-[#eef4ef]' : ''} ${row.status === 'ENDED' || row.status === 'CANCELLED' ? 'opacity-60' : ''}`}>
+                    <tr key={row.id} className={`${row.status === 'SCHEDULED' ? 'bg-surface-soft' : ''} ${row.status === 'ENDED' || row.status === 'CANCELLED' ? 'opacity-60' : ''}`}>
                       <Td>
                         {canManage ? (
                           <Link to={`/thuc-an/khau-phan/${row.id}`} className="whitespace-nowrap font-semibold text-brand no-underline hover:underline">

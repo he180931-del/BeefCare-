@@ -15,7 +15,7 @@ export function AnnouncementDetail({ a, version = a.versions[0], onHistory }: { 
       <div className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="m-0 text-sm font-semibold text-[#212121]">{title}</h2>
+            <h2 className="m-0 text-sm font-semibold text-ink-strong">{title}</h2>
             <p className="m-0 mt-1 text-[11px] text-muted">
               {published
                 ? `${a.authorName} · ${ROLE_LABEL[a.authorRole]} · đăng ${formatFull(version?.publishedTime ?? a.publishedTime!)} · phiên bản ${version?.versionNo ?? a.versions[0]?.versionNo ?? 1}`
@@ -33,7 +33,7 @@ export function AnnouncementDetail({ a, version = a.versions[0], onHistory }: { 
         </div>
         {a.deliveries && (
           <div className="flex flex-col gap-2">
-            <h3 className="m-0 text-sm font-semibold text-[#212121]">Tình trạng nhận</h3>
+            <h3 className="m-0 text-sm font-semibold text-ink-strong">Tình trạng nhận</h3>
             <Table stack={false}>
               <thead><tr><Th>Người nhận</Th><Th>Vai trò</Th><Th>Trạng thái</Th></tr></thead>
               <tbody>

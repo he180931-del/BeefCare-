@@ -24,7 +24,7 @@ export function ResolutionCard({ ticket, busy, onConfirm, onReopen }: Props) {
   const safePage = Math.min(page, pageCount)
   const visibleRows = rows.slice((safePage - 1) * pageSize, safePage * pageSize)
   return (
-    <section aria-labelledby="resolution-table-title" className={resolved ? 'rounded-lg bg-[#eef4ef] p-4' : ''}>
+    <section aria-labelledby="resolution-table-title" className={resolved ? 'rounded-lg bg-surface-soft p-4' : ''}>
       <h2 id="resolution-table-title" className="m-0 text-base font-semibold text-ink">Các phiên kết quả</h2>
       <div className="flex flex-col gap-3">
         <div role="region" aria-label="Danh sách kết quả giải quyết" className="max-h-[420px] overflow-y-auto [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">

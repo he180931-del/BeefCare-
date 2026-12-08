@@ -80,8 +80,8 @@ export default function ServiceChangeDialog({ farm, mode, onClose, onDone }: { f
       width={640}
       onClose={close}
     >
-      {preview.loading && !p ? <LoadingBlock /> : null}
-      {preview.error ? <ErrorBlock message={userFacingError(preview.error, 'Không tải được thông tin dịch vụ của trại.')} onRetry={preview.refetch} /> : null}
+      {preview.loading && !p ? <LoadingBlock variant="panel" /> : null}
+      {preview.error ? <ErrorBlock variant="panel" message={userFacingError(preview.error, 'Không tải được thông tin dịch vụ của trại.')} onRetry={preview.refetch} /> : null}
       {p ? (
         <>
           <div className="flex items-center justify-between rounded-md bg-page px-4 py-3">

@@ -363,7 +363,7 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
                           value={c.weight || ''}
                           onChange={(e) => patch(c.code, { weight: Number(e.target.value.replace(/\D/g, '')) || 0, estimated: false })}
                           placeholder="0"
-                          className="h-8 w-[7ch] rounded-lg border border-field bg-white px-2 text-right text-xs outline-none focus:border-brand"
+                          className="h-8 w-[7ch] rounded-lg border border-field bg-white px-2 text-right text-xs focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
                         />
                         {' kg'}{c.estimated && ' UT'}
                       </Td>
@@ -421,15 +421,15 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
             {needsBuyer && (
               <Box title="4. Thanh toán" gap="gap-3">
                 <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                  <div><div className="mb-[3px] text-[11px] text-faint">Tiền bò</div><div className="text-[13px] font-medium">{money(cowsMoney)} đ</div></div>
-                  <div><div className="mb-[3px] text-[11px] text-faint">Tổng phải thu</div><div className="text-[13px] font-medium">{money(receivable)} đ</div></div>
+                  <div><div className="mb-[3px] text-[11px] text-muted">Tiền bò</div><div className="text-[13px] font-medium">{money(cowsMoney)} đ</div></div>
+                  <div><div className="mb-[3px] text-[11px] text-muted">Tổng phải thu</div><div className="text-[13px] font-medium">{money(receivable)} đ</div></div>
                 </div>
                 <div className="grid grid-cols-2 gap-3.5">
                   <Field label="Khấu trừ (hao hụt, môi giới)"><MoneyInput value={deduction} onChange={setDeduction} suffix="đ" formatWhileTyping />{deductionInvalid && <span className="text-[11px] text-err-fg">Khấu trừ phải từ 0 đến tiền bò.</span>}</Field>
                   <Field label="Đã thu (đặt cọc)"><MoneyInput value={collected} onChange={setCollected} suffix="đ" formatWhileTyping />{collectedInvalid && <span className="text-[11px] text-err-fg">Đã thu không được vượt tổng phải thu.</span>}</Field>
                 </div>
                 <div>
-                  <div className="mb-[3px] text-[11px] text-faint">Còn phải thu</div>
+                  <div className="mb-[3px] text-[11px] text-muted">Còn phải thu</div>
                   <div className="text-[13px] font-semibold text-warn-fg">{money(remaining)} đ</div>
                 </div>
                 <div className="grid grid-cols-2 gap-3.5">

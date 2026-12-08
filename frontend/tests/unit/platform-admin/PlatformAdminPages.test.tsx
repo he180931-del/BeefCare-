@@ -7,7 +7,6 @@ import { platformAdminApi } from '../../../src/features/platform-admin/api/platf
 import { platformAdminDemoStore } from '../../../src/features/platform-admin/data/platformAdminDemoStore'
 import AdminNoticePage from '../../../src/features/platform-admin/pages/AdminNoticePage'
 import AuditRoutes from '../../../src/features/platform-admin/pages/AuditRoutes'
-import StaffAccessRoutes from '../../../src/features/platform-admin/pages/StaffAccessRoutes'
 import UserAccountRoutes from '../../../src/features/platform-admin/pages/UserAccountRoutes'
 
 const session = (role: Session['role']): Session => ({ role, fullName: 'Vũ Hoàng Nam', email: 'nam.vh@beefcare.vn', farmId: null, farmName: null, logout: async () => {} })
@@ -18,7 +17,6 @@ function renderAt(path: string, role: Session['role'] = 'SA') {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/nen-tang/tai-khoan/*" element={<UserAccountRoutes />} />
-          <Route path="/nen-tang/quyen/*" element={<StaffAccessRoutes />} />
           <Route path="/nen-tang/audit/*" element={<AuditRoutes />} />
           <Route path="/nen-tang/thong-bao" element={<AdminNoticePage />} />
           <Route path="/nen-tang/yeu-cau/*" element={<p>Trang yêu cầu nội bộ</p>} />
@@ -175,68 +173,11 @@ describe('Tài khoản người dùng', () => {
     expect(await screen.findByText('Bạn không có quyền thực hiện thao tác này.')).toBeInTheDocument()
     expect(screen.queryByText('Hồ Văn Tài')).not.toBeInTheDocument()
   })
-})
 
-describe('Quyền nhân viên nền tảng trên SCR-16 (UC9, D33)', () => {
-  it('khung chi tiết SCR-16 đang tạm ẩn nút Quyền nền tảng (SHOW_PLATFORM_ACCESS_BUTTON = false)', async () => {
-    renderAt('/nen-tang/tai-khoan/7')
+  it('chức năng cấp / đổi quyền nền tảng đã bị xóa (D96): không có nút Quyền nền tảng và ?m=access không mở hộp thoại', async () => {
+    renderAt('/nen-tang/tai-khoan/7?m=access')
     expect(await screen.findByRole('button', { name: /Tạm ngưng tài khoản/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Quyền nền tảng/ })).not.toBeInTheDocument()
-  })
-
-  it('popup mở trên SCR-16 bằng ?m=access; cấp quyền CS có lý do 5–500 và hiện MSG-FE03-19', async () => {
-    const user = userEvent.setup()
-    renderAt('/nen-tang/tai-khoan/7?m=access')
-    const dialog = await screen.findByRole('dialog', { name: 'Quyền nhân viên nền tảng' })
-    expect(within(dialog).getByText(/khang\.nm@beefcare\.vn · chưa có vai trò/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/không thể thu hồi hay đổi vai trò của System Admin đang hoạt động cuối cùng/)).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Cấp quyền CS' }))
-    expect(await within(dialog).findByText('Lý do là bắt buộc.')).toBeInTheDocument()
-    await user.type(within(dialog).getByPlaceholderText(/Nhập lý do/), 'abc')
-    await user.click(within(dialog).getByRole('button', { name: 'Cấp quyền CS' }))
-    expect(await within(dialog).findByText(/Lý do cần từ 5 đến 500 ký tự/)).toBeInTheDocument()
-    await user.clear(within(dialog).getByPlaceholderText(/Nhập lý do/))
-    await user.type(within(dialog).getByPlaceholderText(/Nhập lý do/), 'Bổ sung nhân sự hỗ trợ ca chiều')
-    await user.click(within(dialog).getByRole('button', { name: 'Cấp quyền CS' }))
-
-    expect(await screen.findByText('Quyền CS của khang.nm@beefcare.vn đã được cấp.')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  it('link cũ /nen-tang/quyen/{id} mở popup trên SCR-16; thu hồi CS, lịch sử vai trò hiện người làm và lý do', async () => {
-    const user = userEvent.setup()
-    renderAt('/nen-tang/quyen/2?m=access')
-    const dialog = await screen.findByRole('dialog', { name: 'Quyền nhân viên nền tảng' })
-    expect(await within(dialog).findByText(/Quay lại làm việc · Vũ Hoàng Nam/)).toBeInTheDocument()
-    await user.click(within(dialog).getByLabelText('Thu hồi quyền'))
-    await user.type(within(dialog).getByPlaceholderText(/Nhập lý do/), 'Chuyển bộ phận')
-    await user.click(within(dialog).getByRole('button', { name: 'Thu hồi quyền CS' }))
-    expect(await screen.findByText('Quyền CS của ha.pt@beefcare.vn đã được thu hồi.')).toBeInTheDocument()
-  })
-
-  it('tài khoản chưa xác minh / của chính mình chỉ xem lịch sử; hủy khi đã nhập lý do hỏi lại (MSG-COM-14)', async () => {
-    const user = userEvent.setup()
-    const first = renderAt('/nen-tang/tai-khoan/9?m=access')
-    let dialog = await screen.findByRole('dialog', { name: 'Quyền nhân viên nền tảng' })
-    expect(within(dialog).getByText(/Chưa có tài khoản BeefCare cho email này/)).toBeInTheDocument()
-    expect(within(dialog).queryByRole('button', { name: /Cấp quyền/ })).not.toBeInTheDocument()
-    first.unmount()
-
-    const second = renderAt('/nen-tang/tai-khoan/4?m=access')
-    dialog = await screen.findByRole('dialog', { name: 'Quyền nhân viên nền tảng' })
-    expect(within(dialog).getByText('Bạn không thể thay đổi quyền nền tảng của chính mình.')).toBeInTheDocument()
-    expect(await within(dialog).findByText(/Quản trị viên đầu tiên khi triển khai · Hệ thống/)).toBeInTheDocument()
-    second.unmount()
-
-    renderAt('/nen-tang/tai-khoan/3?m=access')
-    dialog = await screen.findByRole('dialog', { name: 'Quyền nhân viên nền tảng' })
-    await user.type(within(dialog).getByPlaceholderText(/Nhập lý do/), 'Đổi nhóm')
-    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }))
-    expect(within(dialog).getByText('Bỏ thông tin đã nhập?')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Tiếp tục nhập' }))
-    expect(within(dialog).getByPlaceholderText(/Nhập lý do/)).toHaveValue('Đổi nhóm')
-    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }))
-    await user.click(within(dialog).getByRole('button', { name: 'Bỏ' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

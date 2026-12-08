@@ -41,11 +41,11 @@ export type MetricTone = 'default' | 'emphasis' | 'err' | 'warn' | 'ok'
 // Bento (docs/BeefCare-Bento-Grid.md §3): xanh đậm = khối nổi bật, đỏ nhạt = lỗi/quá hạn, vàng nhạt = cần chú ý,
 // xanh nhạt = tích cực. Nhãn/dòng phụ #5b6a60 đạt ≥ 4,9:1 trên cả ba nền nhạt (#66756b chỉ 4,2:1 trên nền đỏ nhạt).
 const METRIC_PANEL: Record<MetricTone, { box: string; label: string; value: string; accent: string }> = {
-  default: { box: 'border-field bg-white', label: 'text-label', value: 'text-[#173629]', accent: 'text-[#08734f]' },
+  default: { box: 'border-field bg-white', label: 'text-label', value: 'text-ink-value', accent: 'text-brand' },
   emphasis: { box: 'border-brand-dark bg-brand-dark', label: 'text-side-text', value: 'text-white', accent: 'text-white' },
-  err: { box: 'border-err-bg bg-err-bg', label: 'text-label', value: 'text-[#173629]', accent: 'text-[#08734f]' },
-  warn: { box: 'border-warn-bg bg-warn-bg', label: 'text-label', value: 'text-[#173629]', accent: 'text-[#08734f]' },
-  ok: { box: 'border-ok-bg bg-ok-bg', label: 'text-label', value: 'text-[#173629]', accent: 'text-[#08734f]' },
+  err: { box: 'border-err-bg bg-err-bg', label: 'text-label', value: 'text-ink-value', accent: 'text-brand' },
+  warn: { box: 'border-warn-bg bg-warn-bg', label: 'text-label', value: 'text-ink-value', accent: 'text-brand' },
+  ok: { box: 'border-ok-bg bg-ok-bg', label: 'text-label', value: 'text-ink-value', accent: 'text-brand' },
 }
 
 /**
@@ -55,15 +55,15 @@ const METRIC_PANEL: Record<MetricTone, { box: string; label: string; value: stri
  */
 export function Metric({ label, value, note, sub, dot, compact, warn, link, surface = 'card', tone = 'default' }: { label: ReactNode; value: ReactNode; note?: ReactNode; sub?: ReactNode; dot?: string; compact?: boolean; warn?: boolean; link?: { label: ReactNode; to: string }; surface?: 'card' | 'panel'; tone?: MetricTone }) {
   const panel = surface === 'panel' ? METRIC_PANEL[tone] : undefined
-  const muted = panel?.label ?? 'text-[#66756b]'
-  const accent = panel?.accent ?? 'text-[#08734f]'
+  const muted = panel?.label ?? 'text-metric-muted'
+  const accent = panel?.accent ?? 'text-brand'
   return (
     <div className={cx('flex min-w-0 flex-col gap-1.5 border px-[18px] py-4', panel ? `rounded-2xl ${panel.box}` : 'rounded-md border-edge bg-white')}>
       <div className={cx('flex items-center gap-2 text-xs', muted)}>
         {dot && <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: dot }} />}
         {label}
       </div>
-      <div className={cx('font-bold', compact ? 'text-xl leading-[25px]' : 'text-[28px] leading-[35px]', warn ? 'text-warn-fg' : panel?.value ?? 'text-[#173629]')}>{value}</div>
+      <div className={cx('font-bold', compact ? 'text-xl leading-[25px]' : 'text-[28px] leading-[35px]', warn ? 'text-warn-fg' : panel?.value ?? 'text-ink-value')}>{value}</div>
       {sub && <div className={cx('text-[11px]', muted)}>{sub}</div>}
       {note && <div className={cx('text-[11px] font-bold', accent)}>{note}</div>}
       {/* Thẻ Bento: -my/py mở vùng chạm lên ~44 px (§3) mà không đổi chiều cao thẻ. */}

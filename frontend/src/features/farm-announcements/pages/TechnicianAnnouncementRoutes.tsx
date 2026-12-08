@@ -25,10 +25,10 @@ function TechnicianList() {
       <Segmented value={tab} onChange={(v) => setTab(v as Tab)} className="w-full flex-nowrap [&>button]:min-h-10 [&>button]:flex-1" options={[{ value: 'unread', label: `Chưa đọc (${unread.length})` }, { value: 'all', label: `Tất cả (${received.length})` }]} />
       {shown.length === 0 && <EmptyBlock title={tab === 'unread' ? 'Không có thông báo chưa đọc' : 'Chưa có thông báo'} sub="Thông báo mới từ Quản lý và Chủ trại sẽ hiện ở đây." />}
       {shown.map((a) => (
-        <Link key={a.id} to={`${base}/${a.id}${a.latestVersionId === null ? '' : `?versionId=${a.latestVersionId}`}`} className="flex flex-col gap-1 rounded-2xl border border-field bg-white p-4 text-inherit no-underline active:bg-[#f4f8f5] focus-visible:outline-2 focus-visible:outline-brand">
+        <Link key={a.id} to={`${base}/${a.id}${a.latestVersionId === null ? '' : `?versionId=${a.latestVersionId}`}`} className="flex flex-col gap-1 rounded-2xl border border-field bg-white p-4 text-inherit no-underline active:bg-surface-hover focus-visible:outline-2 focus-visible:outline-brand">
           <span className="flex items-center gap-2">
             {a.unread && <span role="img" aria-label="Chưa đọc" className="size-2 shrink-0 rounded-full bg-brand" />}
-            <span className={`text-[13px] text-[#212121] ${a.unread ? 'font-semibold' : ''}`}>{a.title}</span>
+            <span className={`text-[13px] text-ink-strong ${a.unread ? 'font-semibold' : ''}`}>{a.title}</span>
           </span>
           <span className="text-[11px] text-muted">{[a.authorName, a.versionNo > 1 && `v${a.versionNo}`, a.publishedLabel].filter(Boolean).join(' · ')}</span>
         </Link>
@@ -66,7 +66,7 @@ function TechnicianDetail() {
   return (
     <TechnicianLayout title="Thông báo" back={base}>
       <article className="flex flex-col gap-2 rounded-2xl border border-field bg-white p-4">
-        <h2 className="m-0 text-sm font-semibold text-[#212121]">{selectedVersion?.title ?? a.title}</h2>
+        <h2 className="m-0 text-sm font-semibold text-ink-strong">{selectedVersion?.title ?? a.title}</h2>
         <p className="m-0 text-[11px] text-muted">{`${a.authorName} · ${ROLE_LABEL[a.authorRole]} · ${formatFull(selectedVersion?.publishedTime ?? a.publishedTime!)} · phiên bản ${selectedVersion?.versionNo ?? a.versions[0]?.versionNo ?? 1}`}</p>
         <RichText text={selectedVersion?.body ?? a.body} />
       </article>

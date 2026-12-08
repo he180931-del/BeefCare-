@@ -5,7 +5,7 @@ import { Icon } from '../../../shared/ui'
 import { serviceView } from '../domain/statusViews'
 
 /** Ô nhập thông tin trại theo Bento, với vùng chạm 44 px. */
-export const pageInputCls = 'h-11 w-full min-w-0 rounded-lg border border-field bg-white px-2.5 text-[13px] text-[#212121] outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-chip disabled:text-muted aria-invalid:border-err-fg'
+export const pageInputCls = 'h-11 w-full min-w-0 rounded-lg border border-field bg-white px-2.5 text-[13px] text-ink-strong outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-chip disabled:text-muted aria-invalid:border-err-fg'
 
 export function PageSelect({ children, className = '', ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
@@ -152,7 +152,7 @@ export function farmWorkspaceError(error: unknown, fallback: string) {
 }
 
 export function Banner({ children }: { children: ReactNode }) {
-  return <div role="status" className="rounded-lg bg-[#e8f2fa] px-3 py-2 text-xs text-[#296194]">{children}</div>
+  return <div role="status" className="rounded-lg bg-info-bg px-3 py-2 text-xs text-info-fg">{children}</div>
 }
 
 /** MSG-FE02-03: the Owner works in a farm that is not ACTIVE. */

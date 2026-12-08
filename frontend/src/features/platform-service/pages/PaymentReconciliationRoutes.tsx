@@ -47,9 +47,9 @@ function ReconciliationPage() {
   const filters = useMemo(() => ({ status, bankFrom: from, bankTo: to }), [status, from, to])
   const { list, tiles, payments, selected, candidates } = useReconciliationQueries(filters, selectedId, tick)
 
-  if ((list.loading && !list.data) || (payments.loading && !payments.data)) return <Layout title={TITLE}><LoadingBlock /></Layout>
+  if ((list.loading && !list.data) || (payments.loading && !payments.data)) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
   const failure = list.error ?? payments.error ?? tiles.error
-  if (failure || !list.data || !payments.data) return <Layout title={TITLE}><ErrorBlock message={userFacingError(failure, 'Không tải được dữ liệu đối soát.')} onRetry={() => { list.refetch(); payments.refetch(); tiles.refetch() }} /></Layout>
+  if (failure || !list.data || !payments.data) return <Layout title={TITLE}><ErrorBlock variant="panel" message={userFacingError(failure, 'Không tải được dữ liệu đối soát.')} onRetry={() => { list.refetch(); payments.refetch(); tiles.refetch() }} /></Layout>
 
   const ev = selected.data
   const cands = candidates.data ?? []
@@ -77,10 +77,10 @@ function ReconciliationPage() {
       <PageHeader title={TITLE} sub="Chứng từ ngân hàng chưa khớp luôn được giữ lại để xem xét – mọi quyết định cần lý do và bằng chứng" />
       {message ? <Note tone="ok">{message}</Note> : null}
       <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Metric label="Chứng từ chưa khớp" value={String(tiles.data?.unmatched ?? '—')} note="cần xem xét" warn />
-        <Metric label="Yêu cầu chờ thanh toán" value={String(tiles.data?.pendingRequests ?? '—')} note="Hết hạn sau 24 giờ" />
-        <Metric label="Đang tạm giữ" value={String(tiles.data?.hold ?? '—')} note="Chờ xác minh" />
-        <Metric label="Đã khóa chờ hoàn" value={String(tiles.data?.lockedForReturn ?? '—')} note="Hoàn tiền ngoài hệ thống" />
+        <Metric surface="panel" tone={tiles.data?.unmatched ? 'warn' : 'default'} label="Chứng từ chưa khớp" value={String(tiles.data?.unmatched ?? '—')} note="cần xem xét" warn />
+        <Metric surface="panel" label="Yêu cầu chờ thanh toán" value={String(tiles.data?.pendingRequests ?? '—')} note="Hết hạn sau 24 giờ" />
+        <Metric surface="panel" label="Đang tạm giữ" value={String(tiles.data?.hold ?? '—')} note="Chờ xác minh" />
+        <Metric surface="panel" label="Đã khóa chờ hoàn" value={String(tiles.data?.lockedForReturn ?? '—')} note="Hoàn tiền ngoài hệ thống" />
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented value={tab} onChange={(v) => setTab(v as Tab)} options={[{ value: 'evidence', label: 'Chứng từ ngân hàng' }, { value: 'requests', label: 'Yêu cầu thanh toán' }]} />
@@ -101,8 +101,8 @@ function ReconciliationPage() {
       </div>
 
       {tab === 'requests' ? (
-        <Card>
-          {payments.data.length === 0 ? <EmptyBlock title="Chưa có yêu cầu thanh toán" /> : (
+        <Card variant="panel">
+          {payments.data.length === 0 ? <EmptyBlock variant="panel" title="Chưa có yêu cầu thanh toán" /> : (
             <Table wide>
               <thead><tr><Th>Mã</Th><Th>Trang trại</Th><Th>Thời hạn</Th><Th>Số tiền</Th><Th>Tạo lúc</Th><Th>Hết hạn</Th><Th>Trạng thái</Th><Th>Chứng từ</Th></tr></thead>
               <tbody>
@@ -115,7 +115,7 @@ function ReconciliationPage() {
                     onClick={(event) => activateTableRow(event, () => { setRequestId(p.id); openModal('request') })}
                     onKeyDown={(event) => activateTableRowByKey(event, () => { setRequestId(p.id); openModal('request') })}
                   >
-                    <Td><button type="button" className="inline-flex min-h-6 items-center font-medium text-brand" onClick={() => { setRequestId(p.id); openModal('request') }}>{p.code}</button></Td>
+                    <Td><button type="button" className="inline-flex min-h-8 items-center font-medium text-brand" onClick={() => { setRequestId(p.id); openModal('request') }}>{p.code}</button></Td>
                     <Td>{p.farmName}</Td>
                     <Td>{p.termYears} năm</Td>
                     <Td>{fmtMoney(p.amount)}</Td>
@@ -132,8 +132,8 @@ function ReconciliationPage() {
       ) : (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_456px]">
           <div className="grid content-start gap-4">
-            <Card>
-              {list.data.length === 0 ? <EmptyBlock title="Không có chứng từ phù hợp" sub="Thử đổi trạng thái hoặc khoảng ngày." /> : (
+            <Card variant="panel">
+              {list.data.length === 0 ? <EmptyBlock variant="panel" title="Không có chứng từ phù hợp" sub="Thử đổi trạng thái hoặc khoảng ngày." /> : (
                 <Table stack={false}>
                   <thead><tr><Th>Giao dịch</Th><Th>Số tiền</Th><Th>Nội dung CK</Th><Th>Ngân hàng ghi</Th><Th>Khớp</Th></tr></thead>
                   <tbody>
@@ -143,11 +143,11 @@ function ReconciliationPage() {
                         tabIndex={0}
                         aria-label={`Mở chứng từ ${maskTransaction(e.transactionId)}`}
                         aria-selected={e.id === selectedId}
-                        className={`${interactiveRowClass} ${e.id === selectedId ? 'bg-[#eef4ef]' : ''}`}
+                        className={`${interactiveRowClass} ${e.id === selectedId ? 'bg-surface-soft' : ''}`}
                         onClick={(event) => activateTableRow(event, () => select(e.id))}
                         onKeyDown={(event) => activateTableRowByKey(event, () => select(e.id))}
                       >
-                        <Td><button type="button" className="inline-flex min-h-6 items-center whitespace-nowrap font-semibold text-brand" onClick={() => select(e.id)}>{maskTransaction(e.transactionId)}</button></Td>
+                        <Td><button type="button" className="inline-flex min-h-8 items-center whitespace-nowrap font-semibold text-brand" onClick={() => select(e.id)}>{maskTransaction(e.transactionId)}</button></Td>
                         <Td><span className="whitespace-nowrap">{fmtMoney(e.amount)}</span></Td>
                         <Td>{e.content}</Td>
                         <Td>{fmtShort(e.bankPaidAt)}</Td>
@@ -165,7 +165,7 @@ function ReconciliationPage() {
               ev={ev} cand={cand} decision={decision} setDecision={setDecision} reason={reason} setReason={setReason} reasonError={reasonError} canAct={canAct}
               onPrimary={primary} onLock={() => openModal('lock')} onLocked={() => openModal('locked')}
             />
-          ) : <LoadingBlock />}
+          ) : <LoadingBlock variant="panel" />}
           {ev ? (
             <div className="xl:col-span-2">
               <EvidenceTrack ev={ev} candidates={cands} cand={cand} explicit={explicit} payments={payments.data} canAct={canAct} onChoose={setChosenId} onPick={() => openModal('pick')} onHistory={() => openModal('history')} />

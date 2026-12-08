@@ -83,8 +83,8 @@ export default function TechnicianDesktopHomePage() {
               {unread.data?.length ? (
                 <div className="flex flex-col gap-2.5">
                   {unread.data.map((announcement) => (
-                    <Link key={announcement.id} to={`/thong-bao/${announcement.id}`} className="flex flex-col gap-0.5 rounded-xl border border-field bg-page p-3 text-inherit no-underline hover:bg-[#eef4ef]">
-                      <span className="text-[13px] font-semibold text-[#212121]">{announcement.title}</span>
+                    <Link key={announcement.id} to={`/thong-bao/${announcement.id}`} className="flex flex-col gap-0.5 rounded-xl border border-field bg-page p-3 text-inherit no-underline hover:bg-surface-soft">
+                      <span className="text-[13px] font-semibold text-ink-strong">{announcement.title}</span>
                       <span className="text-[11px] text-muted">{`${announcement.authorName} · ${announcement.publishedLabel}`}</span>
                     </Link>
                   ))}
@@ -115,7 +115,7 @@ export default function TechnicianDesktopHomePage() {
               title="Khẩu phần hôm nay"
               actions={<Link to="/thuc-an/hom-nay" className="text-xs font-semibold text-brand no-underline hover:underline">Xem khẩu phần</Link>}
             >
-              <p className="m-0 text-[13px] text-[#212121]">
+              <p className="m-0 text-[13px] text-ink-strong">
                 {unrecordedFeedings ? `${unrecordedFeedings} bữa ăn chưa ghi` : 'Không có bữa ăn chưa ghi.'}
               </p>
               <div>

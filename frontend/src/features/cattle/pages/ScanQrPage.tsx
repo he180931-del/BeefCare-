@@ -169,7 +169,7 @@ function Found({ outcome, onOpen, onReset }: { outcome: Extract<ScanOutcome, { k
     // Bento (Figma Tab 16/18 ⑤b): thẻ kết quả bo 16 px, nút chạm cao 44 px.
     <div className="flex flex-col gap-2.5 rounded-2xl border border-field bg-white p-4">
       <div className="text-[11px] font-semibold text-brand">Đã nhận diện</div>
-      <div className="text-base font-semibold text-[#212121]">{cow.code}{cow.name ? ` · “${cow.name}”` : ''}</div>
+      <div className="text-base font-semibold text-ink-strong">{cow.code}{cow.name ? ` · “${cow.name}”` : ''}</div>
       <div className="text-xs text-muted">{[cow.tag ? `Số tai ${cow.tag}` : 'Gắn tai sau', cow.breed, cow.sex, cow.ageLong, cow.barn && `Chuồng ${cow.barn}`].filter(Boolean).join(' · ')}</div>
       <div className="flex flex-wrap gap-1.5">
         {active ? <Chip tone="ok" icon="circle-check">Đang nuôi</Chip> : <Chip tone={cow.status === 'VOIDED' ? 'err' : 'grey'}>{cow.status === 'VOIDED' ? 'Nhập nhầm – đã hủy' : cow.exitStatusLabel ?? (cow.status === 'EXIT_PENDING' ? 'Chờ xuất đàn' : 'Đã xuất đàn')}</Chip>}

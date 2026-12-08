@@ -111,7 +111,7 @@ export function ResetPasswordPage({ client }: { client: AuthClient }) {
     } finally { setBusy(false) }
   }
 
-  if (checking) return <AuthShell align="start" title="Đặt mật khẩu mới" description="Đang kiểm tra liên kết đặt lại mật khẩu…"><div className="animate-pulse rounded-xl bg-[#eef4ef] p-8 text-center text-sm text-subtle">Đang xác minh liên kết</div></AuthShell>
+  if (checking) return <AuthShell align="start" title="Đặt mật khẩu mới" description="Đang kiểm tra liên kết đặt lại mật khẩu…"><div className="animate-pulse motion-reduce:animate-none rounded-xl bg-surface-soft p-8 text-center text-sm text-subtle">Đang xác minh liên kết</div></AuthShell>
   if (checkError) return <AuthShell align="start" title="Chưa kiểm tra được liên kết" description="Kết nối máy chủ đang gặp sự cố." alert={<Alert>{checkError}</Alert>} footer={backToSignIn}><button type="button" className={primaryButtonClass} onClick={() => void checkLink()}>Thử lại</button></AuthShell>
   if (!validation?.valid) return <InvalidLinkPage email={initialEmail} />
 

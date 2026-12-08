@@ -173,7 +173,7 @@ export default function FeedConsumptionReportPage() {
                 </div>
               </Card>
               <Card variant="panel" title="Cách tính">
-                <ul className="m-0 flex list-none flex-col gap-2 p-0 text-xs text-[#183528]"><li>Chi phí = lượng thực tế đã ghi trong nhật ký × giá nhập bình quân gia quyền của thức ăn tại thời điểm ghi.</li><li>Số con TB = trung bình số con có mặt mỗi ngày trong kỳ (theo phân chuồng).</li><li>So với khẩu phần = (thực tế − kế hoạch) ÷ kế hoạch của các cữ đã ghi.</li><li>Hao hụt từ điều chỉnh kho được theo dõi riêng, không tính vào chi phí theo nhóm đàn.</li></ul>
+                <ul className="m-0 flex list-none flex-col gap-2 p-0 text-xs text-ink"><li>Chi phí = lượng thực tế đã ghi trong nhật ký × giá nhập bình quân gia quyền của thức ăn tại thời điểm ghi.</li><li>Số con TB = trung bình số con có mặt mỗi ngày trong kỳ (theo phân chuồng).</li><li>So với khẩu phần = (thực tế − kế hoạch) ÷ kế hoạch của các cữ đã ghi.</li><li>Hao hụt từ điều chỉnh kho được theo dõi riêng, không tính vào chi phí theo nhóm đàn.</li></ul>
               </Card>
             </div>
           )}

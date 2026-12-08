@@ -28,7 +28,7 @@ export default function EvidencePanel({ ev, cand, decision, setDecision, reason,
   const disabled = !canAct || frozen
   const tone = ev.lockedForReturn ? 'err' : ev.reviewStatus === 'TO_REVIEW' ? 'warn' : ev.reviewStatus === 'REJECTED' ? 'err' : ev.reviewStatus === 'HOLD' ? 'info' : 'ok'
   return (
-    <Card title="Xem xét chứng từ" sub="SePay · nguồn đã xác thực, chỉ đọc" actions={<Badge tone={tone}>{evidenceStatusLabel(ev)}</Badge>}>
+    <Card variant="panel" title="Xem xét chứng từ" sub="SePay · nguồn đã xác thực, chỉ đọc" actions={<Badge tone={tone}>{evidenceStatusLabel(ev)}</Badge>}>
       <Info cols={2} items={[
         ['Mã giao dịch', ev.transactionId],
         ['Số tiền · chiều', `${fmtMoney(ev.amount)} đ · ${ev.direction === 'IN' ? 'tiền vào' : 'tiền ra'}`],

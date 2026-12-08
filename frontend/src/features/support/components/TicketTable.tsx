@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { Table, Td, Th } from '../../../shared/ui'
+import { activateTableRow, activateTableRowByKey, interactiveRowClass, Table, Td, Th } from '../../../shared/ui'
 import { formatDayTime } from '../domain/format'
 import { categoryLabel, shortFarmName } from '../domain/ticketRules'
 import type { Ticket } from '../types'
@@ -21,7 +21,13 @@ export function TicketTable({ items }: { items: Ticket[] }) {
       </thead>
       <tbody>
         {items.map((t) => (
-          <tr key={t.id} onClick={() => navigate(`/ho-tro/${t.id}`)} className="cursor-pointer hover:bg-page">
+          <tr
+            key={t.id}
+            tabIndex={0}
+            onClick={(event) => activateTableRow(event, () => navigate(`/ho-tro/${t.id}`))}
+            onKeyDown={(event) => activateTableRowByKey(event, () => navigate(`/ho-tro/${t.id}`))}
+            className={interactiveRowClass}
+          >
             <Td className="whitespace-nowrap font-medium">
               <Link to={`/ho-tro/${t.id}`} onClick={(e) => e.stopPropagation()} className="text-ink hover:underline focus-visible:outline-2 focus-visible:outline-brand">
                 {t.code}

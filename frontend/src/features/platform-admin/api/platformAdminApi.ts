@@ -5,8 +5,8 @@ import { backendTransport, type BackendTransport } from '../../../shared/api/bac
 import type { PlatformAdminDemoStore } from '../data/platformAdminDemoStore'
 import { AUDIT_TARGET_TYPE_VALUES, MSG, PlatformAdminError, auditActorQuery, defaultAuditRange, platformDay } from '../domain/platformRules'
 import type {
-  AccessHistoryItem, AccountChange, AccountDetail, AccountFilters, AccountListItem, AccountStatusAction, AuditActionOption, AuditActor, AuditDetail, NotificationOpenResult, NotificationView,
-  AuditFilters, AuditRow, FarmRole, PageResult, PlatformAccessChange, PlatformAccessOperation, PlatformAccessStatus, PlatformRole, SignInMethod,
+  AccountChange, AccountDetail, AccountFilters, AccountListItem, AccountStatusAction, AuditActionOption, AuditActor, AuditDetail, NotificationOpenResult, NotificationView,
+  AuditFilters, AuditRow, FarmRole, PageResult, PlatformAccessStatus, PlatformRole, SignInMethod,
 } from '../types'
 import { demo } from '../../../demo/demoModules'
 import { lazyObject } from '../../../shared/lib/lazyObject'
@@ -56,7 +56,6 @@ const signInMethods = ['PASSWORD', 'GOOGLE'] as const satisfies readonly SignInM
 const noticeCategories = ['SUPPORT'] as const
 const noticeTargets = ['INTERNAL_REQUEST'] as const
 const statusActions = ['SUSPEND', 'RESTORE'] as const satisfies readonly AccountStatusAction[]
-const accessOperations = ['GRANT', 'CHANGE', 'REVOKE', 'RESTORE'] as const satisfies readonly PlatformAccessOperation[]
 
 /** SCR-46 SA inbox: only a support notice for an internal request belongs on this screen. */
 function supportRequestNotification(value: unknown): NotificationView {
@@ -92,17 +91,12 @@ export function accountListItem(value: unknown): AccountListItem {
   }
 }
 
-/** A10 (D31): the account detail of SCR-16; also the response of suspend / restore / platform access. */
+/** A10 (D31, D96): the account detail of SCR-16; also the response of suspend / restore. */
 export function accountDetail(value: unknown): AccountDetail {
   const row = asRecord(value)
-  const accessVersion = row.platformAccessVersion
-  if (accessVersion !== null && accessVersion !== undefined && !(typeof accessVersion === 'number' && Number.isSafeInteger(accessVersion))) {
-    throw invalid('phiên bản quyền nền tảng')
-  }
   if (!Array.isArray(row.ownedFarms) || row.ownedFarms.some((name) => typeof name !== 'string')) throw invalid('danh sách trại sở hữu')
   return {
     ...accountListItem(value),
-    platformAccessVersion: typeof accessVersion === 'number' ? accessVersion : null,
     signInMethods: oneOfList(row.signInMethods, signInMethods, 'cách đăng nhập'),
     createdAt: requiredText(row.createdAt, 'thời điểm tạo tài khoản'),
     lastSignInAt: nullableText(row.lastSignInAt, 'thời điểm đăng nhập cuối'),
@@ -111,34 +105,8 @@ export function accountDetail(value: unknown): AccountDetail {
     ownedFarms: row.ownedFarms as string[],
     version: requiredCount(row.version, 'phiên bản tài khoản'),
     actions: oneOfList(row.actions, statusActions, 'thao tác tài khoản'),
-    accessActions: oneOfList(row.accessActions, accessOperations, 'thao tác quyền nền tảng'),
   }
 }
-
-/** A11 row (D33): every field is checked; a missing one is an error. Rows copied from the old audit may have no actor. */
-export function accessHistoryItem(value: unknown): AccessHistoryItem {
-  const row = asRecord(value)
-  return {
-    id: requiredId(row.id, 'mã lịch sử'),
-    action: requiredOneOf(row.action, accessOperations, 'hành động quyền nền tảng'),
-    roleBefore: nullableOneOf(row.roleBefore, platformRoles, 'vai trò trước'),
-    statusBefore: nullableOneOf(row.statusBefore, accessStatuses, 'trạng thái trước'),
-    roleAfter: requiredOneOf(row.roleAfter, platformRoles, 'vai trò sau'),
-    statusAfter: requiredOneOf(row.statusAfter, accessStatuses, 'trạng thái sau'),
-    reason: requiredText(row.reason, 'lý do'),
-    byName: nullableText(row.byName, 'người thực hiện'),
-    byEmail: nullableText(row.byEmail, 'email người thực hiện'),
-    at: requiredText(row.at, 'thời điểm'),
-  }
-}
-
-/** A13 body (D33): the trimmed reason, the role only for GRANT / CHANGE, and the platform access version shown in A10. */
-export const accessBody = ({ operation, role, reason, expectedVersion }: PlatformAccessChange) => ({
-  operation,
-  ...(operation === 'GRANT' || operation === 'CHANGE' ? { role } : {}),
-  reason: reason.trim(),
-  version: expectedVersion,
-})
 
 /** A9 envelope `{items, total, page (from 0), size}` → the page shape of the screen (page from 1). */
 export function accountPage(value: unknown): PageResult<AccountListItem> {
@@ -267,13 +235,6 @@ export function createPlatformAdminApi({ mode, farmId, transport, store }: { mod
       if (mode !== 'backend') return store.getAccount(id)
       return accountDetail(await transport.get(`${ACCOUNTS_PATH}/${requiredId(id, 'mã tài khoản')}`))
     },
-    // A11 GET /api/platform/accounts/{id}/history (UC-FE03-09, D33): lịch sử vai trò, mới nhất trước
-    async accountHistory(id: number): Promise<AccessHistoryItem[]> {
-      if (mode !== 'backend') return store.accountHistory(id)
-      const rows = await transport.get(`${ACCOUNTS_PATH}/${requiredId(id, 'mã tài khoản')}/history`)
-      if (!Array.isArray(rows)) throw invalid('lịch sử vai trò')
-      return rows.map(accessHistoryItem)
-    },
     // A12 POST /api/platform/accounts/{id}/suspend (UC-FE03-08, D32): {reason, version} + Idempotency-Key → A10
     async suspendAccount(id: number, command: AccountChange, key?: string): Promise<AccountDetail> {
       if (mode !== 'backend') return store.suspendAccount(id, command)
@@ -283,11 +244,6 @@ export function createPlatformAdminApi({ mode, farmId, transport, store }: { mod
     async restoreAccount(id: number, command: AccountChange, key?: string): Promise<AccountDetail> {
       if (mode !== 'backend') return store.restoreAccount(id, command)
       return accountDetail(await transport.command(`${ACCOUNTS_PATH}/${requiredId(id, 'mã tài khoản')}/restore`, statusBody(command), { key }))
-    },
-    // A13 POST /api/platform/accounts/{id}/platform-access (UC-FE03-09, D33): {operation, role?, reason, version} + Idempotency-Key → A10
-    async changePlatformAccess(id: number, command: PlatformAccessChange, key?: string): Promise<AccountDetail> {
-      if (mode !== 'backend') return store.changePlatformAccess(id, command)
-      return accountDetail(await transport.command(`${ACCOUNTS_PATH}/${requiredId(id, 'mã tài khoản')}/platform-access`, accessBody(command), { key }))
     },
 
     // A1 GET /api/platform/audit ?from,to,actor|system,action,targetType,dir,page,size (UC-FE17-01, D34)

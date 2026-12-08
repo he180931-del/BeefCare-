@@ -57,18 +57,18 @@ function NoticeContent() {
       </div>
       {banner && <Note tone="err"><span role="alert">{banner}</span></Note>}
 
-      {loading && !data && <LoadingBlock />}
-      {error != null && <ErrorBlock message={userFacingError(error, 'Không tải được thông báo.')} onRetry={refetch} />}
+      {loading && !data && <LoadingBlock variant="panel" />}
+      {error != null && <ErrorBlock variant="panel" message={userFacingError(error, 'Không tải được thông báo.')} onRetry={refetch} />}
       {data && !error && shown.length === 0 && (
-        <EmptyBlock title={tab === 'unread' ? 'Không còn thông báo chưa đọc' : 'Chưa có thông báo'} sub="Yêu cầu nội bộ do nhân viên hỗ trợ giao cho bạn sẽ hiện ở đây." />
+        <EmptyBlock variant="panel" title={tab === 'unread' ? 'Không còn thông báo chưa đọc' : 'Chưa có thông báo'} sub="Yêu cầu nội bộ do nhân viên hỗ trợ giao cho bạn sẽ hiện ở đây." />
       )}
       {data && !error && shown.length > 0 && (
-        <Card>
+        <Card variant="panel">
           <ul className="m-0 flex list-none flex-col p-0">
             {shown.map((n) => {
               const isUnread = !n.readTime
               return (
-                <li key={n.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-rule px-1 py-3 last:border-b-0 ${isUnread ? 'bg-[#eef4ef]' : ''}`}>
+                <li key={n.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-rule px-1 py-3 last:border-b-0 ${isUnread ? 'bg-surface-soft' : ''}`}>
                   <span aria-label={isUnread ? 'Chưa đọc' : undefined} className={`size-2 shrink-0 rounded-full ${isUnread ? 'bg-brand' : 'bg-transparent'}`} />
                   <div className="min-w-0 flex-1 basis-64">
                     <div className={`text-[13px] text-ink ${isUnread ? 'font-semibold' : 'font-medium'}`}>{n.title}</div>

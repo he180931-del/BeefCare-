@@ -46,12 +46,12 @@ function EvidencePanel({ id, refresh, onDone, onStale }: { id: number; refresh: 
   const result = usePaymentReadEvidence(id, refresh)
   // What the PM was typing when the evidence changed meanwhile (MSG-COM-05); restored into the reloaded form.
   const draft = useRef<ActionDraft | null>(null)
-  if (result.loading && !result.data) return <LoadingBlock />
-  if (result.error || !result.data) return <ErrorBlock message={userFacingError(result.error, 'Không tải được chứng từ.')} onRetry={result.refetch} />
+  if (result.loading && !result.data) return <LoadingBlock variant="panel" />
+  if (result.error || !result.data) return <ErrorBlock variant="panel" message={userFacingError(result.error, 'Không tải được chứng từ.')} onRetry={result.refetch} />
   const [e, candidates] = result.data
   const r = e.summary
-  return <section aria-label="Chi tiết chứng từ">
-    <Card title="Chi tiết chứng từ" actions={<Badge tone={reviewTone(r.reviewStatus)}>{REVIEW_TEXT[r.reviewStatus]}</Badge>}>
+  return <div>
+    <Card variant="panel" title="Chi tiết chứng từ" actions={<Badge tone={reviewTone(r.reviewStatus)}>{REVIEW_TEXT[r.reviewStatus]}</Badge>}>
       <Info cols={2} items={[
         ['Nhà cung cấp', r.provider], ['Môi trường', r.environment], ['Namespace tài khoản', r.accountNamespace],
         ['Mã giao dịch', e.transactionId], ['Ngân hàng', e.bank ?? '—'], ['Tài khoản nhận', e.receivingAccount ?? '—'],
@@ -61,9 +61,9 @@ function EvidencePanel({ id, refresh, onDone, onStale }: { id: number; refresh: 
         ['Ngân hàng ghi nhận', fmtSeconds(r.bankPaidAt)], ['Hệ thống nhận lần đầu', fmtSeconds(e.firstReceivedAt)],
         ['Kết quả khớp', MATCH_TEXT[r.matchResult]], ['Lý do đã ghi nhận', reasonText(r.reviewReason) ?? '—'],
       ]} />
-      {r.paymentId && <Link className="mt-3 inline-flex min-h-6 items-center font-semibold text-brand underline" to={paymentLink(r.paymentId)}>Xem thanh toán {r.paymentCode}</Link>}
+      {r.paymentId && <Link className="mt-3 inline-flex min-h-8 items-center font-semibold text-brand underline" to={paymentLink(r.paymentId)}>Xem thanh toán {r.paymentCode}</Link>}
     </Card>
-    <div className="mt-4"><Card title="Lịch sử xử lý">
+    <div className="mt-4"><Card variant="panel" title="Lịch sử xử lý">
       {e.history.length === 0 ? <p className="text-sm text-muted">Chưa có lịch sử xử lý.</p> : (
         // A list, not a three-column table: in the 440 px panel the columns wrapped nearly every word.
         <ol aria-label="Lịch sử xử lý" className="m-0 flex list-none flex-col gap-2 p-0">
@@ -84,7 +84,7 @@ function EvidencePanel({ id, refresh, onDone, onStale }: { id: number; refresh: 
     {/* The form restarts on each new version: a saved change starts empty, a stale reload keeps the PM's draft. */}
     <EvidenceActions key={`${r.id}-${r.version}`} detail={e} candidates={candidates} draft={draft.current} paymentHref={paymentLink}
       onDone={(message) => { draft.current = null; onDone(message) }} onStale={(message, kept) => { draft.current = kept; onStale(message) }} />
-  </section>
+  </div>
 }
 
 function PaymentDetail({ id }: { id: number | null }) {
@@ -93,17 +93,17 @@ function PaymentDetail({ id }: { id: number | null }) {
   return <Layout title={TITLE}>
     <PageHeader title="Chi tiết thanh toán"><Button onClick={result.refetch}>Làm mới</Button></PageHeader>
     <section aria-label="Chi tiết thanh toán">
-      {result.loading && !p ? <LoadingBlock /> : result.error || !p ? <ErrorBlock message={userFacingError(result.error, 'Không tải được thanh toán.')} onRetry={result.refetch} /> :
-        <Card title={p.quoteRef} sub={p.farmName}><Info cols={2} items={[
+      {result.loading && !p ? <LoadingBlock variant="panel" /> : result.error || !p ? <ErrorBlock variant="panel" message={userFacingError(result.error, 'Không tải được thanh toán.')} onRetry={result.refetch} /> :
+        <Card variant="panel" title={p.quoteRef} sub={p.farmName}><Info cols={2} items={[
           ['Trạng thái', PAYMENT_STATE_LABEL[p.state]], ['Kỳ hạn', `${p.termYears} năm`], ['Số tiền', fmtVnd(p.amount)], ['Phiên bản giá', `v${p.priceVersionId}`],
           ['Tạo lúc', fmtSeconds(p.requestedAt)], ['Hết hạn lúc', fmtSeconds(p.expiresAt)], ['Người tạo yêu cầu', p.requestedByEmail ?? '—'],
           ['Ngân hàng ghi nhận', fmtSeconds(p.bankPaidAt)], ['Hệ thống nhận giao dịch', fmtSeconds(p.receivedAt)], ['Xác nhận lúc', fmtSeconds(p.confirmedAt)],
           ['Nguồn xác nhận', p.confirmationSource === null ? '—' : CONFIRMATION_SOURCE_TEXT[p.confirmationSource] ?? p.confirmationSource], ['Biên lai', p.receiptCode ?? '—'],
           ['Kỳ đã mua', p.purchasedStart && p.purchasedEnd ? `${fmtDate(p.purchasedStart)} → ${fmtEndDate(p.purchasedEnd)}` : '—'],
           ...(p.cancelledAt ? [['Owner hủy lúc', fmtSeconds(p.cancelledAt)] as [string, string], ['Lý do hủy', p.cancelReason ?? '—'] as [string, string]] : []),
-        ]} />{p.evidenceId && <Link className="mt-4 inline-flex min-h-6 items-center text-brand underline" to={`/nen-tang/thanh-toan?evidenceId=${p.evidenceId}`}>Xem chứng từ ngân hàng</Link>}</Card>}
+        ]} />{p.evidenceId && <Link className="mt-4 inline-flex min-h-8 items-center text-brand underline" to={`/nen-tang/thanh-toan?evidenceId=${p.evidenceId}`}>Xem chứng từ ngân hàng</Link>}</Card>}
     </section>
-    <Link className="mt-4 inline-flex min-h-6 items-center font-semibold text-brand underline" to="/nen-tang/thanh-toan">Quay lại danh sách thanh toán</Link>
+    <Link className="mt-4 inline-flex min-h-8 items-center font-semibold text-brand underline" to="/nen-tang/thanh-toan">Quay lại danh sách thanh toán</Link>
   </Layout>
 }
 
@@ -115,10 +115,10 @@ function EvidenceList({ filters, refresh, selected, choose, preview, changePage,
   useEffect(() => {
     if (data && data.page > 0 && data.page >= Math.max(1, Math.ceil(data.total / 20))) clampPage(Math.max(0, Math.ceil(data.total / 20) - 1))
   }, [data])
-  if (error) return <ErrorBlock message={userFacingError(error, 'Không tải được chứng từ.')} onRetry={reload} />
-  if (!data) return <LoadingBlock />
+  if (error) return <ErrorBlock variant="panel" message={userFacingError(error, 'Không tải được chứng từ.')} onRetry={reload} />
+  if (!data) return <LoadingBlock variant="panel" />
   return <div aria-busy={loading}>
-    <Card>{data.items.length === 0 ? <EmptyBlock title="Không có chứng từ phù hợp" action={<Button onClick={() => changePage(-1)}>Xóa bộ lọc</Button>} /> :
+    <Card variant="panel">{data.items.length === 0 ? <EmptyBlock variant="panel" title="Không có chứng từ phù hợp" action={<Button onClick={() => changePage(-1)}>Xóa bộ lọc</Button>} /> :
       <Table stack={false}><caption className="sr-only">Chứng từ ngân hàng</caption>
         <thead><tr><Th>Giao dịch</Th><Th>Số tiền / Nội dung</Th><Th>Ngân hàng ghi nhận</Th><Th>Trạng thái / Kết quả khớp</Th></tr></thead>
         <tbody>{data.items.map((e) => <tr
@@ -126,11 +126,11 @@ function EvidenceList({ filters, refresh, selected, choose, preview, changePage,
           tabIndex={0}
           aria-label={`Mở chứng từ ${e.maskedTransactionId}`}
           aria-selected={selected === e.id}
-          className={`${interactiveRowClass} ${selected === e.id ? 'bg-[#eef4ef]' : ''}`}
+          className={`${interactiveRowClass} ${selected === e.id ? 'bg-surface-soft' : ''}`}
           onClick={(event) => activateTableRow(event, () => choose(e.id))}
           onKeyDown={(event) => activateTableRowByKey(event, () => choose(e.id))}
         >
-          <Td><button type="button" className="inline-flex min-h-6 items-center font-semibold text-brand underline" aria-current={selected === e.id ? 'true' : undefined} onClick={() => choose(e.id)}>{e.maskedTransactionId}</button></Td>
+          <Td><button type="button" className="inline-flex min-h-8 items-center font-semibold text-brand underline" aria-current={selected === e.id ? 'true' : undefined} onClick={() => choose(e.id)}>{e.maskedTransactionId}</button></Td>
           <Td>{fmtVnd(e.amount)}<div>{e.content ?? '—'}</div></Td><Td>{fmtSeconds(e.bankPaidAt)}</Td><Td><Badge tone={reviewTone(e.reviewStatus)}>{REVIEW_TEXT[e.reviewStatus]}</Badge><div>{MATCH_TEXT[e.matchResult]}</div></Td>
         </tr>)}</tbody></Table>}
     </Card>
@@ -149,9 +149,9 @@ function PaymentList({ filters, refresh, changePage, reload }: { filters: Paymen
   const navigate = useNavigate()
   const { data, loading, error } = usePaymentReadPayment(filters, refresh)
   useEffect(() => { if (data && data.page > 0 && data.page >= Math.max(1, Math.ceil(data.total / 20))) changePage(Math.max(0, Math.ceil(data.total / 20) - 1)) }, [data])
-  if (error) return <ErrorBlock message={userFacingError(error, 'Không tải được yêu cầu thanh toán.')} onRetry={reload} />
-  if (!data) return <LoadingBlock />
-  return <div aria-busy={loading}><Card>{data.items.length === 0 ? <EmptyBlock title="Không có yêu cầu thanh toán phù hợp" action={<Button onClick={() => changePage(-1)}>Xóa bộ lọc</Button>} /> :
+  if (error) return <ErrorBlock variant="panel" message={userFacingError(error, 'Không tải được yêu cầu thanh toán.')} onRetry={reload} />
+  if (!data) return <LoadingBlock variant="panel" />
+  return <div aria-busy={loading}><Card variant="panel">{data.items.length === 0 ? <EmptyBlock variant="panel" title="Không có yêu cầu thanh toán phù hợp" action={<Button onClick={() => changePage(-1)}>Xóa bộ lọc</Button>} /> :
     <Table stack={false}><caption className="sr-only">Yêu cầu thanh toán</caption><thead><tr><Th>Mã / Trại</Th><Th>Kỳ hạn / Số tiền</Th><Th>Tạo lúc / Hết hạn</Th><Th>Trạng thái</Th><Th>Chứng từ</Th></tr></thead>
       <tbody>{data.items.map((p) => <tr
         key={p.id}
@@ -160,7 +160,7 @@ function PaymentList({ filters, refresh, changePage, reload }: { filters: Paymen
         className={interactiveRowClass}
         onClick={(event) => activateTableRow(event, () => navigate(paymentLink(p.id)))}
         onKeyDown={(event) => activateTableRowByKey(event, () => navigate(paymentLink(p.id)))}
-      ><Td><Link className="inline-flex min-h-6 items-center font-semibold text-brand underline" to={paymentLink(p.id)}>{p.quoteRef}</Link><div>{p.farmName}</div></Td>
+      ><Td><Link className="inline-flex min-h-8 items-center font-semibold text-brand underline" to={paymentLink(p.id)}>{p.quoteRef}</Link><div>{p.farmName}</div></Td>
         <Td>{p.termYears} năm<div>{fmtVnd(p.amount)}</div></Td><Td>{fmtSeconds(p.requestedAt)}<div>{fmtSeconds(p.expiresAt)}</div></Td><Td><Badge tone={PAYMENT_STATE_TONE[p.state]}>{PAYMENT_STATE_LABEL[p.state]}</Badge></Td>
         <Td>{p.evidenceId ? <Link className="text-brand underline" to={`/nen-tang/thanh-toan?evidenceId=${p.evidenceId}`}>Xem chứng từ</Link> : '—'}</Td></tr>)}</tbody></Table>}</Card>
     {data.total > 0 && <div className="mt-3"><Pagination page={data.page + 1} pageCount={Math.ceil(data.total / 20)} onChange={(p) => changePage(p - 1)} summary={`Hiển thị ${data.page * 20 + 1}–${data.page * 20 + data.items.length} trong ${data.total} yêu cầu`} /></div>}
@@ -208,11 +208,11 @@ function Workbench({ account }: { account: string }) {
   const switchTab = (value: string) => { setTab(value as Tab); if (value === 'requests') setParams({}, { replace: true }) }
   return <Layout title={TITLE}>
     <PageHeader title={TITLE} sub="Yêu cầu thanh toán và chứng từ ngân hàng"><Button onClick={reload}>Làm mới</Button></PageHeader>
-    {tiles.error ? <ErrorBlock message={userFacingError(tiles.error, 'Không tải được tổng hợp.')} onRetry={tiles.refetch} /> :
+    {tiles.error ? <ErrorBlock variant="panel" message={userFacingError(tiles.error, 'Không tải được tổng hợp.')} onRetry={tiles.refetch} /> :
       <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Metric label="Yêu cầu chờ thanh toán" value={tiles.data?.pendingRequests ?? '—'} note="Còn hiệu lực" />
-        <Metric label="Chứng từ cần xem" value={tiles.data?.evidenceToReview ?? '—'} />
-        <Metric label="Đang tạm giữ" value={tiles.data?.hold ?? '—'} /><Metric label="Khóa hoàn trả" value={tiles.data?.lockedForReturn ?? '—'} />
+        <Metric surface="panel" label="Yêu cầu chờ thanh toán" value={tiles.data?.pendingRequests ?? '—'} note="Còn hiệu lực" />
+        <Metric surface="panel" label="Chứng từ cần xem" value={tiles.data?.evidenceToReview ?? '—'} />
+        <Metric surface="panel" label="Đang tạm giữ" value={tiles.data?.hold ?? '—'} /><Metric surface="panel" label="Khóa hoàn trả" value={tiles.data?.lockedForReturn ?? '—'} />
       </div>}
     {notice && (notice.tone === 'ok'
       ? <div role="status" aria-label="Kết quả thao tác" className="mb-4"><Note tone="ok">{notice.text}</Note></div>

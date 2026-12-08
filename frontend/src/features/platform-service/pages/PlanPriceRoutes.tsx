@@ -150,8 +150,8 @@ export default function PlanPriceRoutes() {
     finally { sending.current = false; setBusy(false) }
   }
 
-  if (query.error && !data) return <Layout title={TITLE}><ErrorBlock message={priceError(query.error)} onRetry={query.refetch} /></Layout>
-  if (!data || !draft) return <Layout title={TITLE}><LoadingBlock /></Layout>
+  if (query.error && !data) return <Layout title={TITLE}><ErrorBlock variant="panel" message={priceError(query.error)} onRetry={query.refetch} /></Layout>
+  if (!data || !draft) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
   const current = data.current
   const fieldError = (field: keyof PriceDraft) => error && errorField === field && !confirming ? <p role="alert" className="text-sm text-err-fg">{error}</p> : null
   return <Layout title={TITLE}>
@@ -161,13 +161,13 @@ export default function PlanPriceRoutes() {
     {message ? <p role="status" className="mb-3 rounded-md bg-ok-bg p-3 text-sm text-ok-fg">{message}</p> : null}
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
       <div className="grid min-w-0 content-start gap-4">
-        <Card title={`Bảng giá hiện hành${current ? ` · v${current.id}` : ''}`} sub={current ? `Hiệu lực từ ${fmtSeconds(current.effectiveAt)}` : undefined}>
+        <Card variant="panel" title={`Bảng giá hiện hành${current ? ` · v${current.id}` : ''}`} sub={current ? `Hiệu lực từ ${fmtSeconds(current.effectiveAt)}` : undefined}>
           {current ? <>
             <div className="grid gap-3 sm:grid-cols-3">{([['1 năm', current.price1y], ['2 năm', current.price2y], ['3 năm', current.price3y]] as const).map(([label, value]) => <div key={label} className="min-w-0 rounded-md bg-page p-3"><p className="text-xs text-muted">{label}</p><p className="break-words text-xl font-bold">{fmtMoney(value)} đ</p></div>)}</div>
             <p className="mt-3 text-xs text-muted">Công bố bởi {current.publishedBy ?? '—'} · {fmtSeconds(current.publishedAt)}</p>
-          </> : <EmptyBlock title="Chưa có bảng giá hiệu lực" />}
+          </> : <EmptyBlock variant="panel" title="Chưa có bảng giá hiệu lực" />}
         </Card>
-        <Card title="Soạn bảng giá mới" sub="Thời hạn cố định: 1, 2, 3 năm">
+        <Card variant="panel" title="Soạn bảng giá mới" sub="Thời hạn cố định: 1, 2, 3 năm">
           <fieldset disabled={!canAct || busy} className="grid gap-4">
             <div className="grid gap-3 sm:grid-cols-3">{(['price1y', 'price2y', 'price3y'] as const).map((field, i) => <Field key={field} id={field} label={`Giá ${i + 1} năm (VND) *`}><input id={field} className={inputCls} inputMode="numeric" aria-invalid={errorField === field && !!error} value={draft[field]} onChange={e => set({ [field]: e.target.value })} />{fieldError(field)}</Field>)}</div>
             <div className="flex min-w-0 flex-col gap-1.5"><span className="text-xs font-medium text-ink">Áp dụng *</span>
@@ -183,9 +183,9 @@ export default function PlanPriceRoutes() {
             : <div className="mt-4 flex flex-wrap justify-end gap-2"><Button disabled={busy} onClick={reset}>Hủy chỉnh sửa</Button><Button variant="primary" disabled={busy} onClick={openPublish}>Công bố phiên bản</Button></div>) : null}
         </Card>
       </div>
-      <section aria-label="Lịch sử công bố" aria-busy={query.loading} className="min-w-0">
-        <Card title="Lịch sử công bố" sub={`${data.total} phiên bản · mới công bố trước`}>
-          {data.items.length === 0 ? <EmptyBlock title="Chưa có phiên bản công bố" /> : <ol className="grid gap-3">{data.items.map(v => <li key={v.id} className="min-w-0 rounded-md border border-rule p-3">
+      <div aria-busy={query.loading} className="min-w-0">
+        <Card variant="panel" title="Lịch sử công bố" sub={`${data.total} phiên bản · mới công bố trước`}>
+          {data.items.length === 0 ? <EmptyBlock variant="panel" title="Chưa có phiên bản công bố" /> : <ol className="grid gap-3">{data.items.map(v => <li key={v.id} className="min-w-0 rounded-md border border-rule p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><strong className="text-brand">v{v.id}</strong><Badge tone={STATUS[v.status].tone}>{STATUS[v.status].label}</Badge></div>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
               <dt className="text-muted">Giá 1 / 2 / 3 năm</dt><dd className="break-words">{fmtMoney(v.price1y)} / {fmtMoney(v.price2y)} / {fmtMoney(v.price3y)} đ</dd>
@@ -201,7 +201,7 @@ export default function PlanPriceRoutes() {
           <div className="mt-4"><Pagination page={page + 1} pageCount={Math.max(1, Math.ceil(data.total / data.size))} onChange={(next) => { if (!query.loading) setPage(next - 1) }}
             summary={data.total ? `Hiển thị ${page * data.size + 1}–${page * data.size + data.items.length} trong ${data.total} phiên bản` : '0 phiên bản'} /></div>
         </Card>
-      </section>
+      </div>
     </div>
     {confirming ? <Modal title="Xác nhận công bố bảng giá" topTitle={TITLE} width={640} onClose={() => { if (!sending.current) { setConfirming(false); setError(null) } }}>
       <p className="text-sm">Giá 1 / 2 / 3 năm: {[draft.price1y, draft.price2y, draft.price3y].map(v => `${fmtMoney(parseVnd(v))} đ`).join(' / ')}.</p><p className="mt-2 text-sm">{draft.mode === 'NOW' ? 'Áp dụng ngay khi công bố thành công.' : `Hiệu lực từ ${fmtDateTime(draft.effectiveAt)} (giờ Việt Nam).`}</p>

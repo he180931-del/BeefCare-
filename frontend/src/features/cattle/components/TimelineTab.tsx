@@ -138,7 +138,7 @@ export default function TimelineTab({ cow }: { cow: CowSeed }) {
                 const hasMore = Boolean(e.detail || e.reason || e.meta)
                 return (
                   <li key={e.id} className={cx('flex gap-3 py-2', muted && 'opacity-60')}>
-                    <span className={cx('mt-[5px] size-2.5 shrink-0 rounded-full', muted ? 'bg-[#bdbdbd]' : 'bg-brand')} />
+                    <span className={cx('mt-[5px] size-2.5 shrink-0 rounded-full', muted ? 'bg-edge' : 'bg-brand')} />
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <button
@@ -146,7 +146,7 @@ export default function TimelineTab({ cow }: { cow: CowSeed }) {
                           aria-expanded={hasMore ? open : undefined}
                           disabled={!hasMore || showCorrections || expandAll}
                           onClick={() => toggle(e.id)}
-                          className={cx('flex min-w-0 items-center gap-1 text-left text-sm font-semibold text-[#212121] enabled:cursor-pointer', (e.status === 'VOIDED' || e.status === 'EXCLUDED') && 'line-through')}
+                          className={cx('flex min-w-0 items-center gap-1 text-left text-sm font-semibold text-ink-strong enabled:cursor-pointer', (e.status === 'VOIDED' || e.status === 'EXCLUDED') && 'line-through')}
                         >
                           {e.title}
                           {hasMore && !showCorrections && !expandAll && <Icon name="chevron-down" size={12} className={cx('shrink-0 text-muted transition-transform', open && 'rotate-180')} />}
@@ -155,7 +155,7 @@ export default function TimelineTab({ cow }: { cow: CowSeed }) {
                         {e.marker ? <Chip tone={e.status === 'CORRECTED' ? 'warn' : 'grey'}>{e.marker}</Chip> : !e.basis && e.badge?.label && <Chip tone={e.badge.tone}>{e.badge.label}</Chip>}
                         {!open && <span className="text-[11px] text-muted">{shortDate(e.at)}</span>}
                       </div>
-                      {open && e.detail && <p className="m-0 text-[12px] text-[#212121]">{e.detail}</p>}
+                      {open && e.detail && <p className="m-0 text-[12px] text-ink-strong">{e.detail}</p>}
                       {open && e.reason && <p className="m-0 text-[12px] text-muted">Lý do: {e.reason}</p>}
                       {open && <p className="m-0 text-[11px] text-muted">{e.meta}</p>}
                     </div>

@@ -27,7 +27,7 @@ export default function BarnPanel({ barn, detail, detailError, onRetry, loading 
   return (
     <Box className="@container">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="m-0 text-sm font-semibold text-[#212121]">{barn.code} – {penName(barn)}</h3>
+        <h3 className="m-0 text-sm font-semibold text-ink-strong">{barn.code} – {penName(barn)}</h3>
         {canManage && (
           <div className="flex shrink-0 gap-2">
             <Button onClick={onEdit}><Icon name="edit" size={14} />Sửa</Button>
@@ -52,7 +52,7 @@ export default function BarnPanel({ barn, detail, detailError, onRetry, loading 
       )}
 
       <div>
-        <h4 className="m-0 text-[13px] font-semibold text-[#212121]">Tiêu chí nhận bò{versionText ? ` · ${versionText}` : ''}</h4>
+        <h4 className="m-0 text-[13px] font-semibold text-ink-strong">Tiêu chí nhận bò{versionText ? ` · ${versionText}` : ''}</h4>
         {rows.length === 0 ? (
           <p className="mb-0 mt-2 text-sm text-muted">Không có tiêu chí: chuồng nhận mọi bò.</p>
         ) : (
@@ -64,7 +64,7 @@ export default function BarnPanel({ barn, detail, detailError, onRetry, loading 
 
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <h4 className="m-0 text-[13px] font-semibold text-[#212121]">Bò trong chuồng</h4>
+          <h4 className="m-0 text-[13px] font-semibold text-ink-strong">Bò trong chuồng</h4>
           {canManage && cattle.length > 0 && (
             <Button small disabled={loading || chosen.length === 0} onClick={() => onMove(chosen)}>
               <Icon name="arrows-exchange" size={14} />Chuyển các con đã chọn{chosen.length ? ` (${chosen.length})` : ''}

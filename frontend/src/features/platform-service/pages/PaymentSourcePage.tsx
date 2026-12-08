@@ -15,8 +15,8 @@ export default function PaymentSourcePage() {
   return <Layout title="Thanh toán nguồn">
     <PageHeader title="Thanh toán nguồn" />
     <section aria-label="Thanh toán nguồn">
-      {loading ? <LoadingBlock /> : error || !data ? <ErrorBlock message={userFacingError(error, 'Không tải được thanh toán nguồn.')} onRetry={refetch} /> :
-        <Card title={data.quoteRef} sub={data.farmName}><Info cols={2} items={[
+      {loading ? <LoadingBlock variant="panel" /> : error || !data ? <ErrorBlock variant="panel" message={userFacingError(error, 'Không tải được thanh toán nguồn.')} onRetry={refetch} /> :
+        <Card variant="panel" title={data.quoteRef} sub={data.farmName}><Info cols={2} items={[
           ['Trạng thái', PAYMENT_STATE_LABEL[data.state]], ['Kỳ hạn', `${data.termYears} năm`], ['Số tiền', fmtVnd(data.amount)],
           ['Phiên bản giá', `v${data.priceVersionId}`], ['Tạo lúc', fmtSeconds(data.requestedAt)], ['Hết hạn lúc', fmtSeconds(data.expiresAt)],
           ['Kỳ đã mua', data.purchasedStart && data.purchasedEnd ? `${fmtDate(data.purchasedStart)} → ${fmtEndDate(data.purchasedEnd)}` : '—'],

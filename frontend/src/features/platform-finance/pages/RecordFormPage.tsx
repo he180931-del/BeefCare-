@@ -52,8 +52,8 @@ export default function RecordFormPage() {
     if (evidenceId != null) setFields((current) => ({ ...current, sourceEvidenceId: evidenceId, sourceType: 'BANK' }))
   }, [record, bank.data, fields.sourceEvidenceId])
 
-  if (loading && code && !data) return <Layout title="Khoản thu chi"><LoadingBlock /></Layout>
-  if (error) return <Layout title="Khoản thu chi"><ErrorBlock message={financeError(error, 'Không tải được khoản thu chi.')} onRetry={refetch} /></Layout>
+  if (loading && code && !data) return <Layout title="Khoản thu chi"><LoadingBlock variant="panel" /></Layout>
+  if (error) return <Layout title="Khoản thu chi"><ErrorBlock variant="panel" message={financeError(error, 'Không tải được khoản thu chi.')} onRetry={refetch} /></Layout>
 
   const editable = !record || record.state === 'DRAFT'
   const set = (p: Partial<RecordFields>) => setFields((f) => ({ ...f, ...p }))
@@ -123,7 +123,7 @@ export default function RecordFormPage() {
         {formError && !sourceNotice && <Note tone="err">{formError}</Note>}
         {categoryError && <Note tone="err">Chưa tải được danh mục tài chính từ máy chủ. Vui lòng tải lại trang rồi thử lại.</Note>}
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_356px]">
-          <Card title="Thông tin khoản" actions={record ? <StateBadge state={record.state} /> : <StateBadge state="DRAFT" />}>
+          <Card variant="panel" title="Thông tin khoản" actions={record ? <StateBadge state={record.state} /> : <StateBadge state="DRAFT" />}>
             <div className="flex flex-col gap-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="flex flex-col gap-4">
@@ -187,7 +187,7 @@ export default function RecordFormPage() {
             </div>
           </Card>
         <div className="flex flex-col gap-4">
-            <Card title="Lịch sử thao tác">
+            <Card variant="panel" title="Lịch sử thao tác">
               {(record?.history ?? []).length === 0 ? <p className="m-0 text-[12px] text-muted">Chưa có thao tác. Lịch sử bắt đầu khi lưu nháp.</p> : (
                 <>
                 <ul className="m-0 flex list-none flex-col gap-3 p-0">

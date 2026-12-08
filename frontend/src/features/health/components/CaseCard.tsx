@@ -14,7 +14,7 @@ export function TimelineRow({ row, first, canEdit, onEdit }: { row: HealthTimeli
   const stamp = fmtDateTime(row.occurredAt)
   return (
     <li className="flex gap-3">
-      <span className="mt-1.5 flex w-3 shrink-0 justify-center"><span className={`size-2 rounded-full ${first ? 'bg-brand' : 'bg-[#bdbdbd]'}`} /></span>
+      <span className="mt-1.5 flex w-3 shrink-0 justify-center"><span className={`size-2 rounded-full ${first ? 'bg-brand' : 'bg-edge'}`} /></span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-ink">{fmtDateTime(row.occurredAt)}</span>

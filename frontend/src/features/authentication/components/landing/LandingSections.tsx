@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import farm from '../../../../shared/assets/farm.png'
-import wave from '../../../../shared/assets/wave.png'
+import farm from '../../../../shared/assets/farm.webp'
+import wave from '../../../../shared/assets/wave.webp'
 import growthPreview from '../../assets/landing-growth-profile.jpg'
 import { HERO_POINTS, OVERVIEW_CARDS, STEPS } from '../../constants/landingContent'
 import { AUTH_PATH } from '../../domain/authPaths'
@@ -15,7 +15,7 @@ const circle = 'row-span-2 grid size-9 place-items-center rounded-full text-[11p
 export function Hero() {
   return (
     <section id="top" className="relative overflow-hidden">
-      <img src={wave} alt="" aria-hidden="true" className="pointer-events-none absolute -right-24 -top-10 hidden w-[900px] opacity-70 [mask-image:linear-gradient(to_right,transparent,black_35%)] lg:block" />
+      <img src={wave} alt="" width={960} height={640} aria-hidden="true" className="pointer-events-none absolute -right-24 -top-10 hidden w-[900px] opacity-70 [mask-image:linear-gradient(to_right,transparent,black_35%)] lg:block" />
       <div className={`${container} relative grid items-center gap-8 pb-8 pt-8 lg:grid-cols-[1fr_596px] lg:gap-6 lg:pb-14 lg:pt-14`}>
         <div>
           <p className="m-0 text-xs font-bold uppercase tracking-wider text-brand lg:text-[13px]">Dành cho trại bò thịt 150–300 con</p>
@@ -29,7 +29,7 @@ export function Hero() {
             {HERO_POINTS.map((point) => <li key={point}>✓ {point}</li>)}
           </ul>
         </div>
-        <img src={farm} alt="Minh họa trang trại bò" className="relative mx-auto w-full max-w-[596px]" />
+        <img src={farm} alt="Minh họa trang trại bò" width={596} height={397} className="relative mx-auto w-full max-w-[596px]" />
       </div>
     </section>
   )
@@ -100,7 +100,7 @@ function ProfilePreview() {
 
 export function Steps() {
   return (
-    <section id="steps" className="scroll-mt-20 lg:bg-[#eef4ef] lg:py-14">
+    <section id="steps" className="scroll-mt-20 lg:bg-surface-soft lg:py-14">
       <div className={`${container} py-6 lg:py-0`}>
         <p className={eyebrow}>Bắt đầu thật đơn giản</p>
         <h2 className={`${sectionTitle} lg:mt-3 lg:text-[27px]`}><span className="lg:hidden">Bốn bước nhẹ nhàng, cả trại vững vàng</span><span className="hidden lg:inline">Ghi đúng một lần, nắm rõ cả hành trình</span></h2>

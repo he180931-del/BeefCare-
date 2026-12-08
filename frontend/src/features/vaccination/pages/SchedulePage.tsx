@@ -116,7 +116,7 @@ export default function SchedulePage() {
 function ScheduleCardView({ card, active, onClick }: { card: ScheduleCard; active: boolean; onClick: () => void }) {
   const pct = card.targetCount ? Math.round((card.doneCount / card.targetCount) * 100) : 0
   // Bento (Figma Tab 17 ②b): lịch đang chọn là khối xanh đậm; lịch đúng tiến độ nền xanh nhạt; nhãn chữ luôn đi kèm màu.
-  const surface = active ? 'border-brand-dark bg-brand-dark' : card.overdueCount > 0 ? 'border-field bg-white hover:bg-[#f4f8f5]' : 'border-ok-bg bg-ok-bg'
+  const surface = active ? 'border-brand-dark bg-brand-dark' : card.overdueCount > 0 ? 'border-field bg-white hover:bg-surface-hover' : 'border-ok-bg bg-ok-bg'
   return (
     <button type="button" aria-pressed={active} onClick={onClick} className={`flex min-w-0 cursor-pointer flex-col gap-2 rounded-2xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${surface}`}>
       <span className="flex items-center justify-between gap-2">

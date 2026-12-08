@@ -2853,60 +2853,6 @@
         }
       }
     },
-    "/api/platform/accounts/{id}/platform-access" : {
-      "post" : {
-        "tags" : [ "platform-account-administration-resource" ],
-        "operationId" : "changeAccess",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        }, {
-          "name" : "Idempotency-Key",
-          "in" : "header",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/PlatformAccessRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "400" : {
-            "description" : "Bad Request",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AccountDetail"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/invitations/accept" : {
       "get" : {
         "tags" : [ "farm-membership-resource" ],
@@ -7483,86 +7429,6 @@
         }
       }
     },
-    "/api/farms/{farmId}/dashboard/cash-flow" : {
-      "get" : {
-        "tags" : [ "farm-dashboard-resource" ],
-        "operationId" : "cashFlow",
-        "parameters" : [ {
-          "name" : "farmId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        }, {
-          "name" : "from",
-          "in" : "query",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "date"
-          }
-        }, {
-          "name" : "to",
-          "in" : "query",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "date"
-          }
-        }, {
-          "name" : "source",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "enum" : [ "HERD_EXIT", "HERD_ENTRY", "FEED_RECEIPT", "SUBSCRIPTION" ]
-          }
-        }, {
-          "name" : "direction",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "enum" : [ "IN", "OUT" ]
-          }
-        }, {
-          "name" : "page",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32",
-            "default" : 0,
-            "minimum" : 0
-          }
-        }, {
-          "name" : "size",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32",
-            "default" : 20,
-            "minimum" : 1,
-            "maximum" : 100
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/FarmCashFlowView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/farms/{farmId}/dashboard/getting-started/steps/{step}/done" : {
       "post" : {
         "tags" : [ "farm-dashboard-resource" ],
@@ -10544,46 +10410,6 @@
         }
       }
     },
-    "/api/platform/accounts/{id}/history" : {
-      "get" : {
-        "tags" : [ "platform-account-administration-resource" ],
-        "operationId" : "history_3",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        } ],
-        "responses" : {
-          "400" : {
-            "description" : "Bad Request",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/AccessHistoryItem"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/notifications/mine" : {
       "get" : {
         "tags" : [ "notification-resource" ],
@@ -10608,7 +10434,7 @@
     "/api/farms/{farmId}/vaccinations/history" : {
       "get" : {
         "tags" : [ "vaccination-command-resource" ],
-        "operationId" : "history_4",
+        "operationId" : "history_3",
         "parameters" : [ {
           "name" : "farmId",
           "in" : "path",
@@ -12200,6 +12026,81 @@
         }
       }
     },
+    "/api/farms/{farmId}/dashboard/cash-flow" : {
+      "get" : {
+        "tags" : [ "farm-dashboard-resource" ],
+        "operationId" : "cashFlow",
+        "parameters" : [ {
+          "name" : "farmId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "source",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "direction",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FarmCashFlowView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/farms/{farmId}/context" : {
       "get" : {
         "tags" : [ "farm-workspace-resource" ],
@@ -12447,7 +12348,7 @@
     "/api/farms/{farmId}/cattle/{cattleId}/reproduction-history" : {
       "get" : {
         "tags" : [ "reproduction-command-resource" ],
-        "operationId" : "history_5",
+        "operationId" : "history_4",
         "parameters" : [ {
           "name" : "farmId",
           "in" : "path",
@@ -12505,7 +12406,7 @@
     "/api/farms/{farmId}/cattle/{cattleId}/pen-history" : {
       "get" : {
         "tags" : [ "pen-move-resource" ],
-        "operationId" : "history_6",
+        "operationId" : "history_5",
         "parameters" : [ {
           "name" : "farmId",
           "in" : "path",
@@ -13056,7 +12957,8 @@
           "farmId" : {
             "anyOf" : [ {
               "type" : "integer",
-              "format" : "int64"
+              "format" : "int64",
+              "description" : "Farm owning a PAYMENT target; null for other target types"
             }, {
               "type" : "null"
             } ],
@@ -15365,6 +15267,52 @@
         },
         "required" : [ "effectiveDate", "expectedVersion" ]
       },
+      "Declaration" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "vaccines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DeclaredVaccine"
+            }
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "informationSource" : {
+            "type" : "string"
+          },
+          "earlierCalvings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pregnantAtEntry" : {
+            "type" : "string"
+          },
+          "estMonthsPregnant" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "DeclaredVaccine" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
       "Entry" : {
         "type" : "object",
         "properties" : {
@@ -16126,8 +16074,7 @@
             "type" : "string"
           },
           "ticketRequester" : {
-            "type" : "string",
-            "description" : "Tên Chủ trại đã tạo ticket; hiển thị cùng trang trại cho người nhận yêu cầu nội bộ."
+            "type" : "string"
           },
           "farmId" : {
             "type" : "integer",
@@ -16878,8 +16825,7 @@
             "type" : "string"
           },
           "ticketRequester" : {
-            "type" : "string",
-            "description" : "Tên Chủ trại đã tạo ticket; hiển thị cùng trang trại cho người nhận yêu cầu nội bộ."
+            "type" : "string"
           },
           "farmId" : {
             "type" : "integer",
@@ -17260,10 +17206,6 @@
             "type" : "string",
             "enum" : [ "ACTIVE", "REVOKED" ]
           },
-          "platformAccessVersion" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
           "emailVerified" : {
             "type" : "boolean"
           },
@@ -17317,41 +17259,6 @@
             "items" : {
               "type" : "string"
             }
-          },
-          "accessActions" : {
-            "type" : "array",
-            "description" : "Platform access commands this SA may use now (D33): GRANT (no access), CHANGE and REVOKE (ACTIVE access), RESTORE (REVOKED access); only REVOKE for a SUSPENDED or unverified account; empty on one's own account",
-            "items" : {
-              "type" : "string"
-            }
-          }
-        }
-      },
-      "PlatformAccessRequest" : {
-        "type" : "object",
-        "properties" : {
-          "operation" : {
-            "type" : "string",
-            "enum" : [ "GRANT", "CHANGE", "REVOKE", "RESTORE" ],
-            "maxLength" : 20,
-            "minLength" : 0
-          },
-          "role" : {
-            "type" : "string",
-            "description" : "CS, PM or SA; required for GRANT and CHANGE, ignored otherwise",
-            "maxLength" : 30,
-            "minLength" : 0
-          },
-          "reason" : {
-            "type" : "string",
-            "description" : "Trimmed; 5–500 characters with at least 5 that are not spaces (Table III-1)",
-            "maxLength" : 500,
-            "minLength" : 0
-          },
-          "version" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "platformAccessVersion shown in A10; null or 0 when the account has no access yet"
           }
         }
       },
@@ -20294,75 +20201,6 @@
           }
         }
       },
-      "FarmCashFlowView" : {
-        "type" : "object",
-        "required" : [ "generatedAt", "totalIncome", "totalExpense", "netCashFlow", "totalElements", "items" ],
-        "properties" : {
-          "generatedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "totalIncome" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "totalExpense" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "netCashFlow" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "totalElements" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/CashFlowItem"
-            }
-          }
-        }
-      },
-      "CashFlowItem" : {
-        "type" : "object",
-        "required" : [ "id", "source", "direction", "cashDate", "amountVnd", "documentId" ],
-        "properties" : {
-          "id" : {
-            "type" : "string"
-          },
-          "source" : {
-            "type" : "string",
-            "enum" : [ "HERD_EXIT", "HERD_ENTRY", "FEED_RECEIPT", "SUBSCRIPTION" ]
-          },
-          "direction" : {
-            "type" : "string",
-            "enum" : [ "IN", "OUT" ]
-          },
-          "cashDate" : {
-            "type" : "string",
-            "format" : "date"
-          },
-          "amountVnd" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "documentId" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "documentCode" : {
-            "type" : "string",
-            "nullable" : true
-          },
-          "method" : {
-            "type" : "string",
-            "nullable" : true
-          }
-        }
-      },
       "ReportChart" : {
         "type" : "object",
         "properties" : {
@@ -20698,7 +20536,6 @@
           },
           "weightKg" : {
             "type" : "number",
-            "description" : "D94: cân điện tử; không còn chọn phương pháp hay số đo thước dây",
             "maximum" : 1500,
             "minimum" : 1
           },
@@ -20774,9 +20611,7 @@
             "format" : "int32"
           },
           "source" : {
-            "type" : "string",
-            "description" : "D92: MANUAL (ghi ở tab Tăng trưởng) hoặc HERD_ENTRY (\"Cân lúc nhập\" do phiếu nhập sinh ra, chỉ sửa / hủy qua phiếu nhập)",
-            "enum" : [ "MANUAL", "HERD_ENTRY" ]
+            "type" : "string"
           },
           "revisions" : {
             "type" : "array",
@@ -22463,29 +22298,13 @@
       "PageRecordDTO" : {
         "type" : "object",
         "properties" : {
-          "totalElements" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
           "totalPages" : {
             "type" : "integer",
             "format" : "int32"
           },
-          "pageable" : {
-            "$ref" : "#/components/schemas/PageableObject"
-          },
-          "sort" : {
-            "$ref" : "#/components/schemas/SortObject"
-          },
-          "first" : {
-            "type" : "boolean"
-          },
-          "last" : {
-            "type" : "boolean"
-          },
-          "numberOfElements" : {
+          "totalElements" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int64"
           },
           "size" : {
             "type" : "integer",
@@ -22504,18 +22323,18 @@
           "sort" : {
             "$ref" : "#/components/schemas/SortObject"
           },
-          "numberOfElements" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "first" : {
-            "type" : "boolean"
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
           },
           "last" : {
             "type" : "boolean"
           },
-          "pageable" : {
-            "$ref" : "#/components/schemas/PageableObject"
+          "first" : {
+            "type" : "boolean"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "empty" : {
             "type" : "boolean"
@@ -22554,10 +22373,10 @@
           "empty" : {
             "type" : "boolean"
           },
-          "sorted" : {
+          "unsorted" : {
             "type" : "boolean"
           },
-          "unsorted" : {
+          "sorted" : {
             "type" : "boolean"
           }
         }
@@ -23055,48 +22874,6 @@
           "size" : {
             "type" : "integer",
             "format" : "int32"
-          }
-        }
-      },
-      "AccessHistoryItem" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "action" : {
-            "type" : "string",
-            "enum" : [ "GRANT", "CHANGE", "REVOKE", "RESTORE" ]
-          },
-          "roleBefore" : {
-            "type" : "string",
-            "enum" : [ "CS", "PM", "SA" ]
-          },
-          "statusBefore" : {
-            "type" : "string",
-            "enum" : [ "ACTIVE", "REVOKED" ]
-          },
-          "roleAfter" : {
-            "type" : "string",
-            "enum" : [ "CS", "PM", "SA" ]
-          },
-          "statusAfter" : {
-            "type" : "string",
-            "enum" : [ "ACTIVE", "REVOKED" ]
-          },
-          "reason" : {
-            "type" : "string"
-          },
-          "byName" : {
-            "type" : "string"
-          },
-          "byEmail" : {
-            "type" : "string"
-          },
-          "at" : {
-            "type" : "string",
-            "format" : "date-time"
           }
         }
       },
@@ -23689,6 +23466,19 @@
           },
           "met" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "DeclaredPregnancy" : {
+        "type" : "object",
+        "properties" : {
+          "estMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "entryDate" : {
+            "type" : "string",
+            "format" : "date"
           }
         }
       },
@@ -24564,20 +24354,17 @@
           },
           "scopeCount" : {
             "type" : "integer",
-            "format" : "int64",
-            "description" : "D93: số bò theo bộ lọc, chưa lọc flag – mẫu số của summary"
+            "format" : "int64"
           },
           "weighingIntervalDays" : {
             "type" : "integer",
             "format" : "int32"
           },
           "averageAdg" : {
-            "type" : "number",
-            "description" : "D93: ADG trung bình các bò trong phạm vi tính được ADG"
+            "type" : "number"
           },
           "averageBcs" : {
-            "type" : "number",
-            "description" : "D93: BCS trung bình các bò trong phạm vi đã chấm BCS"
+            "type" : "number"
           }
         }
       },
@@ -24652,13 +24439,11 @@
             "format" : "int32"
           },
           "changeKg" : {
-            "type" : "number",
-            "description" : "D93: cân gần nhất trừ lần cân hợp lệ ngay trước"
+            "type" : "number"
           },
           "windowWeighings" : {
             "type" : "integer",
-            "format" : "int32",
-            "description" : "D93: số lần cân hợp lệ trong kỳ ADG"
+            "format" : "int32"
           }
         }
       },
@@ -25236,6 +25021,65 @@
           }
         }
       },
+      "CashFlowItem" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "direction" : {
+            "type" : "string"
+          },
+          "cashDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "amountVnd" : {
+            "type" : "number"
+          },
+          "documentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "documentCode" : {
+            "type" : "string"
+          },
+          "method" : {
+            "type" : "string"
+          }
+        }
+      },
+      "FarmCashFlowView" : {
+        "type" : "object",
+        "properties" : {
+          "generatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "totalIncome" : {
+            "type" : "number"
+          },
+          "totalExpense" : {
+            "type" : "number"
+          },
+          "netCashFlow" : {
+            "type" : "number"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CashFlowItem"
+            }
+          }
+        }
+      },
       "Event" : {
         "type" : "object",
         "properties" : {
@@ -25539,65 +25383,6 @@
           }
         },
         "required" : [ "email", "valid" ]
-      },
-      "Declaration" : {
-        "type" : "object",
-        "properties" : {
-          "category" : {
-            "type" : "string"
-          },
-          "status" : {
-            "type" : "string"
-          },
-          "vaccines" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/DeclaredVaccine"
-            }
-          },
-          "description" : {
-            "type" : "string"
-          },
-          "informationSource" : {
-            "type" : "string"
-          },
-          "earlierCalvings" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "pregnantAtEntry" : {
-            "type" : "string"
-          },
-          "estMonthsPregnant" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
-      "DeclaredPregnancy" : {
-        "type" : "object",
-        "properties" : {
-          "estMonths" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "entryDate" : {
-            "type" : "string",
-            "format" : "date"
-          }
-        }
-      },
-      "DeclaredVaccine" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string"
-          },
-          "date" : {
-            "type" : "string",
-            "format" : "date"
-          }
-        }
       }
     },
     "securitySchemes" : {

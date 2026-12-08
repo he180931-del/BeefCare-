@@ -1,10 +1,9 @@
 import { addCalendarDays, businessDate, businessDateTime, DEFAULT_FARM_TIME_ZONE, parseBusinessTime } from '../../../shared/lib/date/farmTime'
-import type { AccountChange, AccountDetail, AccountFilters, AccountListItem, AccountRecord, AccountStatusAction, AuditActionOption, AuditFilters, AuditRow, AuditTargetType, FarmRole, PageResult, PlatformAccessChange, PlatformAccessOperation, PlatformAccessStatus, PlatformRole } from '../types'
+import type { AccountChange, AccountDetail, AccountFilters, AccountListItem, AccountRecord, AccountStatusAction, AuditActionOption, AuditFilters, AuditRow, AuditTargetType, FarmRole, PageResult, PlatformRole } from '../types'
 import { ACCOUNT_REASON_MAX, ACCOUNT_REASON_MESSAGES, validateReason } from '../validation/accountStatusValidation'
 export { validateReason } from '../validation/accountStatusValidation'
 
 export const REASON_MAX = ACCOUNT_REASON_MAX
-export const PLATFORM_ROLES: readonly PlatformRole[] = ['CS', 'PM', 'SA']
 export const ROLE_LABEL: Record<PlatformRole, string> = {
   CS: 'Nhân viên hỗ trợ (CS)',
   PM: 'Quản lý nền tảng (PM)',
@@ -12,7 +11,7 @@ export const ROLE_LABEL: Record<PlatformRole, string> = {
 }
 
 export type PlatformAdminErrorCode =
-  | 'FORBIDDEN' | 'NOT_FOUND' | 'VALIDATION' | 'STALE' | 'LAST_SA' | 'NO_CHANGE' | 'UNVERIFIED' | 'SUSPENDED_ACCOUNT' | 'NOT_ASSIGNED'
+  | 'FORBIDDEN' | 'NOT_FOUND' | 'VALIDATION' | 'STALE' | 'LAST_SA' | 'NO_CHANGE' | 'NOT_ASSIGNED'
 
 export class PlatformAdminError extends Error {
   code: PlatformAdminErrorCode
@@ -26,25 +25,15 @@ export class PlatformAdminError extends Error {
 export const MSG = {
   forbidden: 'Bạn không có quyền thực hiện thao tác này.',
   stale: 'Bản ghi này đã được thay đổi. Vui lòng tải lại và kiểm tra trước khi thử lại.',
-  /** MSG-FE03-18. */
-  noAccount: 'Chưa có tài khoản BeefCare cho email này. Người đó cần đăng nhập một lần trước khi được cấp quyền.',
   noLongerAssigned: 'Yêu cầu này không còn được giao cho bạn.',
   reasonRequired: ACCOUNT_REASON_MESSAGES.required,
-  /** Table III-1 (D32, D33): lý do tạm ngưng / khôi phục và lý do đổi quyền nền tảng. */
+  /** Table III-1 (D32): lý do tạm ngưng / khôi phục tài khoản. */
   reasonRule: ACCOUNT_REASON_MESSAGES.rule,
   /** MSG-FE03-17 (spec FE-03 mục 8). */
   lastSa: 'Phải luôn còn ít nhất một System Admin đang hoạt động, và bạn không thể tạm ngưng tài khoản của chính mình.',
-  /** Ghi chú cố định "Last SA notice" của popup quyền nền tảng (SCR-16, MSG-FE03-17). */
-  lastSaNotice: 'Phải luôn còn ít nhất một System Admin đang hoạt động: không thể thu hồi hay đổi vai trò của System Admin đang hoạt động cuối cùng.',
-  /** D33 Q4: SA không đổi / thu hồi quyền của chính mình (SRS: thu hồi bởi một System Admin khác). */
-  ownAccess: 'Bạn không thể thay đổi quyền nền tảng của chính mình.',
   /** MSG-COM-08. */
   gone: 'Mục đã chọn không còn khả dụng. Vui lòng chọn mục khác.',
 }
-
-/** MSG-FE03-22 (D33 Q3). */
-export const accountSuspendedMessage = (email: string) =>
-  `Tài khoản ${email} đang tạm ngưng. Hãy khôi phục tài khoản trước khi cấp, đổi hoặc khôi phục quyền.`
 
 /** MSG-FE03-20: {value} là `role` (vai trò) hoặc `status` (trạng thái). */
 export const noChangeMessage = (target: string, value: string) =>
@@ -71,95 +60,6 @@ export const isActiveSa = (a: AccountListItem) => a.platformRole === 'SA' && a.p
 export function isLastActiveSa(accounts: AccountListItem[], id: number) {
   const target = accounts.find((a) => a.id === id)
   return !!target && isActiveSa(target) && !accounts.some((a) => a.id !== id && isActiveSa(a))
-}
-
-/**
- * `accessActions` của A10 (D33 Q6), dùng cho bản mô phỏng: máy chủ tính cùng quy tắc. Không có gì trên tài khoản của chính
- * SA; theo quyền đang lưu GRANT / CHANGE + REVOKE / RESTORE; tài khoản bị tạm ngưng hoặc chưa xác minh chỉ còn REVOKE.
- */
-export function accessActionsOf(a: AccountRecord, actorId: number): PlatformAccessOperation[] {
-  if (a.id === actorId) return []
-  const usable = a.accountStatus === 'ACTIVE' && a.emailVerified
-  if (hasActiveAccess(a)) return usable ? ['CHANGE', 'REVOKE'] : ['REVOKE']
-  if (!usable) return []
-  return a.platformRole === null ? ['GRANT'] : ['RESTORE']
-}
-
-/** Vì sao popup không có thao tác nào (D33): tài khoản của chính mình, bị tạm ngưng hoặc chưa xác minh. */
-export function noAccessActionReason(a: AccountDetail): string | null {
-  if (a.accessActions.length) return null
-  if (a.accountStatus === 'SUSPENDED') return accountSuspendedMessage(a.email)
-  if (!a.emailVerified) return MSG.noAccount
-  return MSG.ownAccess
-}
-
-export const OPERATION_LABEL: Record<PlatformAccessOperation, string> = {
-  GRANT: 'Cấp quyền',
-  CHANGE: 'Đổi vai trò',
-  REVOKE: 'Thu hồi quyền',
-  RESTORE: 'Khôi phục quyền',
-}
-
-/** Nhãn nút xác nhận theo hành động (SCR-16 popup, ví dụ "Cấp quyền CS"). */
-export function accessButtonLabel(operation: PlatformAccessOperation, role: PlatformRole | undefined, current: PlatformRole | null) {
-  switch (operation) {
-    case 'GRANT': return `Cấp quyền ${role ?? ''}`.trim()
-    case 'CHANGE': return `Đổi sang ${role ?? ''}`.trim()
-    case 'REVOKE': return `Thu hồi quyền ${current ?? ''}`.trim()
-    case 'RESTORE': return `Khôi phục quyền ${current ?? ''}`.trim()
-  }
-}
-
-const DONE_VERB: Record<PlatformAccessOperation, string> = { GRANT: 'cấp', CHANGE: 'đổi', REVOKE: 'thu hồi', RESTORE: 'khôi phục' }
-
-/** MSG-FE03-19: "Quyền {role} của {email} đã được {action}." */
-export const accessDoneMessage = (role: PlatformRole, email: string, operation: PlatformAccessOperation) =>
-  `Quyền ${role} của ${email} đã được ${DONE_VERB[operation]}.`
-
-export const accessText = (role: PlatformRole | null, status: PlatformAccessStatus | null) =>
-  role ? `role: ${role} · ${status === 'ACTIVE' ? 'đang hoạt động' : 'đã thu hồi'}` : 'role: —'
-
-/**
- * Kiểm tra lệnh quyền nền tảng theo thứ tự của máy chủ (D33): dữ liệu → tài khoản của chính mình (FORBIDDEN) → tài khoản
- * bị tạm ngưng trừ thu hồi (MSG-FE03-22) → email chưa xác minh trừ thu hồi (MSG-FE03-18) → trạng thái (MSG-FE03-20 khi giá
- * trị đã có hiệu lực, STALE khi quyền đã đổi) → version (STALE) → SA cuối cùng (MSG-FE03-17). Trả quyền mới.
- */
-export function planAccessChange(accounts: AccountRecord[], target: AccountRecord, actorId: number, req: PlatformAccessChange) {
-  const needsRole = req.operation === 'GRANT' || req.operation === 'CHANGE'
-  if (needsRole && !req.role) throw new PlatformAdminError('VALIDATION', 'Vai trò là bắt buộc.')
-  const reasonError = validateReason(req.reason)
-  if (reasonError) throw new PlatformAdminError('VALIDATION', reasonError)
-  if (target.id === actorId) throw new PlatformAdminError('FORBIDDEN', MSG.ownAccess)
-  const revoke = req.operation === 'REVOKE'
-  if (!revoke && target.accountStatus === 'SUSPENDED') throw new PlatformAdminError('SUSPENDED_ACCOUNT', accountSuspendedMessage(target.email))
-  if (!revoke && !target.emailVerified) throw new PlatformAdminError('UNVERIFIED', MSG.noAccount)
-  const active = hasActiveAccess(target)
-  const revoked = hasRevokedAccess(target)
-  const stale = () => new PlatformAdminError('STALE', MSG.stale)
-  switch (req.operation) {
-    case 'GRANT':
-      if (active && target.platformRole === req.role) throw noChange(target.email, 'role')
-      if (target.platformRole !== null) throw stale()
-      break
-    case 'CHANGE':
-      if (!active) throw stale()
-      if (target.platformRole === req.role) throw noChange(target.email, 'role')
-      break
-    case 'REVOKE':
-      if (revoked) throw noChange(target.email, 'status')
-      if (!active) throw stale()
-      break
-    case 'RESTORE':
-      if (active) throw noChange(target.email, 'status')
-      if (!revoked) throw stale()
-      break
-  }
-  if ((target.platformAccessVersion ?? 0) !== (req.expectedVersion ?? 0)) throw stale()
-  const losesSa = active && target.platformRole === 'SA' && (revoke || (req.operation === 'CHANGE' && req.role !== 'SA'))
-  if (losesSa && isLastActiveSa(accounts, target.id)) throw new PlatformAdminError('LAST_SA', MSG.lastSa)
-  if (req.operation === 'REVOKE') return { role: target.platformRole as PlatformRole, status: 'REVOKED' as const }
-  if (req.operation === 'RESTORE') return { role: target.platformRole as PlatformRole, status: 'ACTIVE' as const }
-  return { role: req.role as PlatformRole, status: 'ACTIVE' as const }
 }
 
 /**

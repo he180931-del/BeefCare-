@@ -57,7 +57,7 @@ Mục ghi trước D34 không có vai trò và correlation ID (hiện "—").
 | Nhóm (loại đích) | Mã công khai | Mã đang lưu | Trường trước / sau | FE nguồn |
 |---|---|---|---|---|
 | Tài khoản (ACCOUNT) | ACCOUNT_SUSPENDED, ACCOUNT_RESTORED | ACCOUNT_SUSPEND / RESTORE | status | FE-03 |
-| Quyền nền tảng (PLATFORM_ACCESS) | PLATFORM_ACCESS_GRANTED / CHANGED / REVOKED / RESTORED | PLATFORM_ACCESS_GRANT / CHANGE / REVOKE / RESTORE | role, status | FE-03 |
+| Quyền nền tảng (PLATFORM_ACCESS) | PLATFORM_ACCESS_GRANTED / CHANGED / REVOKED / RESTORED | PLATFORM_ACCESS_GRANT / CHANGE / REVOKE / RESTORE | role, status | FE-03 (chỉ đọc lịch sử cũ; UC-FE03-09 đã xóa theo D96) |
 | Thành viên (MEMBERSHIP) | MEMBERSHIP_JOINED, MEMBERSHIP_ROLE_CHANGED, MEMBERSHIP_DEACTIVATED, MEMBERSHIP_REACTIVATED | MEMBER_ACCEPT / CHANGE_ROLE / DEACTIVATE / REACTIVATE | role, status | FE-03 |
 | Trại (FARM) | FARM_REGISTERED, FARM_SERVICE_SUSPENDED, FARM_SERVICE_RESTORED, FARM_SERVICE_STATUS_CHANGED | FARM_REGISTER, FARM_SERVICE_SUSPEND / RESTORE, SERVICE_STATUS_JOB (JOB-04, "System") | name; status | FE-02, JOB-04 |
 | Thanh toán (PAYMENT) | PAYMENT_CONFIRMED, EVIDENCE_REVIEWED | `<kênh>_PAYMENT_PAID`, EVIDENCE_REVIEW | amountVnd, termYears, periodStart, periodEnd, receiptCode; decision | FE-19 |
@@ -185,3 +185,4 @@ FE-17 không có MSG riêng. Dùng: MSG-COM-01 (không có quyền), MSG-COM-03 
 | 06/11/2026 | 28/10/2026 | Bản đầu, viết lại từ SRS; Route theo code hiện có | Claude (cho DucNV duyệt) |
 | 07/11/2026 | 28/10/2026 | Nhóm chốt SRS 28/10 và bộ spec làm nguồn yêu cầu (D12). Câu hỏi mục 10 theo dõi tại `OPEN_QUESTIONS.md` | Tuấn |
 | 15/11/2026 | 28/10/2026 | D34: danh mục audit trung tâm (§3.2), vai trò và correlation ID (§3.1), sửa mã MSG theo SRS (§5, §8), hợp đồng A1–A4 (§7), bỏ xuất CSV, thêm TC-17-15; chốt Q1–Q5 | DucNV (Claude soạn) |
+| 08/12/2026 | Report 3 v1.2 (D90) | D96: giữ loại đích `PLATFORM_ACCESS` và các mã `PLATFORM_ACCESS_*` trong danh mục chỉ để đọc lại lịch sử cũ (UC-FE03-09 đã xóa, không còn phát sinh bản ghi mới qua API) | Người dùng xác nhận |
