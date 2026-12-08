@@ -1,16 +1,22 @@
-// QR Model 2 at error-correction level M (about 15% of the symbol can be damaged and still be read).
-// The encoder picks the smallest version that holds the tag in byte mode:
-//   version 3-M: 29×29 modules, 1 block of 44 data + 26 parity codewords, up to 42 bytes;
-//   version 4-M: 33×33 modules, 2 blocks of 32 data + 18 parity codewords, up to 62 bytes.
-// Version 4-M covers every valid cattle tag (at most 50 ASCII characters).
-interface QrVersion { modules: number; blocks: number; dataPerBlock: number; parityPerBlock: number }
+// QR Model 2 at error-correction level H (about 30% of the symbol can be damaged and still be read).
+// The encoder picks the smallest version that holds the tag in byte mode (ISO/IEC 18004, table 9):
+//   version 2-H: 25×25 modules, 1 block of 16 data + 28 parity codewords, up to 14 bytes;
+//   version 3-H: 29×29 modules, 2 blocks of 13 data + 22 parity codewords, up to 24 bytes;
+//   version 4-H: 33×33 modules, 4 blocks of 9 data + 16 parity codewords, up to 34 bytes;
+//   version 5-H: 37×37 modules, 2 blocks of 11 + 2 blocks of 12 data, 22 parity each, up to 44 bytes;
+//   version 6-H: 41×41 modules, 4 blocks of 15 data + 28 parity codewords, up to 58 bytes.
+// Version 6-H covers every valid cattle tag (at most 50 ASCII characters).
+interface QrVersion { modules: number; dataBlocks: readonly number[]; parityPerBlock: number }
 const VERSIONS: readonly QrVersion[] = [
-  { modules: 29, blocks: 1, dataPerBlock: 44, parityPerBlock: 26 },
-  { modules: 33, blocks: 2, dataPerBlock: 32, parityPerBlock: 18 },
+  { modules: 25, dataBlocks: [16], parityPerBlock: 28 },
+  { modules: 29, dataBlocks: [13, 13], parityPerBlock: 22 },
+  { modules: 33, dataBlocks: [9, 9, 9, 9], parityPerBlock: 16 },
+  { modules: 37, dataBlocks: [11, 11, 12, 12], parityPerBlock: 22 },
+  { modules: 41, dataBlocks: [15, 15, 15, 15], parityPerBlock: 28 },
 ]
 export const QR_BORDER = 4
-// BCH-encoded format word for level M and mask pattern 0.
-export const QR_FORMAT_M_MASK0 = 0x5412
+// BCH-encoded format word for level H and mask pattern 0.
+export const QR_FORMAT_H_MASK0 = 0x1689
 
 function multiply(a: number, b: number): number {
   let result = 0
@@ -22,7 +28,8 @@ function multiply(a: number, b: number): number {
   return result
 }
 
-const byteCapacity = (version: QrVersion) => Math.floor((version.blocks * version.dataPerBlock * 8 - 12) / 8)
+const dataCodewords = (version: QrVersion) => version.dataBlocks.reduce((sum, size) => sum + size, 0)
+const byteCapacity = (version: QrVersion) => Math.floor((dataCodewords(version) * 8 - 12) / 8)
 
 function pickVersion(byteLength: number): QrVersion {
   const version = VERSIONS.find((candidate) => byteLength <= byteCapacity(candidate))
@@ -51,7 +58,7 @@ function parity(data: Uint8Array, count: number): Uint8Array {
 }
 
 function codewords(bytes: Uint8Array, version: QrVersion): Uint8Array {
-  const dataWords = version.blocks * version.dataPerBlock
+  const dataWords = dataCodewords(version)
   const bits: number[] = []
   const append = (value: number, count: number) => {
     for (let bit = count - 1; bit >= 0; bit--) bits.push((value >>> bit) & 1)
@@ -65,13 +72,15 @@ function codewords(bytes: Uint8Array, version: QrVersion): Uint8Array {
   for (let i = 0; i < bits.length; i++) data[i >>> 3] |= bits[i] << (7 - (i & 7))
   for (let i = bits.length / 8, pad = 0; i < dataWords; i++, pad++) data[i] = pad % 2 ? 0x11 : 0xec
 
-  // Split into equal blocks, then interleave data codewords followed by parity codewords.
-  const blocks = Array.from({ length: version.blocks }, (_, b) =>
-    data.subarray(b * version.dataPerBlock, (b + 1) * version.dataPerBlock))
+  // Split into blocks (shorter blocks first), then interleave data codewords followed by parity codewords.
+  let start = 0
+  const blocks = version.dataBlocks.map((size) => data.subarray(start, (start += size)))
   const parities = blocks.map((block) => parity(block, version.parityPerBlock))
-  const words = new Uint8Array(dataWords + version.blocks * version.parityPerBlock)
+  const words = new Uint8Array(dataWords + blocks.length * version.parityPerBlock)
   let index = 0
-  for (let i = 0; i < version.dataPerBlock; i++) for (const block of blocks) words[index++] = block[i]
+  for (let i = 0; i < Math.max(...version.dataBlocks); i++) {
+    for (const block of blocks) if (i < block.length) words[index++] = block[i]
+  }
   for (let i = 0; i < version.parityPerBlock; i++) for (const block of parities) words[index++] = block[i]
   return words
 }
@@ -100,7 +109,7 @@ export function tagQrModules(tag: string): boolean[][] {
     for (let x = -2; x <= 2; x++) set(MODULES - 7 + x, MODULES - 7 + y, Math.max(Math.abs(x), Math.abs(y)) !== 1)
   }
 
-  const formatBit = (i: number) => ((QR_FORMAT_M_MASK0 >>> i) & 1) === 1
+  const formatBit = (i: number) => ((QR_FORMAT_H_MASK0 >>> i) & 1) === 1
   for (let i = 0; i < 6; i++) set(8, i, formatBit(i))
   set(8, 7, formatBit(6))
   set(8, 8, formatBit(7))
