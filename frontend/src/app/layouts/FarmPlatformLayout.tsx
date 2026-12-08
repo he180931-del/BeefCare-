@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { type AppRole } from '../../features/authorization'
 import { useIsMobileViewport } from '../../shared/hooks/useIsMobileViewport'
 import { useSession } from '../session/sessionContext'
@@ -92,16 +92,97 @@ const initialsOf = (fullName: string) => {
 // Tab chăm sóc trong hồ sơ bò sáng mục chăm sóc tương ứng thay vì "Đàn bò".
 const CARE_TAB_NAV: Record<string, string> = { growth: '/can-nang', vaccine: '/tiem-phong', health: '/suc-khoe', repro: '/sinh-san' }
 
+const EXTRA_ROUTE_TITLES: Record<string, string> = {
+  '/thong-bao-cua-toi': 'Thông báo của tôi',
+  '/loi-moi': 'Lời mời của trại',
+}
+
+function routeDefaultTitle(pathname: string, role?: AppRole) {
+  if (EXTRA_ROUTE_TITLES[pathname]) return EXTRA_ROUTE_TITLES[pathname]
+  const groups = role && PLATFORM[role]
+    ? PLATFORM[role]!.groups
+    : role === 'TECHNICIAN'
+      ? NAV_TECHNICIAN
+      : NAV_GROUPS
+  const matched = groups
+    .flatMap((g) => g.items)
+    .filter((it) => pathname === it.to || pathname.startsWith(`${it.to}/`))
+    .sort((a, b) => b.to.length - a.to.length)[0]
+  return matched?.name ?? pageName(pathname) ?? ''
+}
+
+type PersistentShellHandle = {
+  setTitle: (title: string) => void
+}
+
+const PersistentShellContext = createContext<PersistentShellHandle | null>(null)
+
 const NAV = 'mx-3.5 mb-px flex h-7 items-center gap-2.5 rounded-xl px-2.5 text-[13px]'
 
 /**
- * Khung trang. Vai trò lấy từ phiên đăng nhập; `user` ('manager' | 'owner') chỉ dùng khi render ngoài phiên (test từng trang).
- * Nội dung (children) nằm trong <main> padding 32px, gap 20px, rộng 100% (không max-width).
+ * Khung trang. Khi chạy trong `PersistentAppShell` (điều hướng thực tế), `<Layout>` chỉ đồng bộ tiêu đề lên shell cố định
+ * và render thẳng `{children}` để sidebar + topbar không bao giờ unmount / tải lại. Khi render độc lập (unit test hoặc route
+ * ngoài shell), `<Layout>` tự vẽ đầy đủ khung như trước.
  */
 export default function Layout({ title, user = 'owner', children }: { title: string; user?: keyof typeof USERS; children: ReactNode }) {
+  const shell = useContext(PersistentShellContext)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (shell) shell.setTitle(title)
+  }, [shell, title, pathname])
+  if (shell) return <>{children}</>
+  return <FarmPlatformShell title={title} user={user}>{children}</FarmPlatformShell>
+}
+
+/**
+ * Layout route giữ cố định sidebar + topbar xuyên suốt quá trình chuyển trang; chỉ phần nội dung trong `<main>`
+ * (Suspense + Outlet) tải lại khi chuyển route. Trang onboarding transfer và giao diện điện thoại KTV đi thẳng ra `<Outlet />`.
+ */
+export function PersistentAppShell() {
+  const session = useSession()
+  const isMobile = useIsMobileViewport()
+  const location = useLocation()
+  const pathnameRef = useRef(location.pathname)
+  pathnameRef.current = location.pathname
+  const [pageTitleState, setPageTitleState] = useState<{ pathname: string; text: string }>({ pathname: '', text: '' })
+
+  const setTitle = useCallback((text: string) => {
+    setPageTitleState((prev) => (prev.pathname === pathnameRef.current && prev.text === text ? prev : { pathname: pathnameRef.current, text }))
+  }, [])
+  const shellHandle = useMemo<PersistentShellHandle>(() => ({ setTitle }), [setTitle])
+
+  const onboardingTransfer = location.pathname.startsWith('/goi-dich-vu/chuyen-khoan/')
+    && new URLSearchParams(location.search).get('from') === 'onboarding'
+  if ((session?.role === 'TECHNICIAN' && isMobile) || onboardingTransfer) {
+    return (
+      <Suspense fallback={<div className="p-6"><LoadingBlock /></div>}>
+        <Outlet />
+      </Suspense>
+    )
+  }
+
+  const title = pageTitleState.pathname === location.pathname && pageTitleState.text
+    ? pageTitleState.text
+    : routeDefaultTitle(location.pathname, session?.role)
+
+  return (
+    <FarmPlatformShell title={title}>
+      <PersistentShellContext.Provider value={shellHandle}>
+        <Suspense fallback={<LoadingBlock variant="panel" />}>
+          <Outlet />
+        </Suspense>
+      </PersistentShellContext.Provider>
+    </FarmPlatformShell>
+  )
+}
+
+function FarmPlatformShell({ title, user = 'owner', children }: { title: string; user?: keyof typeof USERS; children: ReactNode }) {
   const session = useSession()
   const isMobile = useIsMobileViewport()
   const navigate = useNavigate()
+  const location = useLocation()
+  const pathnameRef = useRef(location.pathname)
+  pathnameRef.current = location.pathname
   const base: Shell = (session && PLATFORM[session.role]) ?? (session ? USERS[session.role === 'OWNER' ? 'owner' : session.role === 'TECHNICIAN' ? 'technician' : 'manager'] : USERS[user])
   // Outside a session (a page rendered on its own in tests) the demo user of that role stands in; production has none.
   const person = session ?? demoSessionUser(user === 'owner' ? 'OWNER' : user === 'technician' ? 'TECHNICIAN' : 'MANAGER')
@@ -114,7 +195,11 @@ export default function Layout({ title, user = 'owner', children }: { title: str
   const drawerTriggerRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
-  const [override, setOverride] = useState<string | null>(null)
+  const [overrideState, setOverrideState] = useState<{ pathname: string; text: string | null }>({ pathname: '', text: null })
+  const setOverride = useCallback((next: string | null) => {
+    setOverrideState({ pathname: pathnameRef.current, text: next })
+  }, [])
+  const override = overrideState.pathname === location.pathname ? overrideState.text : null
   useEffect(() => {
     const onGlobalKey = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
@@ -155,7 +240,6 @@ export default function Layout({ title, user = 'owner', children }: { title: str
       window.removeEventListener('mousedown', onPointerDown)
     }
   }, [open, farmMenu])
-  const location = useLocation()
   const careNav = !location.pathname.startsWith('/cattle/') ? undefined : location.pathname.includes('/sinh-san/') ? '/sinh-san' : CARE_TAB_NAV[new URLSearchParams(location.search).get('tab') ?? '']
   const lit = (to: string, isActive: boolean) => {
     if (careNav) return to === careNav
