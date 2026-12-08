@@ -4,7 +4,11 @@ This contract is in progress. An endpoint appearing in generated OpenAPI means i
 
 The canonical contract is `openapi.json`, exported from Springdoc's `beefcare` group after `OpenApiContractTest` passes. The runtime endpoint is `/v3/api-docs/beefcare` when profile `api-docs` is active; it requires the development documentation authority. Import the JSON file into frontend tooling without needing that account. Java request/response DTOs are authoritative; update and regenerate this file with backend changes.
 
-## Current local export — 22 November 2026
+## Current local export — 8 December 2026
+
+FE-03 D96 on `feat/impeccable-ui-improvements`: **235 paths, 286 operations, 364 schemas** (`OpenApiContractTest` passed on H2). Removed the platform staff access management feature (`UC-FE03-09` / Report 3 v1.2 `UC-FE03-06`, superseding D33): retired `GET /api/platform/accounts/{id}/history` (A11) and `POST /api/platform/accounts/{id}/platform-access` (A13), removed schemas `PlatformAccessRequest` and `AccessHistoryItem`, and dropped `platformAccessVersion` and `accessActions` from `AccountDetail` (A10). `PlatformStaffAccess` authorization, read-only platform role display/filtering on `GET /api/platform/accounts` (A9/A10), account suspend/restore (A12), historical `PLATFORM_ACCESS` audit reading (FE-17), and Liquibase migration `20261114000500_platform_access_change.xml` remain intact.
+
+## Earlier local export — 22 November 2026
 
 FE-18 D42 on `codex/fe18-catalogue-policy`, base `34a1e0da` plus uncommitted changes: **235 paths, 286 operations, 359 schemas**. DELETE for breeds, production purposes and medicines is retired (HTTP 405); DELETE for an unused vaccine remains. `OpenApiContractTest` passed with a command-only 60-second allowance for document generation (Springdoc's first generation took 22.5 seconds here); the shared 15-second JUnit configuration was not changed. The API handoff page was regenerated at the time (the page was removed later, D90). FE-18 evidence: `cc64a5ba:docs/reviews/FE18_CATALOGUE_LIFECYCLE_REVIEW.md`.
 
@@ -229,7 +233,7 @@ Path IDs are numeric internal IDs. Display codes such as `BC-000125`, pen codes 
 | Feed catalogue and report | `/api/farms/{farmId}/feed/catalogue`, `/feed/reports/consumption` |
 | Platform finance (PM) | `/api/platform/finance/records` (+ `/{id}/post`, `/void`, `/discard`, `/replacement`), `/bank-transactions`, `/categories`, `/receipts`, `/reports`, `/reports/{id}/xlsx` |
 | Subscriptions and payments (PM) | `/api/platform/subscriptions` (+ `/{farmId}`), `/api/platform/payments` (+ `/summary`, `/{paymentId}`, `/lookup/{transactionId}`, `/evidence/**`), `/api/platform/plan-prices`, `/api/platform/farms` (+ `/{farmId}/suspend`, `/restore`) |
-| Accounts and audit (SA) | `/api/platform/accounts` (+ `/{id}`, `/{id}/history`, `/{id}/platform-access`, `/{id}/suspend`, `/{id}/restore`), `/api/platform/audit` (+ `/{id}`) |
+| Accounts and audit (SA) | `/api/platform/accounts` (+ `/{id}`, `/{id}/suspend`, `/{id}/restore`), `/api/platform/audit` (+ `/{id}`, `/actions`) |
 | Public pages (FE-22) | `/api/public/landing`, `/api/public/prices` (no session needed). `/api/webhooks/sepay` is server-to-server only. |
 | Email preview | Mailpit local `http://localhost:8025`; SMTP on localhost:1025 |
 
@@ -255,6 +259,7 @@ Feed messages the screens need: `MSG-FE23-03` (expiry not after the receipt date
 
 | Date | Change | Frontend impact |
 |---|---|---|
+| 2026-12-08 | **Breaking (D96):** removed `GET /api/platform/accounts/{id}/history` (A11), `POST /api/platform/accounts/{id}/platform-access` (A13), schemas `PlatformAccessRequest` / `AccessHistoryItem`, and `AccountDetail.platformAccessVersion` / `accessActions` (A10). | Removed `AccessDialog`, `/nen-tang/quyen/*`, `accountHistory`, and `changePlatformAccess` in the same change. |
 | 2026-11-09 | FE20 ticket detail returns the latest 20 messages plus `messagesBeforeId` / `messagesHasMore`. Owner and CS can load older messages with `GET /api/support/tickets/{id}/messages` and `GET /api/platform/support/tickets/{id}/messages` (`beforeId`, `size` 1–100). Owner pages contain PUBLIC messages only; CS pages include PUBLIC and CS_ONLY. | Render a bounded conversation viewport and prepend `MessagePage.items` when “Xem trao đổi trước” is selected; keep the returned cursor for the next request. |
 | 2026-10-29 | Sign-in of a Google-only account with a password now answers **401** `MSG-FE01-01`, exactly like a wrong password (was 403). `POST /api/account/reset-password/init` for a Google-only address now mails advice to use Google (UC-FE01-05 AF1, same 5-per-hour limit, no link, no password). | Map 401 `MSG-FE01-01` as today; nothing else changes on the form. |
 | 2026-10-29 | UC-FE01-06 AF1/AF2: `POST /api/account/google-reauthentication` (204) then send the browser to `/oauth2/authorization/google`; Google returns to `/profile?googleReauthenticated=true`. For 5 minutes `POST /api/account/change-password` accepts `{newPassword, confirmPassword}` without `currentPassword` (first password for a Google-only account, or a forgotten one). Without a recent Google sign-in a Google-only account gets 403 `MSG-COM-01` with `params.reason=google_reauthentication_required`. | New dialog branch; `passwordSignInEnabled` / `googleSignInLinked` in the profile decide which fields to show. |

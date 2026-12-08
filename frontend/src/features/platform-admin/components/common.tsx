@@ -35,7 +35,7 @@ export function PersonCell({ name, sub, system, wrap }: { name: string; sub?: st
 export const AccountStatusBadge = ({ status }: { status: AccountStatus }) =>
   status === 'ACTIVE' ? <Badge tone="ok" icon="circle-check">Đang hoạt động</Badge> : <Badge tone="err" icon="player-pause">Tạm ngưng</Badge>
 
-/** Thông báo thành công (MSG-FE03-16, MSG-FE03-19, MSG-FE14-02...) tự tắt sau vài giây. */
+/** Thông báo thành công (MSG-FE03-16, MSG-FE14-02...) tự tắt sau vài giây. */
 export { Toast }
 
 /** Chỉ SA vào được các trang này; vai trò khác thấy MSG-COM-01 và nội dung không được dựng. */

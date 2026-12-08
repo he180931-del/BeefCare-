@@ -1,8 +1,8 @@
-import { AUDIT_ACTIONS, MSG, PlatformAdminError, accessActionsOf, allowedAuditChange, checkAccountChange, filterAccounts, filterAudit, initials, isActiveSa, paginate, planAccessChange, statusActions } from '../domain/platformRules'
+import { AUDIT_ACTIONS, MSG, PlatformAdminError, allowedAuditChange, checkAccountChange, filterAccounts, filterAudit, initials, isActiveSa, paginate, statusActions } from '../domain/platformRules'
 import { validateAuditRange } from '../validation/platformValidation'
 import type {
-  AccessHistoryItem, AccountChange, AccountDetail, AccountFilters, AccountListItem, AccountRecord, AuditActionOption, AuditDetail, AuditFilters, AuditRow,
-  NotificationOpenResult, NotificationView, PageResult, PlatformAccessChange,
+  AccountChange, AccountDetail, AccountFilters, AccountListItem, AccountRecord, AuditActionOption, AuditDetail, AuditFilters, AuditRow,
+  NotificationOpenResult, NotificationView, PageResult,
 } from '../types'
 import { createPlatformAdminSeed, type PlatformAdminSeed, type RawAuditEntry } from './platformAdminMock'
 
@@ -45,7 +45,7 @@ export function createPlatformAdminDemoStore(seed: PlatformAdminSeed = createPla
   }
   /** Như AuditService (D34): vai trò lúc thực hiện, mã truy vết của "request", trước / sau theo trường. */
   const log = (
-    actor: AccountRecord, action: string, targetType: 'ACCOUNT' | 'PLATFORM_ACCESS', target: AccountRecord,
+    actor: AccountRecord, action: string, targetType: 'ACCOUNT', target: AccountRecord,
     before: Record<string, string>, after: Record<string, string>,
   ) => {
     const id = nextId()
@@ -56,9 +56,9 @@ export function createPlatformAdminDemoStore(seed: PlatformAdminSeed = createPla
     })
   }
 
-  /** A10 như máy chủ trả (D32, D33): `actions` và `accessActions` tính theo SA đang xem. */
+  /** A10 như máy chủ trả (D32, D96): `actions` tính theo SA đang xem. */
   const detailOf = (a: AccountRecord): AccountDetail => ({
-    ...structuredClone(a), actions: statusActions(a, state.currentUserId), accessActions: accessActionsOf(a, state.currentUserId),
+    ...structuredClone(a), actions: statusActions(a, state.currentUserId),
   })
 
   function changeStatus(id: number, command: AccountChange, op: 'suspend' | 'restore') {
@@ -80,38 +80,8 @@ export function createPlatformAdminDemoStore(seed: PlatformAdminSeed = createPla
       return paginate(filterAccounts(state.accounts, filters).map(listItem), filters.page ?? 1, filters.size ?? ACCOUNT_PAGE_SIZE)
     },
     async getAccount(id: number) { requireSa(); return detailOf(find(id)) },
-    /** A11 (D33): lịch sử vai trò, mới nhất trước. */
-    async accountHistory(id: number): Promise<AccessHistoryItem[]> {
-      requireSa()
-      find(id)
-      return state.history
-        .filter((h) => h.accountId === id)
-        .sort((a, b) => b.id - a.id)
-        .map(({ accountId: _accountId, ...item }) => structuredClone(item))
-    },
     async suspendAccount(id: number, command: AccountChange) { return changeStatus(id, command, 'suspend') },
     async restoreAccount(id: number, command: AccountChange) { return changeStatus(id, command, 'restore') },
-
-    async changePlatformAccess(id: number, command: PlatformAccessChange) {
-      const actor = requireSa()
-      const target = find(id)
-      const roleBefore = target.platformRole
-      const statusBefore = target.platformAccessStatus
-      const next = planAccessChange(state.accounts, target, actor.id, command)
-      target.platformRole = next.role
-      target.platformAccessStatus = next.status
-      target.platformAccessVersion = (target.platformAccessVersion ?? 0) + 1
-      state.history.push({
-        id: nextId(), accountId: id, action: command.operation, roleBefore, statusBefore, roleAfter: next.role, statusAfter: next.status,
-        reason: command.reason.trim(), byName: actor.fullName, byEmail: actor.email, at: nowIso(),
-      })
-      const action = { GRANT: 'PLATFORM_ACCESS_GRANTED', CHANGE: 'PLATFORM_ACCESS_CHANGED', REVOKE: 'PLATFORM_ACCESS_REVOKED', RESTORE: 'PLATFORM_ACCESS_RESTORED' }[command.operation]
-      const before: Record<string, string> = {}
-      if (roleBefore) before.role = roleBefore
-      if (statusBefore) before.status = statusBefore
-      log(actor, action, 'PLATFORM_ACCESS', target, before, { role: next.role, status: next.status })
-      return detailOf(target)
-    },
 
     /** A1 (D34). */
     async listAudit(filters: AuditFilters): Promise<PageResult<AuditRow>> {

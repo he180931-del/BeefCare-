@@ -1,16 +1,15 @@
-// Tên trường theo DTO trong openapi.json (AccountListItem, AccountDetail, AccountChange, PlatformAccessRequest, AuditRow, AuditDetail, NotificationView).
+// Tên trường theo DTO trong openapi.json (AccountListItem, AccountDetail, AccountChange, AuditRow, AuditDetail, NotificationView).
 // Các trường đánh dấu "giao diện" chưa có trong DTO: màn hình cần nhưng OpenAPI chưa trả về.
 
 export type AccountStatus = 'ACTIVE' | 'SUSPENDED'
 export type PlatformRole = 'CS' | 'PM' | 'SA'
 export type PlatformAccessStatus = 'ACTIVE' | 'REVOKED'
-export type PlatformAccessOperation = 'GRANT' | 'CHANGE' | 'REVOKE' | 'RESTORE'
 export type SignInMethod = 'GOOGLE' | 'PASSWORD'
 export type FarmRole = 'OWNER' | 'MANAGER' | 'TECHNICIAN'
 
 /**
  * A9 – một dòng SCR-16 (D31). `platformRole` / `platformAccessStatus` là quyền đang lưu: vai trò đã thu hồi vẫn được
- * trả về (REVOKED) để UC9 khôi phục; cột "Vai trò nền tảng" chỉ coi vai trò ACTIVE là có vai trò.
+ * trả về (REVOKED) để hiển thị chú thích; cột "Vai trò nền tảng" chỉ coi vai trò ACTIVE là có vai trò.
  */
 export interface AccountListItem {
   id: number
@@ -29,10 +28,8 @@ export interface AccountListItem {
 /** Lệnh đổi trạng thái SA đang xem được dùng (D32): SUSPEND cho tài khoản ACTIVE không phải của chính mình, RESTORE cho SUSPENDED. */
 export type AccountStatusAction = 'SUSPEND' | 'RESTORE'
 
-/** A10 – chi tiết tài khoản (D31); không có SĐT, mật khẩu hay dữ liệu vận hành trại (GBR-11). */
+/** A10 – chi tiết tài khoản (D31, D96); không có SĐT, mật khẩu hay dữ liệu vận hành trại (GBR-11). */
 export interface AccountDetail extends AccountListItem {
-  /** null khi chưa từng có quyền nền tảng. */
-  platformAccessVersion: number | null
   signInMethods: SignInMethod[]
   createdAt: string
   lastSignInAt: string | null
@@ -42,26 +39,13 @@ export interface AccountDetail extends AccountListItem {
   version: number
   /** Do máy chủ tính theo SA đang xem (D32); nút Tạm ngưng / Khôi phục chỉ hiện khi có trong danh sách. */
   actions: AccountStatusAction[]
-  /**
-   * Lệnh quyền nền tảng SA đang xem được dùng (D33): GRANT (chưa có quyền), CHANGE / REVOKE (quyền ACTIVE), RESTORE
-   * (quyền REVOKED); tài khoản bị tạm ngưng hoặc chưa xác minh chỉ còn REVOKE; tài khoản của chính mình rỗng.
-   */
-  accessActions: PlatformAccessOperation[]
 }
 
-/** Tài khoản trong dữ liệu mô phỏng: A10 trừ `actions` / `accessActions`, vốn tính theo SA đang xem lúc đọc. */
-export type AccountRecord = Omit<AccountDetail, 'actions' | 'accessActions'>
+/** Tài khoản trong dữ liệu mô phỏng: A10 trừ `actions`, vốn tính theo SA đang xem lúc đọc. */
+export type AccountRecord = Omit<AccountDetail, 'actions'>
 
 /** DTO AccountChange (A12, D32): giao diện giữ `expectedVersion`, adapter gửi thành `version`. */
 export interface AccountChange { reason: string; expectedVersion: number }
-
-/** DTO PlatformAccessRequest: `version` được gửi là `platformAccessVersion` của account (null khi chưa có quyền). */
-export interface PlatformAccessChange {
-  operation: PlatformAccessOperation
-  role?: PlatformRole
-  reason: string
-  expectedVersion: number | null
-}
 
 export type SortDir = 'asc' | 'desc'
 
@@ -84,21 +68,6 @@ export interface PageResult<T> {
   /** Số trang bắt đầu từ 0 như `page` của A9 (AccountPage). */
   number: number
   size: number
-}
-
-/** A11 (D33): một dòng lịch sử vai trò, mới nhất trước. Lần cấp đầu không có vai trò / trạng thái trước. */
-export interface AccessHistoryItem {
-  id: number
-  action: PlatformAccessOperation
-  roleBefore: PlatformRole | null
-  statusBefore: PlatformAccessStatus | null
-  roleAfter: PlatformRole
-  statusAfter: PlatformAccessStatus
-  reason: string
-  /** null với dòng chép từ audit cũ không có người làm. */
-  byName: string | null
-  byEmail: string | null
-  at: string
 }
 
 export type AuditTargetType = 'ACCOUNT' | 'PLATFORM_ACCESS' | 'MEMBERSHIP' | 'FARM' | 'PAYMENT' | 'FINANCE_RECORD' | 'TICKET' | 'INTERNAL_REQUEST'

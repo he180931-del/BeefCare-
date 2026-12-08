@@ -10,7 +10,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -46,17 +45,14 @@ import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
 import vn.edu.fpt.beefcare.domain.AppUser;
 import vn.edu.fpt.beefcare.domain.AppUserStatusChange;
-import vn.edu.fpt.beefcare.domain.PlatformAccessChange;
 import vn.edu.fpt.beefcare.domain.PlatformStaffAccess;
 import vn.edu.fpt.beefcare.domain.User;
 import vn.edu.fpt.beefcare.domain.enumeration.PlatformRole;
 import vn.edu.fpt.beefcare.repository.AppUserRepository;
 import vn.edu.fpt.beefcare.repository.AppUserStatusChangeRepository;
 import vn.edu.fpt.beefcare.repository.FarmMembershipRepository;
-import vn.edu.fpt.beefcare.repository.PlatformAccessChangeRepository;
 import vn.edu.fpt.beefcare.repository.PlatformStaffAccessRepository;
 import vn.edu.fpt.beefcare.repository.UserRepository;
-import vn.edu.fpt.beefcare.service.PlatformAccountAdministrationService.AccessChangeRequest;
 import vn.edu.fpt.beefcare.service.PlatformAccountAdministrationService.AccountDetail;
 import vn.edu.fpt.beefcare.service.PlatformAccountAdministrationService.AccountListItem;
 import vn.edu.fpt.beefcare.service.PlatformAccountAdministrationService.AccountPage;
@@ -64,9 +60,8 @@ import vn.edu.fpt.beefcare.service.PlatformAccountAdministrationService.ChangeRe
 
 /**
  * Unit tests (Mockito, no Spring context, no database) for UC-FE03-05 {@link PlatformAccountAdministrationService#search}
- * and {@link PlatformAccountAdministrationService#suspend}, and UC-FE03-06
- * {@link PlatformAccountAdministrationService#changePlatformAccess}. The acting System Administrator has id 90. Every
- * method is one UTCID column of the DucNV Report 5.1 workbook.
+ * and {@link PlatformAccountAdministrationService#suspend}. (UC-FE03-06 / changePlatformAccess removed per D96.)
+ * The acting System Administrator has id 90. Every method is one UTCID column of the DucNV Report 5.1 workbook.
  */
 @ExtendWith(MockitoExtension.class)
 class PlatformAccountServiceUnitTest {
@@ -80,7 +75,6 @@ class PlatformAccountServiceUnitTest {
     @Mock FarmMembershipRepository farmMemberships;
     @Mock AuditService audit;
     @Mock AppUserStatusChangeRepository statusChanges;
-    @Mock PlatformAccessChangeRepository accessChanges;
     @Mock SupportTicketCommandService supportTickets;
     @Mock SessionRegistry sessions;
 
@@ -91,7 +85,7 @@ class PlatformAccountServiceUnitTest {
     @BeforeEach
     void setUp() {
         service = new PlatformAccountAdministrationService(platformAccess, accounts, users, staffAccess, farmMemberships, audit,
-            statusChanges, accessChanges, supportTickets, new FarmClock(Clock.fixed(NOW, ZoneOffset.UTC)), sessions);
+            statusChanges, supportTickets, new FarmClock(Clock.fixed(NOW, ZoneOffset.UTC)), sessions);
         actor = account(90L, "sa@beefcare.test", "ACTIVE", 2L);
     }
 
@@ -582,323 +576,5 @@ class PlatformAccountServiceUnitTest {
             assertThat(domainError(error).getParams()).containsEntry("field", "reason");
         });
         assertNotSuspended("ACTIVE");
-    }
-
-    // ================================================================== changePlatformAccess() — UC-FE03-06
-
-    private void accessTarget(String accountStatus, boolean verified, PlatformStaffAccess current) {
-        signedInAsSa();
-        target = account(12L, "staff@x.vn", accountStatus, 1L);
-        if (current != null) current.setUser(target);
-        when(accounts.findByIdForUpdate(12L)).thenReturn(Optional.of(target));
-        lenient().when(users.findOneByEmailIgnoreCaseAndActivatedTrue("staff@x.vn")).thenReturn(verified ? Optional.of(identity("staff", "staff@x.vn")) : Optional.empty());
-        lenient().when(staffAccess.findOneByUserIdForUpdate(12L)).thenReturn(Optional.ofNullable(current));
-        lenient().when(staffAccess.isActiveAdministrator(90L)).thenReturn(true);
-        lenient().when(staffAccess.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-    }
-
-    private PlatformAccessChange savedHistory() {
-        ArgumentCaptor<PlatformAccessChange> history = ArgumentCaptor.forClass(PlatformAccessChange.class);
-        verify(accessChanges).save(history.capture());
-        return history.getValue();
-    }
-
-    private void assertNothingSaved() {
-        verify(staffAccess, never()).saveAndFlush(any());
-        verify(accessChanges, never()).save(any());
-        verifyNoInteractions(audit, supportTickets);
-    }
-
-    private void assertAccessRejected(AccessChangeRequest request, String code, HttpStatus status, String key, String value) {
-        assertThatThrownBy(() -> service.changePlatformAccess(12L, request)).satisfies(error -> {
-            assertError(error, code, status);
-            if (key != null) assertThat(domainError(error).getParams()).containsEntry(key, value);
-        });
-        assertNothingSaved();
-    }
-
-    @Test
-    void changePlatformAccess_UTCID01_aFirstGrantCreatesActiveCustomerSupportAccessWithHistoryAndAudit() {
-        accessTarget("ACTIVE", true, null);
-
-        AccountDetail detail = service.changePlatformAccess(12L, new AccessChangeRequest(" grant ", " cs ", "  Nhan vien moi  ", null));
-
-        ArgumentCaptor<PlatformStaffAccess> saved = ArgumentCaptor.forClass(PlatformStaffAccess.class);
-        verify(staffAccess).saveAndFlush(saved.capture());
-        assertThat(saved.getValue().getUser()).isSameAs(target);
-        assertThat(saved.getValue().getRole()).isEqualTo("CS");
-        assertThat(saved.getValue().getStatus()).isEqualTo("ACTIVE");
-        PlatformAccessChange history = savedHistory();
-        assertThat(history.getAction()).isEqualTo("GRANT");
-        assertThat(history.getRoleBefore()).isNull();
-        assertThat(history.getRoleAfter()).isEqualTo("CS");
-        assertThat(history.getReason()).isEqualTo("Nhan vien moi");
-        verify(audit).log(isNull(), eq(actor), eq("PLATFORM_ACCESS_GRANT"), eq("AppUser"), eq(12L), eq(Map.of(
-            "fromRole", "NONE", "fromStatus", "NONE", "toRole", "CS", "toStatus", "ACTIVE")));
-        verifyNoInteractions(supportTickets);
-        assertThat(detail.id()).isEqualTo(12L);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID02_changingCustomerSupportToPlatformManagerReturnsTheOpenTicketsToTheQueue() {
-        PlatformStaffAccess cs = access(null, "CS", "ACTIVE", 3L);
-        accessTarget("ACTIVE", true, cs);
-
-        service.changePlatformAccess(12L, new AccessChangeRequest("CHANGE", "PM", "Chuyen sang PM", 3L));
-
-        assertThat(cs.getRole()).isEqualTo("PM");
-        assertThat(cs.getStatus()).isEqualTo("ACTIVE");
-        verify(supportTickets).requeueTicketsOf(target, "CS_ACCESS_REMOVED");
-        PlatformAccessChange history = savedHistory();
-        assertThat(history.getRoleBefore()).isEqualTo("CS");
-        assertThat(history.getRoleAfter()).isEqualTo("PM");
-        verify(audit).log(isNull(), eq(actor), eq("PLATFORM_ACCESS_CHANGE"), eq("AppUser"), eq(12L), eq(Map.of(
-            "fromRole", "CS", "fromStatus", "ACTIVE", "toRole", "PM", "toStatus", "ACTIVE")));
-    }
-
-    @Test
-    void changePlatformAccess_UTCID03_restoringRevokedAccessMakesItActiveAgainWithoutRequeueingTickets() {
-        PlatformStaffAccess revoked = access(null, "PM", "REVOKED", 5L);
-        accessTarget("ACTIVE", true, revoked);
-
-        service.changePlatformAccess(12L, new AccessChangeRequest("restore", null, " Quay lai lam viec ", 5L));
-
-        assertThat(revoked.getStatus()).isEqualTo("ACTIVE");
-        assertThat(revoked.getRole()).isEqualTo("PM");
-        verify(audit).log(isNull(), eq(actor), eq("PLATFORM_ACCESS_RESTORE"), eq("AppUser"), eq(12L), eq(Map.of(
-            "fromRole", "PM", "fromStatus", "REVOKED", "toRole", "PM", "toStatus", "ACTIVE")));
-        verifyNoInteractions(supportTickets);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID04_theAccessOfASuspendedAndUnverifiedAccountCanStillBeRevoked() {
-        PlatformStaffAccess pm = access(null, "PM", "ACTIVE", 3L);
-        accessTarget("SUSPENDED", false, pm);
-
-        AccountDetail detail = service.changePlatformAccess(12L, new AccessChangeRequest("REVOKE", null, "Ngung cong tac", 3L));
-
-        assertThat(pm.getStatus()).isEqualTo("REVOKED");
-        assertThat(savedHistory().getStatusAfter()).isEqualTo("REVOKED");
-        verify(audit).log(isNull(), eq(actor), eq("PLATFORM_ACCESS_REVOKE"), eq("AppUser"), eq(12L), any());
-        verify(staffAccess, never()).countOtherActiveAdministrators(anyLong());
-        assertThat(detail.id()).isEqualTo(12L);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID05_aBlankOperationGetsMsgCom06() {
-        accessTarget("ACTIVE", true, null);
-
-        assertAccessRejected(new AccessChangeRequest(" ", "PM", "Ly do hop le", 3L), MessageCodes.COM_06, HttpStatus.BAD_REQUEST, "field", "operation");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID06_aFarmRoleCannotBeGrantedAndGetsMsgCom10() {
-        accessTarget("ACTIVE", true, null);
-
-        assertAccessRejected(new AccessChangeRequest("GRANT", "OWNER", "Ly do hop le", null), MessageCodes.COM_10, HttpStatus.BAD_REQUEST, "field", "role");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID07_aReasonWithOnlyFourVisibleCharactersGetsMsgCom10() {
-        accessTarget("ACTIVE", true, access(null, "PM", "ACTIVE", 3L));
-
-        assertAccessRejected(new AccessChangeRequest("REVOKE", null, "a b c d", 3L), MessageCodes.COM_10, HttpStatus.BAD_REQUEST, "field", "reason");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID08_aSystemAdministratorCannotChangeTheirOwnAccess() {
-        signedInAsSa();
-        when(accounts.findByIdForUpdate(90L)).thenReturn(Optional.of(actor));
-
-        assertThatThrownBy(() -> service.changePlatformAccess(90L, new AccessChangeRequest("REVOKE", null, "Tu thu hoi", 2L)))
-            .satisfies(error -> assertError(error, MessageCodes.COM_01, HttpStatus.FORBIDDEN));
-        assertNothingSaved();
-    }
-
-    @Test
-    void changePlatformAccess_UTCID09_aSuspendedAccountCannotChangeRoleAndGetsMsgFe0322() {
-        accessTarget("SUSPENDED", true, access(null, "PM", "ACTIVE", 3L));
-
-        assertAccessRejected(new AccessChangeRequest("CHANGE", "CS", "Doi vai tro", 3L), MessageCodes.FE03_22, HttpStatus.CONFLICT, "email", "staff@x.vn");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID10_anUnverifiedEmailCannotBeGrantedAccessAndGetsMsgFe0318() {
-        accessTarget("ACTIVE", false, null);
-
-        assertAccessRejected(new AccessChangeRequest("GRANT", "CS", "Nhan vien moi", null), MessageCodes.FE03_18, HttpStatus.CONFLICT, "email", "staff@x.vn");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID11_anAccountWithActiveCustomerSupportAccessCannotGetASecondRoleAndGetsMsgCom05() {
-        accessTarget("ACTIVE", true, access(null, "CS", "ACTIVE", 3L));
-
-        assertAccessRejected(new AccessChangeRequest("GRANT", "PM", "Them quyen PM", 3L), MessageCodes.COM_05, HttpStatus.CONFLICT, null, null);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID12_changingToTheRoleAlreadyHeldGetsMsgFe0320() {
-        accessTarget("ACTIVE", true, access(null, "PM", "ACTIVE", 3L));
-
-        assertAccessRejected(new AccessChangeRequest("CHANGE", "PM", "Ly do hop le", 3L), MessageCodes.FE03_20, HttpStatus.CONFLICT, "value", "role");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID13_revokingAccessThatIsAlreadyRevokedGetsMsgFe0320() {
-        accessTarget("ACTIVE", true, access(null, "CS", "REVOKED", 5L));
-
-        assertAccessRejected(new AccessChangeRequest("REVOKE", null, "Ly do hop le", 5L), MessageCodes.FE03_20, HttpStatus.CONFLICT, "value", "status");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID14_anOutdatedAccessVersionGetsMsgCom05() {
-        accessTarget("ACTIVE", true, access(null, "PM", "ACTIVE", 3L));
-
-        assertAccessRejected(new AccessChangeRequest("CHANGE", "CS", "Ly do hop le", 2L), MessageCodes.COM_05, HttpStatus.CONFLICT, null, null);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID15_changingTheLastActiveSystemAdministratorToAnotherRoleGetsMsgFe0317() {
-        accessTarget("ACTIVE", true, access(null, "SA", "ACTIVE", 3L));
-        when(staffAccess.countOtherActiveAdministrators(12L)).thenReturn(0L);
-
-        assertAccessRejected(new AccessChangeRequest("CHANGE", "PM", "Doi sang PM", 3L), MessageCodes.FE03_17, HttpStatus.CONFLICT, null, null);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID16_anUnknownOperationGetsMsgCom10() {
-        accessTarget("ACTIVE", true, null);
-
-        assertAccessRejected(new AccessChangeRequest("DELETE", null, "Ly do hop le", 3L), MessageCodes.COM_10, HttpStatus.BAD_REQUEST, "field", "operation");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID17_aGrantWithoutARoleGetsMsgCom06() {
-        accessTarget("ACTIVE", true, null);
-
-        assertAccessRejected(new AccessChangeRequest("GRANT", null, "Ly do hop le", null), MessageCodes.COM_06, HttpStatus.BAD_REQUEST, "field", "role");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID18_changingAnAccountWithoutAccessGetsMsgCom05() {
-        accessTarget("ACTIVE", true, null);
-
-        assertAccessRejected(new AccessChangeRequest("CHANGE", "PM", "Ly do hop le", null), MessageCodes.COM_05, HttpStatus.CONFLICT, null, null);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID19_restoringAccessThatIsAlreadyActiveGetsMsgFe0320() {
-        accessTarget("ACTIVE", true, access(null, "PM", "ACTIVE", 3L));
-
-        assertThatThrownBy(() -> service.changePlatformAccess(12L, new AccessChangeRequest("RESTORE", null, "Ly do hop le", 3L))).satisfies(error -> {
-            assertError(error, MessageCodes.FE03_20, HttpStatus.CONFLICT);
-            assertThat(domainError(error).getParams()).containsEntry("value", "status").containsEntry("target", "staff@x.vn");
-        });
-        assertNothingSaved();
-    }
-
-    @Test
-    void changePlatformAccess_UTCID20_restoringAnAccountWithoutAccessGetsMsgCom05() {
-        accessTarget("ACTIVE", true, null);
-
-        assertAccessRejected(new AccessChangeRequest("RESTORE", null, "Ly do hop le", null), MessageCodes.COM_05, HttpStatus.CONFLICT, null, null);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID21_revokingAnAccountWithoutAccessGetsMsgCom05() {
-        accessTarget("ACTIVE", true, null);
-
-        assertAccessRejected(new AccessChangeRequest("REVOKE", null, "Ly do hop le", null), MessageCodes.COM_05, HttpStatus.CONFLICT, null, null);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID22_grantingTheActiveRoleAgainGetsMsgFe0320() {
-        accessTarget("ACTIVE", true, access(null, "CS", "ACTIVE", 3L));
-
-        assertAccessRejected(new AccessChangeRequest("GRANT", "CS", "Ly do hop le", 3L), MessageCodes.FE03_20, HttpStatus.CONFLICT, "value", "role");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID23_aFirstGrantWithAVersionOtherThanZeroGetsMsgCom05() {
-        accessTarget("ACTIVE", true, null);
-
-        assertAccessRejected(new AccessChangeRequest("GRANT", "PM", "Nhan vien moi", 1L), MessageCodes.COM_05, HttpStatus.CONFLICT, null, null);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID24_aFirstGrantWithVersionZeroIsAccepted() {
-        accessTarget("ACTIVE", true, null);
-
-        AccountDetail detail = service.changePlatformAccess(12L, new AccessChangeRequest("GRANT", "PM", "Nhan vien moi", 0L));
-
-        ArgumentCaptor<PlatformStaffAccess> saved = ArgumentCaptor.forClass(PlatformStaffAccess.class);
-        verify(staffAccess).saveAndFlush(saved.capture());
-        assertThat(saved.getValue().getRole()).isEqualTo("PM");
-        assertThat(saved.getValue().getStatus()).isEqualTo("ACTIVE");
-        assertThat(savedHistory().getAction()).isEqualTo("GRANT");
-        assertThat(detail.id()).isEqualTo(12L);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID25_revokingTheLastActiveSystemAdministratorGetsMsgFe0317() {
-        accessTarget("ACTIVE", true, access(null, "SA", "ACTIVE", 3L));
-        when(staffAccess.countOtherActiveAdministrators(12L)).thenReturn(0L);
-
-        assertAccessRejected(new AccessChangeRequest("REVOKE", null, "Ngung cong tac", 3L), MessageCodes.FE03_17, HttpStatus.CONFLICT, null, null);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID26_anActingAdministratorWhoLostAccessMeanwhileGetsMsgCom01() {
-        accessTarget("ACTIVE", true, access(null, "PM", "ACTIVE", 3L));
-        when(staffAccess.isActiveAdministrator(90L)).thenReturn(false);
-
-        assertAccessRejected(new AccessChangeRequest("REVOKE", null, "Ngung cong tac", 3L), MessageCodes.COM_01, HttpStatus.FORBIDDEN, null, null);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID27_revokingCustomerSupportAccessReturnsTheOpenTicketsToTheQueue() {
-        PlatformStaffAccess cs = access(null, "CS", "ACTIVE", 3L);
-        accessTarget("ACTIVE", true, cs);
-
-        service.changePlatformAccess(12L, new AccessChangeRequest("REVOKE", null, "Ngung ho tro khach hang", 3L));
-
-        assertThat(cs.getRole()).isEqualTo("CS");
-        assertThat(cs.getStatus()).isEqualTo("REVOKED");
-        verify(supportTickets).requeueTicketsOf(target, "CS_ACCESS_REMOVED");
-        verify(audit).log(isNull(), eq(actor), eq("PLATFORM_ACCESS_REVOKE"), eq("AppUser"), eq(12L), eq(Map.of(
-            "fromRole", "CS", "fromStatus", "ACTIVE", "toRole", "CS", "toStatus", "REVOKED")));
-        verify(staffAccess, never()).countOtherActiveAdministrators(anyLong());
-    }
-
-    @Test
-    void changePlatformAccess_UTCID28_aSystemAdministratorCanBecomePlatformManagerWhileAnotherAdministratorRemainsActive() {
-        PlatformStaffAccess sa = access(null, "SA", "ACTIVE", 3L);
-        accessTarget("ACTIVE", true, sa);
-        when(staffAccess.countOtherActiveAdministrators(12L)).thenReturn(1L);
-
-        service.changePlatformAccess(12L, new AccessChangeRequest("CHANGE", "PM", "Chuyen sang quan ly nen tang", 3L));
-
-        assertThat(sa.getRole()).isEqualTo("PM");
-        assertThat(sa.getStatus()).isEqualTo("ACTIVE");
-        PlatformAccessChange history = savedHistory();
-        assertThat(history.getRoleBefore()).isEqualTo("SA");
-        assertThat(history.getRoleAfter()).isEqualTo("PM");
-        verify(audit).log(isNull(), eq(actor), eq("PLATFORM_ACCESS_CHANGE"), eq("AppUser"), eq(12L), eq(Map.of(
-            "fromRole", "SA", "fromStatus", "ACTIVE", "toRole", "PM", "toStatus", "ACTIVE")));
-        verifyNoInteractions(supportTickets);
-    }
-
-    @Test
-    void changePlatformAccess_UTCID29_aMissingOperationGetsMsgCom06() {
-        accessTarget("ACTIVE", true, null);
-
-        assertAccessRejected(new AccessChangeRequest(null, "PM", "Ly do hop le", 3L), MessageCodes.COM_06, HttpStatus.BAD_REQUEST, "field", "operation");
-    }
-
-    @Test
-    void changePlatformAccess_UTCID30_aMissingRequestBodyGetsMsgCom06ForTheOperation() {
-        accessTarget("ACTIVE", true, null);
-
-        assertAccessRejected(null, MessageCodes.COM_06, HttpStatus.BAD_REQUEST, "field", "operation");
     }
 }

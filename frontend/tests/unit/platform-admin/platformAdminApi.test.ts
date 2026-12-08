@@ -6,7 +6,7 @@ import { createPlatformAdminSeed } from '../../../src/features/platform-admin/da
 import { MSG } from '../../../src/features/platform-admin/domain/platformRules'
 
 const NOW = new Date('2026-10-18T08:30:00')
-const HUNG = 1, HA = 2, NAM = 4, TAI = 6, KHANG = 7, BAO = 9, LOC = 10
+const HUNG = 1, HA = 2, NAM = 4, TAI = 6, LOC = 10
 const transport = () => ({ get: vi.fn(), command: vi.fn(), farmPath: vi.fn() }) as never
 
 function make() {
@@ -49,56 +49,6 @@ describe('tạm ngưng và khôi phục tài khoản (UC8, D32)', () => {
   })
 })
 
-describe('quyền nhân viên nền tảng (UC9, D33)', () => {
-  it('cấp, đổi, thu hồi, khôi phục: lý do 5–500, giá trị đã có (FE03-20), quyền đã đổi (STALE), accessActions và lịch sử', async () => {
-    const { api } = make()
-    let acc = await api.getAccount(KHANG)
-    expect(acc.accessActions).toEqual(['GRANT'])
-    const v = () => acc.platformAccessVersion
-    await expect(api.changePlatformAccess(KHANG, { operation: 'GRANT', role: 'CS', reason: '', expectedVersion: v() })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(api.changePlatformAccess(KHANG, { operation: 'GRANT', role: 'CS', reason: 'a b c d', expectedVersion: v() })).rejects.toMatchObject({ code: 'VALIDATION' })
-    acc = await api.changePlatformAccess(KHANG, { operation: 'GRANT', role: 'CS', reason: '  Bổ sung nhân sự hỗ trợ ca chiều  ', expectedVersion: v() })
-    expect(acc).toMatchObject({ platformRole: 'CS', platformAccessStatus: 'ACTIVE', accessActions: ['CHANGE', 'REVOKE'] })
-    await expect(api.changePlatformAccess(KHANG, { operation: 'GRANT', role: 'CS', reason: 'Cấp lại CS', expectedVersion: v() }))
-      .rejects.toMatchObject({ code: 'NO_CHANGE', message: 'Không có thay đổi: khang.nm@beefcare.vn đã ở vai trò này.' })
-    await expect(api.changePlatformAccess(KHANG, { operation: 'GRANT', role: 'PM', reason: 'Thêm vai trò PM', expectedVersion: v() })).rejects.toMatchObject({ code: 'STALE' })
-    await expect(api.changePlatformAccess(KHANG, { operation: 'CHANGE', role: 'CS', reason: 'Đổi sang CS', expectedVersion: v() })).rejects.toMatchObject({ code: 'NO_CHANGE' })
-    await expect(api.changePlatformAccess(KHANG, { operation: 'CHANGE', role: 'PM', reason: 'Đổi sang PM', expectedVersion: (v() ?? 0) - 1 })).rejects.toMatchObject({ code: 'STALE' })
-    acc = await api.changePlatformAccess(KHANG, { operation: 'CHANGE', role: 'PM', reason: 'Chuyển sang nhóm đối soát thanh toán', expectedVersion: v() })
-    expect(acc.platformRole).toBe('PM')
-    acc = await api.changePlatformAccess(KHANG, { operation: 'REVOKE', reason: 'Nghỉ việc', expectedVersion: v() })
-    expect(acc).toMatchObject({ platformRole: 'PM', platformAccessStatus: 'REVOKED', accessActions: ['RESTORE'] })
-    await expect(api.changePlatformAccess(KHANG, { operation: 'REVOKE', reason: 'Nghỉ việc lần hai', expectedVersion: v() }))
-      .rejects.toMatchObject({ code: 'NO_CHANGE', message: 'Không có thay đổi: khang.nm@beefcare.vn đã ở trạng thái này.' })
-    acc = await api.changePlatformAccess(KHANG, { operation: 'RESTORE', reason: 'Quay lại làm việc', expectedVersion: v() })
-    expect(acc.platformAccessStatus).toBe('ACTIVE')
-    await expect(api.changePlatformAccess(KHANG, { operation: 'RESTORE', reason: 'Khôi phục lần hai', expectedVersion: v() })).rejects.toMatchObject({ code: 'NO_CHANGE' })
-    const history = await api.accountHistory(KHANG)
-    expect(history.map((h) => h.action)).toEqual(['RESTORE', 'REVOKE', 'CHANGE', 'GRANT'])
-    expect(history[2]).toMatchObject({ roleBefore: 'CS', statusBefore: 'ACTIVE', roleAfter: 'PM', statusAfter: 'ACTIVE', reason: 'Chuyển sang nhóm đối soát thanh toán', byName: 'Vũ Hoàng Nam' })
-    expect(history[3]).toMatchObject({ roleBefore: null, statusBefore: null, reason: 'Bổ sung nhân sự hỗ trợ ca chiều' })
-  })
-
-  it('tài khoản của chính mình, chưa xác minh, bị tạm ngưng (D33 Q3, Q4)', async () => {
-    const { api } = make()
-    const nam = await api.getAccount(NAM)
-    expect(nam.accessActions).toEqual([])
-    await expect(api.changePlatformAccess(NAM, { operation: 'REVOKE', reason: 'Tự thu hồi thử', expectedVersion: nam.platformAccessVersion }))
-      .rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Bạn không thể thay đổi quyền nền tảng của chính mình.' })
-    const bao = await api.getAccount(BAO)
-    expect(bao.accessActions).toEqual([])
-    await expect(api.changePlatformAccess(BAO, { operation: 'GRANT', role: 'CS', reason: 'Bổ sung nhân sự', expectedVersion: bao.platformAccessVersion }))
-      .rejects.toMatchObject({ code: 'UNVERIFIED', message: /Chưa có tài khoản BeefCare cho email này/ })
-    let ha = await api.getAccount(HA)
-    ha = await api.suspendAccount(HA, { reason: 'Nghi ngờ lộ mật khẩu', expectedVersion: ha.version })
-    expect(ha.accessActions).toEqual(['REVOKE'])
-    await expect(api.changePlatformAccess(HA, { operation: 'CHANGE', role: 'PM', reason: 'Đổi sang PM', expectedVersion: ha.platformAccessVersion }))
-      .rejects.toMatchObject({ code: 'SUSPENDED_ACCOUNT', message: 'Tài khoản ha.pt@beefcare.vn đang tạm ngưng. Hãy khôi phục tài khoản trước khi cấp, đổi hoặc khôi phục quyền.' })
-    ha = await api.changePlatformAccess(HA, { operation: 'REVOKE', reason: 'Tài khoản nghi bị lộ', expectedVersion: ha.platformAccessVersion })
-    expect(ha).toMatchObject({ platformAccessStatus: 'REVOKED', accountStatus: 'SUSPENDED', accessActions: [] })
-  })
-})
-
 describe('danh sách tài khoản (A9, D31)', () => {
   it('tìm theo tên hoặc email, không phân biệt hoa thường, giữ dấu; không tìm theo SĐT', async () => {
     const { api } = make()
@@ -138,9 +88,8 @@ describe('danh sách tài khoản (A9, D31)', () => {
 describe('A9 / A10 ở chế độ backend (D31)', () => {
   const row = { id: 12, email: 'an@x.vn', fullName: 'An', accountStatus: 'ACTIVE', platformRole: 'CS', platformAccessStatus: 'REVOKED', emailVerified: true, farmCount: 2, farmRoles: ['MANAGER', 'TECHNICIAN'] }
   const detail = {
-    ...row, platformAccessVersion: 3, signInMethods: ['PASSWORD', 'GOOGLE'], createdAt: '2025-01-15T02:30:00Z', lastSignInAt: null,
+    ...row, signInMethods: ['PASSWORD', 'GOOGLE'], createdAt: '2025-01-15T02:30:00Z', lastSignInAt: null,
     ownerRegistrationCompleted: false, ownerRegistrationCompletedAt: null, ownedFarms: [], version: 4, actions: ['SUSPEND'],
-    accessActions: ['REVOKE'],
   }
   const backend = (get: (path: string) => Promise<unknown>) => {
     const store = createPlatformAdminDemoStore(createPlatformAdminSeed(NOW))
@@ -174,7 +123,7 @@ describe('A9 / A10 ở chế độ backend (D31)', () => {
     }
     for (const broken of [
       { ...detail, createdAt: undefined }, { ...detail, signInMethods: 'GOOGLE' }, { ...detail, ownedFarms: [1] }, { ...detail, version: undefined },
-      { ...detail, actions: undefined }, { ...detail, actions: ['DELETE'] }, { ...detail, accessActions: undefined }, { ...detail, accessActions: ['DELETE'] },
+      { ...detail, actions: undefined }, { ...detail, actions: ['DELETE'] },
     ]) {
       const { api } = backend(async () => broken)
       await expect(api.getAccount(12)).rejects.toThrow('Dữ liệu máy chủ không có')
@@ -194,27 +143,6 @@ describe('A9 / A10 ở chế độ backend (D31)', () => {
     expect(suspend).not.toHaveBeenCalled()
     http.command.mockResolvedValueOnce({ ...detail, actions: undefined } as never)
     await expect(api.suspendAccount(12, { reason: 'Nghi ngờ lộ mật khẩu', expectedVersion: 4 }, 'key-3')).rejects.toThrow('thao tác tài khoản')
-  })
-
-  it('A13 (D33): gửi operation, role chỉ khi Cấp / Đổi, lý do đã bỏ khoảng trắng, version và Idempotency-Key; đọc A10', async () => {
-    const { api, http, store } = backend(async () => detail)
-    const local = vi.spyOn(store, 'changePlatformAccess')
-    await api.changePlatformAccess(12, { operation: 'GRANT', role: 'PM', reason: '  Bổ sung nhân sự  ', expectedVersion: null }, 'key-g')
-    expect(http.command).toHaveBeenLastCalledWith('/api/platform/accounts/12/platform-access', { operation: 'GRANT', role: 'PM', reason: 'Bổ sung nhân sự', version: null }, { key: 'key-g' })
-    await api.changePlatformAccess(12, { operation: 'REVOKE', role: 'PM', reason: 'Nghỉ việc', expectedVersion: 3 }, 'key-r')
-    expect(http.command).toHaveBeenLastCalledWith('/api/platform/accounts/12/platform-access', { operation: 'REVOKE', reason: 'Nghỉ việc', version: 3 }, { key: 'key-r' })
-    expect(local).not.toHaveBeenCalled()
-  })
-
-  it('A11 (D33): đọc lịch sử vai trò, giữ null của dòng không có người làm, báo lỗi khi thiếu trường', async () => {
-    const row = { id: 5, action: 'CHANGE', roleBefore: 'CS', statusBefore: 'ACTIVE', roleAfter: 'PM', statusAfter: 'ACTIVE', reason: 'Đổi nhóm', byName: null, byEmail: null, at: '2026-11-01T01:00:00Z' }
-    const { api, http } = backend(async () => [row])
-    await expect(api.accountHistory(12)).resolves.toEqual([row])
-    expect(http.get).toHaveBeenCalledWith('/api/platform/accounts/12/history')
-    for (const broken of [{ ...row, action: 'DELETE' }, { ...row, roleAfter: null }, { ...row, reason: '' }]) {
-      const { api: next } = backend(async () => [broken])
-      await expect(next.accountHistory(12)).rejects.toThrow('Dữ liệu máy chủ không có')
-    }
   })
 })
 

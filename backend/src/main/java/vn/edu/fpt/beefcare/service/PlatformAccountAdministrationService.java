@@ -28,27 +28,23 @@ import org.springframework.util.StringUtils;
 import vn.edu.fpt.beefcare.config.VietnameseSortFunctionContributor;
 import vn.edu.fpt.beefcare.domain.AppUser;
 import vn.edu.fpt.beefcare.domain.AppUserStatusChange;
-import vn.edu.fpt.beefcare.domain.PlatformAccessChange;
 import vn.edu.fpt.beefcare.domain.PlatformStaffAccess;
 import vn.edu.fpt.beefcare.domain.User;
 import vn.edu.fpt.beefcare.domain.enumeration.PlatformRole;
 import vn.edu.fpt.beefcare.repository.AppUserRepository;
 import vn.edu.fpt.beefcare.repository.AppUserStatusChangeRepository;
 import vn.edu.fpt.beefcare.repository.FarmMembershipRepository;
-import vn.edu.fpt.beefcare.repository.PlatformAccessChangeRepository;
 import vn.edu.fpt.beefcare.repository.PlatformStaffAccessRepository;
 import vn.edu.fpt.beefcare.repository.UserRepository;
 
-/** Use-case commands and safe account queries for FE-03-07/08/09. */
+/** Use-case commands and safe account queries for FE-03-07/08 (UC-FE03-09 removed per D96). */
 @Service
 public class PlatformAccountAdministrationService {
     private static final String ACTIVE = "ACTIVE";
     private static final String SUSPENDED = "SUSPENDED";
-    private static final String REVOKED = "REVOKED";
     /** Table III-1: a search box is short text (max 100 characters). */
     static final int MAX_SEARCH_LENGTH = 100;
     private static final Set<String> ACCOUNT_STATUSES = Set.of(ACTIVE, SUSPENDED);
-    private static final Set<String> ACCESS_OPERATIONS = Set.of("GRANT", "CHANGE", "REVOKE", "RESTORE");
     /** SCR-16 Platform role filter: All (absent), None, CS, PM, SA. */
     private static final Set<String> PLATFORM_ROLE_FILTERS = Set.of("NONE", "CS", "PM", "SA");
     private static final List<String> FARM_ROLE_ORDER = List.of("OWNER", "MANAGER", "TECHNICIAN");
@@ -59,7 +55,6 @@ public class PlatformAccountAdministrationService {
     private final FarmMembershipRepository farmMemberships;
     private final AuditService audit;
     private final AppUserStatusChangeRepository statusChanges;
-    private final PlatformAccessChangeRepository accessChanges;
     private final SupportTicketCommandService supportTickets;
     private final FarmClock clock;
     private final SessionRegistry sessions;
@@ -72,7 +67,6 @@ public class PlatformAccountAdministrationService {
         FarmMembershipRepository farmMemberships,
         AuditService audit,
         AppUserStatusChangeRepository statusChanges,
-        PlatformAccessChangeRepository accessChanges,
         SupportTicketCommandService supportTickets,
         FarmClock clock,
         SessionRegistry sessions
@@ -84,7 +78,6 @@ public class PlatformAccountAdministrationService {
         this.farmMemberships = farmMemberships;
         this.audit = audit;
         this.statusChanges = statusChanges;
-        this.accessChanges = accessChanges;
         this.supportTickets = supportTickets;
         this.clock = clock;
         this.sessions = sessions;
@@ -251,112 +244,6 @@ public class PlatformAccountAdministrationService {
         return reason;
     }
 
-    /**
-     * A13 / UC-FE03-09 (D33). Both accounts are locked in id order (two SAs revoking each other run one after the other),
-     * then checked in this order: ACTIVE SA access (COM-01, before the call), account exists (COM-08), input (operation,
-     * role, reason 5–500: COM-06 / COM-10), not one's own access (COM-01), SUSPENDED account only for a revoke
-     * (FE03-22), verified email except for a revoke (FE03-18), current state (FE03-20 when the requested value is already
-     * in place, COM-05 when the access changed since the popup was opened), version (COM-05), the acting SA still ACTIVE
-     * (COM-01) and another ACTIVE SA left when an SA loses access (FE03-17). A refused command writes nothing. Saves the
-     * access, one {@code platform_access_change} row and a before / after audit entry; a CS who loses CS access has their
-     * open tickets returned to the queue (GBR-77). The new access applies from the person's next request.
-     */
-    @Transactional
-    public AccountDetail changePlatformAccess(Long id, AccessChangeRequest request) {
-        AppUser actor = platformAccess.requireRole(PlatformRole.SA).user();
-        AppUser target = lockWithActor(id, actor.getId());
-        String operation = request == null || request.operation() == null ? "" : request.operation().trim().toUpperCase(Locale.ROOT);
-        if (operation.isEmpty()) throw DomainException.required("operation");
-        if (!ACCESS_OPERATIONS.contains(operation)) throw DomainException.invalid("operation");
-        PlatformRole requestedRole = null;
-        if ("GRANT".equals(operation) || "CHANGE".equals(operation)) {
-            if (!StringUtils.hasText(request.role())) throw DomainException.required("role");
-            requestedRole = parseRole(request.role());
-        }
-        String reason = validReason(request.reason());
-        if (actor.getId().equals(target.getId())) throw DomainException.forbidden(MessageCodes.COM_01);
-        boolean revoke = "REVOKE".equals(operation);
-        if (!revoke && SUSPENDED.equalsIgnoreCase(target.getAccountStatus())) {
-            throw DomainException.conflict(MessageCodes.FE03_22, "email", target.getEmail());
-        }
-        if (!revoke && !emailVerified(target, users.findOneByEmailIgnoreCaseAndActivatedTrue(target.getEmail()).isPresent())) {
-            throw DomainException.conflict(MessageCodes.FE03_18, "email", target.getEmail());
-        }
-
-        PlatformStaffAccess current = staffAccess.findOneByUserIdForUpdate(id).orElse(null);
-        String roleBefore = current == null ? null : current.getRole();
-        String statusBefore = current == null ? null : current.getStatus();
-        boolean active = current != null && ACTIVE.equalsIgnoreCase(statusBefore);
-        boolean revoked = current != null && REVOKED.equalsIgnoreCase(statusBefore);
-        // D33 Q5: the requested value already in place is FE03-20; any other mismatch means the access changed since the
-        // popup offered this action (COM-05). A second ACTIVE role is never created (BR-D06).
-        switch (operation) {
-            case "GRANT" -> {
-                if (active && requestedRole.name().equalsIgnoreCase(roleBefore)) throw noAccessChange(target, "role");
-                if (current != null) throw DomainException.conflict(MessageCodes.COM_05);
-            }
-            case "CHANGE" -> {
-                if (!active) throw DomainException.conflict(MessageCodes.COM_05);
-                if (requestedRole.name().equalsIgnoreCase(roleBefore)) throw noAccessChange(target, "role");
-            }
-            case "REVOKE" -> {
-                if (revoked) throw noAccessChange(target, "status");
-                if (!active) throw DomainException.conflict(MessageCodes.COM_05);
-            }
-            default -> {
-                if (active) throw noAccessChange(target, "status");
-                if (!revoked) throw DomainException.conflict(MessageCodes.COM_05);
-            }
-        }
-        if (current != null) verifyVersion(request.version(), current.getVersion());
-        else if (request.version() != null && request.version() != 0) throw DomainException.conflict(MessageCodes.COM_05);
-        // Read from the database after the locks: the acting SA may have been suspended or revoked by a command that just committed.
-        if (!staffAccess.isActiveAdministrator(actor.getId())) throw DomainException.forbidden(MessageCodes.COM_01);
-        boolean losesAdministrator = active && isSa(roleBefore) && (revoke || ("CHANGE".equals(operation) && requestedRole != PlatformRole.SA));
-        if (losesAdministrator) requireAnotherActiveSa(id);
-
-        if (current == null) {
-            current = new PlatformStaffAccess();
-            current.setUser(target);
-        }
-        switch (operation) {
-            case "GRANT", "CHANGE" -> {
-                current.setRole(requestedRole.name());
-                current.setStatus(ACTIVE);
-            }
-            case "REVOKE" -> current.setStatus(REVOKED);
-            default -> current.setStatus(ACTIVE);
-        }
-        PlatformStaffAccess saved = staffAccess.saveAndFlush(current);
-        accessChanges.save(new PlatformAccessChange(target, operation, roleBefore, statusBefore, saved, reason, actor, clock.now()));
-        // GBR-86: before / after values only; the reason stays in the access history, not in the central audit.
-        Map<String, Object> details = new java.util.LinkedHashMap<>();
-        details.put("fromRole", roleBefore == null ? "NONE" : roleBefore);
-        details.put("fromStatus", statusBefore == null ? "NONE" : statusBefore);
-        details.put("toRole", saved.getRole());
-        details.put("toStatus", saved.getStatus());
-        audit(actor, "PLATFORM_ACCESS_" + operation, target, details);
-        boolean losesCustomerSupport = active && PlatformRole.CS.name().equalsIgnoreCase(roleBefore) &&
-            !(PlatformRole.CS.name().equalsIgnoreCase(saved.getRole()) && ACTIVE.equalsIgnoreCase(saved.getStatus()));
-        if (losesCustomerSupport) supportTickets.requeueTicketsOf(target, "CS_ACCESS_REMOVED");
-        return detail(target, actor.getId());
-    }
-
-    private static DomainException noAccessChange(AppUser target, String value) {
-        return DomainException.conflict(MessageCodes.FE03_20, "target", target.getEmail(), "value", value);
-    }
-
-    /** A11 / popup "Role history" (D33): role, action, reason, by, time; newest first, at most 100 rows. */
-    @Transactional(readOnly = true)
-    public List<AccessHistoryItem> history(Long id) {
-        platformAccess.requireRole(PlatformRole.SA);
-        load(id);
-        return accessChanges.findHistory(id, PageRequest.of(0, 100)).stream()
-            .map(row -> new AccessHistoryItem(row.getId(), row.getAction(), row.getRoleBefore(), row.getStatusBefore(), row.getRoleAfter(),
-                row.getStatusAfter(), row.getReason(), row.getByName(), row.getByEmail(), row.getChangedAt()))
-            .toList();
-    }
-
     private AppUser load(Long id) {
         return appUsers.findById(id).orElseThrow(() -> DomainException.notFound(MessageCodes.COM_08));
     }
@@ -391,7 +278,6 @@ public class PlatformAccountAdministrationService {
             account.getAccountStatus(),
             access == null ? null : access.getRole(),
             access == null ? null : access.getStatus(),
-            access == null ? null : access.getVersion(),
             verified,
             methods,
             account.getCreatedAt(),
@@ -402,21 +288,8 @@ public class PlatformAccountAdministrationService {
             farms.count(),
             farms.roles(),
             account.getVersion(),
-            actions,
-            accessActions(account, access, verified, actorId)
+            actions
         );
-    }
-
-    /**
-     * Platform access commands this SA may use now (D33 Q6): none on one's own account; by the stored access GRANT (no
-     * access), CHANGE / REVOKE (ACTIVE), RESTORE (REVOKED); a SUSPENDED or unverified account keeps only REVOKE.
-     */
-    private static List<String> accessActions(AppUser account, PlatformStaffAccess access, boolean verified, Long actorId) {
-        if (account.getId().equals(actorId)) return List.of();
-        boolean usable = ACTIVE.equalsIgnoreCase(account.getAccountStatus()) && verified;
-        if (access != null && ACTIVE.equalsIgnoreCase(access.getStatus())) return usable ? List.of("CHANGE", "REVOKE") : List.of("REVOKE");
-        if (!usable) return List.of();
-        return access == null ? List.of("GRANT") : List.of("RESTORE");
     }
 
     /** userId → (ROLE → ACTIVE memberships) for the given accounts; nothing is queried for an empty page. */
@@ -463,11 +336,6 @@ public class PlatformAccountAdministrationService {
         if (expected == null || !Objects.equals(expected, actual)) throw DomainException.conflict(MessageCodes.COM_05);
     }
 
-    private void requireAnotherActiveSa(Long excludedUserId) {
-        // Counted in the database (D32), not from accounts already loaded in this persistence context.
-        if (staffAccess.countOtherActiveAdministrators(excludedUserId) < 1) throw DomainException.conflict(MessageCodes.FE03_17);
-    }
-
     /** Registered sessions of both principal names; the login usually equals the email (Set.of would reject the duplicate). */
     private void expireSessions(User user) {
         Set<String> principals = new java.util.LinkedHashSet<>();
@@ -482,17 +350,7 @@ public class PlatformAccountAdministrationService {
         return PlatformRole.SA.name().equalsIgnoreCase(role);
     }
 
-    private static PlatformRole parseRole(String role) {
-        try {
-            return PlatformRole.valueOf(role.trim().toUpperCase(Locale.ROOT));
-        } catch (RuntimeException exception) {
-            throw DomainException.invalid("role");
-        }
-    }
-
     public record ChangeRequest(String reason, Long version) {}
-
-    public record AccessChangeRequest(String operation, String role, String reason, Long version) {}
 
     private record FarmsJoined(long count, List<String> roles) {}
 
@@ -512,7 +370,7 @@ public class PlatformAccountAdministrationService {
     /** A9 page (D31): 20 rows by default, page numbers start at 0. */
     public record AccountPage(List<AccountListItem> items, long total, int page, int size) {}
 
-    /** A10 (D31), also returned by suspend / restore / platform access. No phone (SCR-16, GBR-11). */
+    /** A10 (D31, D96), also returned by suspend / restore. No phone (SCR-16, GBR-11). */
     public record AccountDetail(
         Long id,
         String fullName,
@@ -520,7 +378,6 @@ public class PlatformAccountAdministrationService {
         @Schema(allowableValues = { "ACTIVE", "SUSPENDED" }) String accountStatus,
         @Schema(allowableValues = { "CS", "PM", "SA" }, nullable = true) String platformRole,
         @Schema(allowableValues = { "ACTIVE", "REVOKED" }, nullable = true) String platformAccessStatus,
-        @Schema(nullable = true) Long platformAccessVersion,
         boolean emailVerified,
         @Schema(description = "PASSWORD and/or GOOGLE") List<String> signInMethods,
         Instant createdAt,
@@ -533,23 +390,6 @@ public class PlatformAccountAdministrationService {
         Long version,
         // springdoc 3.0 drops the item type and the description of an @ArraySchema list, so the values are described here.
         @Schema(description = "Status commands this SA may use now (D32): SUSPEND for an ACTIVE account other than the caller's own, RESTORE for a SUSPENDED one; empty otherwise")
-        List<String> actions,
-        // springdoc 3.0 drops the item type and the description of an @ArraySchema list, so the values are described here.
-        @Schema(description = "Platform access commands this SA may use now (D33): GRANT (no access), CHANGE and REVOKE (ACTIVE access), RESTORE (REVOKED access); only REVOKE for a SUSPENDED or unverified account; empty on one's own account")
-        List<String> accessActions
-    ) {}
-
-    /** A11 row (D33): a role / status before is null for the first grant; {@code byName} / {@code byEmail} null for rows copied without an actor. */
-    public record AccessHistoryItem(
-        Long id,
-        @Schema(allowableValues = { "GRANT", "CHANGE", "REVOKE", "RESTORE" }) String action,
-        @Schema(allowableValues = { "CS", "PM", "SA" }, nullable = true) String roleBefore,
-        @Schema(allowableValues = { "ACTIVE", "REVOKED" }, nullable = true) String statusBefore,
-        @Schema(allowableValues = { "CS", "PM", "SA" }) String roleAfter,
-        @Schema(allowableValues = { "ACTIVE", "REVOKED" }) String statusAfter,
-        String reason,
-        @Schema(nullable = true) String byName,
-        @Schema(nullable = true) String byEmail,
-        Instant at
+        List<String> actions
     ) {}
 }

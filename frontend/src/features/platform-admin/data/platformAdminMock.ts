@@ -1,17 +1,5 @@
 import { addCalendarDays, businessDate, parseBusinessTime } from '../../../shared/lib/date/farmTime'
-import type { AccessHistoryItem, AccountRecord, AuditDetail, NotificationView, PlatformAccessOperation, PlatformRole } from '../types'
-
-/** Một dòng A11 kèm tài khoản của nó (D33). */
-export type AccessHistoryRecord = AccessHistoryItem & { accountId: number }
-
-const change = (
-  id: number, accountId: number, action: PlatformAccessOperation, before: [PlatformRole, 'ACTIVE' | 'REVOKED'] | null,
-  after: [PlatformRole, 'ACTIVE' | 'REVOKED'], reason: string, by: { name: string; email: string } | null, at: string,
-): AccessHistoryRecord => ({
-  id, accountId, action, roleBefore: before?.[0] ?? null, statusBefore: before?.[1] ?? null, roleAfter: after[0], statusAfter: after[1],
-  reason, byName: by?.name ?? null, byEmail: by?.email ?? null, at,
-})
-const BY_NAM = { name: 'Vũ Hoàng Nam', email: 'nam.vh@beefcare.vn' }
+import type { AccountRecord, AuditDetail, NotificationView } from '../types'
 
 /**
  * Bản ghi audit thô như trong DB: `details` có thể chứa khóa ngoài danh sách cho phép (lý do, nội dung ticket…); store
@@ -25,7 +13,6 @@ export interface PlatformAdminSeed {
   /** Ngày "hôm nay" của mock (yyyy-mm-dd): khớp frame 18/10/2026. */
   today: string
   accounts: AccountRecord[]
-  history: AccessHistoryRecord[]
   audit: RawAuditEntry[]
   notifications: StoredNotification[]
 }
@@ -35,7 +22,6 @@ const account = (a: Partial<AccountRecord> & Pick<AccountRecord, 'id' | 'email' 
   accountStatus: 'ACTIVE',
   platformRole: null,
   platformAccessStatus: null,
-  platformAccessVersion: 1,
   ownerRegistrationCompleted: false,
   ownerRegistrationCompletedAt: null,
   version: 1,
@@ -55,9 +41,9 @@ const ACCOUNTS: AccountRecord[] = [
     createdAt: '2024-03-12T09:20:00+07:00', ownerRegistrationCompletedAt: '2024-03-12T09:20:00+07:00', lastSignInAt: '2026-10-18T07:12:00+07:00',
     farmCount: 3, farmRoles: ['OWNER'], ownedFarms: ['Trại bò Yên Bài – Ba Vì', 'Trại Tản Lĩnh', 'Trại Suối Hai'],
   }),
-  account({ id: 2, email: 'ha.pt@beefcare.vn', fullName: 'Phạm Thu Hà', platformRole: 'CS', platformAccessStatus: 'ACTIVE', platformAccessVersion: 2, createdAt: '2025-01-15T08:00:00+07:00', lastSignInAt: '2026-10-18T07:40:00+07:00' }),
-  account({ id: 3, email: 'quan.dm@beefcare.vn', fullName: 'Đỗ Minh Quân', platformRole: 'PM', platformAccessStatus: 'ACTIVE', platformAccessVersion: 2, createdAt: '2025-01-15T08:10:00+07:00', lastSignInAt: '2026-10-18T06:55:00+07:00' }),
-  account({ id: 4, email: 'nam.vh@beefcare.vn', fullName: 'Vũ Hoàng Nam', platformRole: 'SA', platformAccessStatus: 'ACTIVE', platformAccessVersion: 1, createdAt: '2025-01-10T08:00:00+07:00', lastSignInAt: '2026-10-18T07:58:00+07:00' }),
+  account({ id: 2, email: 'ha.pt@beefcare.vn', fullName: 'Phạm Thu Hà', platformRole: 'CS', platformAccessStatus: 'ACTIVE', createdAt: '2025-01-15T08:00:00+07:00', lastSignInAt: '2026-10-18T07:40:00+07:00' }),
+  account({ id: 3, email: 'quan.dm@beefcare.vn', fullName: 'Đỗ Minh Quân', platformRole: 'PM', platformAccessStatus: 'ACTIVE', createdAt: '2025-01-15T08:10:00+07:00', lastSignInAt: '2026-10-18T06:55:00+07:00' }),
+  account({ id: 4, email: 'nam.vh@beefcare.vn', fullName: 'Vũ Hoàng Nam', platformRole: 'SA', platformAccessStatus: 'ACTIVE', createdAt: '2025-01-10T08:00:00+07:00', lastSignInAt: '2026-10-18T07:58:00+07:00' }),
   account({
     id: 5, email: 'mai.lt@gmail.com', fullName: 'Lê Thị Mai', createdAt: '2025-08-20T14:05:00+07:00', lastSignInAt: '2026-10-17T18:20:00+07:00',
     farmCount: 1, farmRoles: ['TECHNICIAN'],
@@ -73,18 +59,7 @@ const ACCOUNTS: AccountRecord[] = [
     lastSignInAt: '2026-10-18T06:20:00+07:00', farmCount: 1, farmRoles: ['OWNER'], ownedFarms: ['Trại Thị Hoa – Gia Lâm'],
   }),
   account({ id: 9, email: 'bao.lq@gmail.com', fullName: 'Lý Quốc Bảo', emailVerified: false, createdAt: '2026-10-16T21:10:00+07:00', lastSignInAt: null }),
-  account({ id: 10, email: 'loc.tv@beefcare.vn', fullName: 'Trịnh Văn Lộc', platformRole: 'CS', platformAccessStatus: 'REVOKED', platformAccessVersion: 3, createdAt: '2025-05-02T08:00:00+07:00', lastSignInAt: '2026-10-09T17:00:00+07:00' }),
-]
-
-const HISTORY: AccessHistoryRecord[] = [
-  change(1, 4, 'GRANT', null, ['SA', 'ACTIVE'], 'Quản trị viên đầu tiên khi triển khai', null, '2025-01-10T08:00:00+07:00'),
-  change(2, 2, 'GRANT', null, ['CS', 'ACTIVE'], 'Bổ sung nhân sự hỗ trợ khách hàng', BY_NAM, '2025-01-15T08:05:00+07:00'),
-  change(3, 2, 'REVOKE', ['CS', 'ACTIVE'], ['CS', 'REVOKED'], 'Nghỉ phép dài ngày', BY_NAM, '2026-06-01T09:00:00+07:00'),
-  change(4, 2, 'RESTORE', ['CS', 'REVOKED'], ['CS', 'ACTIVE'], 'Quay lại làm việc', BY_NAM, '2026-07-01T09:00:00+07:00'),
-  change(5, 3, 'GRANT', null, ['CS', 'ACTIVE'], 'Hỗ trợ khách hàng ca sáng', BY_NAM, '2025-01-15T08:15:00+07:00'),
-  change(6, 3, 'CHANGE', ['CS', 'ACTIVE'], ['PM', 'ACTIVE'], 'Phụ trách đối soát thanh toán', BY_NAM, '2025-09-01T10:00:00+07:00'),
-  change(7, 10, 'GRANT', null, ['CS', 'ACTIVE'], 'Hỗ trợ mùa cao điểm', BY_NAM, '2025-05-02T08:10:00+07:00'),
-  change(8, 10, 'REVOKE', ['CS', 'ACTIVE'], ['CS', 'REVOKED'], 'Kết thúc hợp đồng thời vụ', BY_NAM, '2026-10-10T09:15:00+07:00'),
+  account({ id: 10, email: 'loc.tv@beefcare.vn', fullName: 'Trịnh Văn Lộc', platformRole: 'CS', platformAccessStatus: 'REVOKED', createdAt: '2025-05-02T08:00:00+07:00', lastSignInAt: '2026-10-09T17:00:00+07:00' }),
 ]
 
 const NAM = { id: 4, name: 'Vũ Hoàng Nam', initials: 'VN', role: 'SA', email: 'nam.vh@beefcare.vn' }
@@ -131,7 +106,6 @@ export function createPlatformAdminSeed(now: Date = new Date()): PlatformAdminSe
     currentUserId: 4,
     today: '2026-10-18',
     accounts: ACCOUNTS,
-    history: HISTORY,
     audit: AUDIT,
     notifications: [
       notice({ id: 1, category: 'REQUEST_ASSIGNED', title: 'CS Phạm Thu Hà giao yêu cầu nội bộ IR-081 cho bạn', summary: 'TK-1025 · Đổi email đăng nhập Google của Chủ trại Trần Thị Hoa', targetId: 81, targetCode: 'IR-081', createdTime: minutesAgo(2), targetAssigned: true }),

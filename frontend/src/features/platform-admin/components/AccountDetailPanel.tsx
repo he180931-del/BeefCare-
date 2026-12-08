@@ -6,21 +6,14 @@ import {
 } from '../domain/platformRules'
 import { validateReason } from '../validation/accountStatusValidation'
 import type { AccountDetail } from '../types'
-import AccessDialog from './AccessDialog'
 import AccountStatusDialog from './AccountStatusDialog'
 import { AccountStatusBadge, ICON_BUTTON, PersonCell } from './common'
 
 /**
- * TẠM THỜI ẨN nút Quyền nền tảng theo yêu cầu (29/11/2026), sẽ xử lý sau. Đặt `true` để hiện lại. Chỉ ẩn nút: popup vẫn mở
- * được bằng `?m=access`, spec và SRS không đổi. Khi bật lại, bỏ test "tạm ẩn nút Quyền nền tảng" trong PlatformAdminPages.
- */
-const SHOW_PLATFORM_ACCESS_BUTTON = false
-
-/**
  * Chi tiết tài khoản của SCR-16 (A10, D31): email và xác minh, tạo lúc, đăng nhập cuối (giờ Asia/Ho_Chi_Minh), đăng ký
  * Chủ trại và trại sở hữu. Không có SĐT, mật khẩu hay dữ liệu vận hành trại (GBR-11). Lý do + Tạm ngưng / Khôi phục
- * (UC8, D32) chỉ hiện theo `actions` của máy chủ; tài khoản của chính SA không có Tạm ngưng. Nút Quyền nền tảng mở popup
- * "Quyền nhân viên nền tảng" ngay trên SCR-16 (`?m=access`, UC9, D33); hiện đang tạm ẩn, xem SHOW_PLATFORM_ACCESS_BUTTON.
+ * (UC8, D32) chỉ hiện theo `actions` của máy chủ; tài khoản của chính SA không có Tạm ngưng.
+ * Quản lý quyền nhân viên nền tảng (UC9 / D33) đã bỏ theo D96.
  */
 export default function AccountDetailPanel({ account, onChanged, onReload }: {
   account: AccountDetail
@@ -80,13 +73,7 @@ export default function AccountDetailPanel({ account, onChanged, onReload }: {
             </Button>
           </>
         ) : !suspended ? <Note>Bạn không thể tạm ngưng tài khoản của chính mình.</Note> : null}
-        {SHOW_PLATFORM_ACCESS_BUTTON && (
-          <Button block className={ICON_BUTTON} onClick={() => { setRefused(null); openModal('access') }}>
-            <Icon name="shield-lock" size={16} />
-            Quyền nền tảng
-          </Button>
-        )}
-        <Note>Quản trị hệ thống không xem dữ liệu vận hành trại, nội dung yêu cầu hỗ trợ hay thông tin mật khẩu – chỉ quản lý tài khoản và quyền nền tảng.</Note>
+        <Note>Quản trị hệ thống không xem dữ liệu vận hành trại, nội dung yêu cầu hỗ trợ hay thông tin mật khẩu – chỉ quản lý trạng thái tài khoản.</Note>
       </div>
       {(m === 'suspend' || m === 'restore') && (
         <AccountStatusDialog
@@ -96,14 +83,6 @@ export default function AccountDetailPanel({ account, onChanged, onReload }: {
           onClose={closeModal}
           onRefused={(message) => { closeModal(); setRefused(message); onReload() }}
           onDone={(message) => { setReason(''); setRefused(null); closeModal(); onChanged(message) }}
-        />
-      )}
-      {m === 'access' && (
-        <AccessDialog
-          account={account}
-          onClose={closeModal}
-          onRefused={(message) => { closeModal(); setRefused(message); onReload() }}
-          onDone={(message) => { setRefused(null); closeModal(); onChanged(message) }}
         />
       )}
     </Card>

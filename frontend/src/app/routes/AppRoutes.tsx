@@ -19,7 +19,7 @@ import { loadMyNotificationsPage } from '../../features/notifications/routes'
 import { loadInternalRequestRoutes, loadSupportDeskRoutes } from '../../features/platform-support/routes'
 import { loadFarmServiceRoutes, loadPaymentReconciliationRoutes, loadPlanPriceRoutes, loadPlatformSubscriptionRoutes } from '../../features/platform-service/routes'
 import { loadCashReportRoutes, loadManualFinanceRoutes, loadPmSupportNoticePage, loadReceiptRoutes, loadReconciliationNoticePage } from '../../features/platform-finance/routes'
-import { loadAdminNoticePage, loadAuditRoutes, loadStaffAccessRoutes, loadUserAccountRoutes } from '../../features/platform-admin/routes'
+import { loadAdminNoticePage, loadAuditRoutes, loadUserAccountRoutes } from '../../features/platform-admin/routes'
 import { AccountRouteRedirect, HomeRedirect, RoleGate, type AppRole } from '../../features/authorization'
 import { useIsMobileViewport } from '../../shared/hooks/useIsMobileViewport'
 import { useSession } from '../session/sessionContext'
@@ -94,7 +94,6 @@ const CashReport = lazy(loadCashReportRoutes)
 const ReconciliationNotices = lazy(loadReconciliationNoticePage)
 const PmSupportNotices = lazy(loadPmSupportNoticePage)
 const UserAccounts = lazy(loadUserAccountRoutes)
-const StaffAccess = lazy(loadStaffAccessRoutes)
 const Audit = lazy(loadAuditRoutes)
 const AdminNotices = lazy(loadAdminNoticePage)
 const Legal = lazy(loadLegalPage)
@@ -211,7 +210,6 @@ export default function AppRoutes() {
         <Route path="/nen-tang/thong-bao-doi-soat" element={pm(<ReconciliationNotices />)} />
         <Route path="/nen-tang/thong-bao-ho-tro" element={pm(<PmSupportNotices />)} />
         <Route path="/nen-tang/tai-khoan/*" element={sa(<UserAccounts />)} />
-        <Route path="/nen-tang/quyen/*" element={sa(<StaffAccess />)} />
         <Route path="/nen-tang/audit/*" element={sa(<Audit />)} />
         <Route path="/nen-tang/thong-bao" element={sa(<AdminNotices />)} />
         <Route path="/nen-tang/ho-so" element={<Navigate to="/" replace />} />

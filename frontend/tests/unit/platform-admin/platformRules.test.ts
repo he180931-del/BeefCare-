@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { accessActionsOf, allowedAuditChange, auditActionLabel, auditActorQuery, auditChanges, auditRoleLabel, compareAccounts, defaultAuditRange, farmsJoinedText, filterAccounts, formatNoticeTime, formatPlatformDate, formatPlatformDateTime, initials, platformRoleText, revokedRoleNote, validateReason, verificationText } from '../../../src/features/platform-admin/domain/platformRules'
+import { allowedAuditChange, auditActionLabel, auditActorQuery, auditChanges, auditRoleLabel, compareAccounts, defaultAuditRange, farmsJoinedText, filterAccounts, formatNoticeTime, formatPlatformDate, formatPlatformDateTime, initials, platformRoleText, revokedRoleNote, validateReason, verificationText } from '../../../src/features/platform-admin/domain/platformRules'
 import { validateAuditRange } from '../../../src/features/platform-admin/validation/platformValidation'
-import type { AccountListItem, AccountRecord } from '../../../src/features/platform-admin/types'
+import type { AccountListItem } from '../../../src/features/platform-admin/types'
 
 describe('platformRules', () => {
   it('lý do bắt buộc và tối đa 500 ký tự', () => {
@@ -47,15 +47,7 @@ describe('platformRules', () => {
     expect(auditRoleLabel(null)).toBe('')
   })
 
-  it('accessActions (D33) theo quyền, tài khoản của chính mình, tạm ngưng, chưa xác minh; chữ viết tắt', () => {
-    const base = { id: 5, accountStatus: 'ACTIVE', emailVerified: true, platformRole: null, platformAccessStatus: null } as unknown as AccountRecord
-    expect(accessActionsOf(base, 4)).toEqual(['GRANT'])
-    expect(accessActionsOf({ ...base, platformRole: 'CS', platformAccessStatus: 'ACTIVE' }, 4)).toEqual(['CHANGE', 'REVOKE'])
-    expect(accessActionsOf({ ...base, platformRole: 'CS', platformAccessStatus: 'REVOKED' }, 4)).toEqual(['RESTORE'])
-    expect(accessActionsOf({ ...base, platformRole: 'CS', platformAccessStatus: 'ACTIVE' }, 5)).toEqual([])
-    expect(accessActionsOf({ ...base, accountStatus: 'SUSPENDED', platformRole: 'CS', platformAccessStatus: 'ACTIVE' }, 4)).toEqual(['REVOKE'])
-    expect(accessActionsOf({ ...base, accountStatus: 'SUSPENDED' }, 4)).toEqual([])
-    expect(accessActionsOf({ ...base, emailVerified: false, platformRole: 'CS', platformAccessStatus: 'REVOKED' }, 4)).toEqual([])
+  it('chữ viết tắt họ tên tiếng Việt', () => {
     expect(initials('Nguyễn Văn Hùng')).toBe('NH')
     expect(initials('Đỗ Minh Quân')).toBe('ĐQ')
   })

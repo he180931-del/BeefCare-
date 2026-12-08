@@ -478,6 +478,8 @@ READY_FOR_FE.
 
 ### D33 — UC-FE03-09: quyền nhân viên nền tảng (14/11/2026)
 
+> **Đã bị thay thế bởi D96 (08/12/2026):** chức năng SA cấp / đổi / thu hồi / khôi phục quyền nhân viên nền tảng (`UC-FE03-09`, Report 3 v1.2 `UC-FE03-06`) đã bị xóa khỏi giao diện, API backend (`A11`, `A13`) và OpenAPI. Bảng `platform_access_change` (migration `20261114000500`) và thực thể `PlatformStaffAccess` vẫn được giữ trong DB / backend để phân quyền hệ thống và bảo toàn lịch sử cũ.
+
 Người dùng đồng ý cả sáu đề xuất trong phiên ("thực hiện theo đề xuất"), sau khi đọc SRS UC-FE03-09
 (dòng 1852–1869), popup "Platform Staff Access" (3179–3190), thực thể CS / PM / SA (497–517), GBR-10
 (5777), GBR-11 (5778), BR-D06 (934), ma trận quyền (1377, chú thích 1440), SCR-16 (1514),
@@ -1314,3 +1316,18 @@ API A3 / A4 `Measurement`: bỏ `method`, `heartGirthCm`, `bodyLengthCm` (backen
 10. **Trang Ghi sự kiện đẻ (FE-12 SCR-40):** bỏ "Sót nhau", "Kiểu đẻ", "Tình trạng bò mẹ sau đẻ" và "Cơ sở cân" của bê; người đỡ đẻ là ô chọn mặc định tài khoản đang dùng. Ô "Mã thẻ tai / QR" đổi nhãn thành "Số thẻ tai", bỏ chú thích dưới ô. Bố cục: khối thông tin một hàng 4 ô (Bò mẹ · Thai liên kết · Thời điểm đẻ · Người đỡ đẻ); mỗi bê hàng 1 Kết quả · Giới tính · Cân sơ sinh · Hình thức đăng ký, hàng 2 (bê sống) Mã thẻ · Chuồng · Giống · Mục đích. Cân sơ sinh không kèm cơ sở là cân thực tế (backend mặc định `MEASURED`). Lần đẻ mới để trống kiểu đẻ / tình trạng bò mẹ (migration mới `20261129000200` bỏ NOT NULL, không gán sẵn "Bình thường" / "Tốt"); sót nhau lưu `false`. Popup Sửa lần đẻ (tab Sinh sản và dòng thời gian) chỉ còn sửa thời điểm đẻ, người đỡ đẻ; sửa cân bê thì cơ sở là cân thực tế. Bản ghi cũ giữ nguyên các giá trị đã có.
 
 API A4 giữ nguyên trường; chỉ đổi quy tắc bắt buộc theo phương pháp. Không đổi DB.
+### D96 — FE-03: xóa chức năng SA cấp / đổi / thu hồi / khôi phục quyền nhân viên nền tảng (`UC-FE03-09` / `UC-FE03-06`) (08/12/2026)
+
+Thay thế D33 và hoàn tất yêu cầu ẩn nút "Quyền nền tảng" trên SCR-16 trước đó (29/11/2026):
+
+1. **Xóa toàn bộ luồng UI và API quản lý quyền nền tảng (`UC-FE03-09`, Report 3 v1.2 `UC-FE03-06`):**
+   - **Frontend (SCR-16):** bỏ nút "Quyền nền tảng", bỏ popup "Quyền nhân viên nền tảng" (`AccessDialog`), bỏ query `?m=access`, bỏ route chuyển hướng `/nen-tang/quyen/*` (`StaffAccessRoutes`), bỏ hàm gọi `A11` / `A13` và quy tắc liên quan.
+   - **Backend & OpenAPI:** gỡ endpoint **A11** (`GET /api/platform/accounts/{id}/history`) và **A13** (`POST /api/platform/accounts/{id}/platform-access`), gỡ `changePlatformAccess()` / `history()` / `PlatformAccessRequest` / `AccessHistoryItem` / `PlatformAccessChange` (entity & repository), gỡ hai trường `platformAccessVersion` và `accessActions` khỏi DTO `AccountDetail` (**A10**), và gỡ hai mã lỗi chỉ dùng cho luồng này (`MSG-FE03-18`, `MSG-FE03-22`).
+2. **Những phần giữ nguyên:**
+   - **Phân quyền nền tảng (`PlatformStaffAccess` & `PlatformAccessService`):** giữ nguyên để xác thực và phân quyền `SA` / `PM` / `CS` trên toàn bộ hệ thống; việc cấp/thu hồi vai trò nhân viên nền tảng được quản trị ngoài ứng dụng (seed / vận hành DB).
+   - **Hiển thị chỉ-đọc trên SCR-16 (`A9`, `A10`):** giữ cột và bộ lọc "Vai trò nền tảng" (`Tất cả`, `Không có`, `CS`, `PM`, `SA`, kèm chú thích vai trò đã thu hồi nếu có) cùng luồng tạm ngưng / khôi phục tài khoản (`UC-FE03-08` / **A12**, D32).
+   - **Lịch sử audit nền tảng (`FE-17` / `SCR-51`):** giữ loại đích `PLATFORM_ACCESS` và các mã `PLATFORM_ACCESS_GRANTED` / `CHANGED` / `REVOKED` / `RESTORED` ở chế độ chỉ-đọc cho các bản ghi lịch sử đã ghi trước D96 (không phát sinh bản ghi mới qua API).
+   - **Cơ sở dữ liệu & Liquibase:** không sửa hay xóa migration đã áp dụng `20261114000500_platform_access_change.xml` và không drop bảng `platform_access_change` để tránh lỗi checksum Liquibase và tránh mất dữ liệu lịch sử cũ.
+3. **Tài liệu nguồn:** giữ nguyên bản gốc đã chốt `docs/requirements/SRS_Report3_v1.2.txt`; cập nhật `docs/REQUIREMENT_DECISIONS.md` (D96), `docs/requirements/specs/FE-03-thanh-vien-quyen.md`, `docs/requirements/specs/FE-17-audit-nen-tang.md`, `docs/requirements/UC_ID_MAPPING.md` và `docs/api/openapi.json`.
+
+API: xóa `GET /api/platform/accounts/{id}/history` (A11) và `POST /api/platform/accounts/{id}/platform-access` (A13); `AccountDetail` (A10) bỏ `platformAccessVersion` và `accessActions`. Không đổi DB.

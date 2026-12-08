@@ -199,7 +199,7 @@ Theo SRS trừ khi ghi khác. Các dòng FE đang theo Figma chờ chốt trong 
 | Thanh dưới Kỹ thuật viên | Trang chủ, Đàn bò, Quét QR, Sinh sản, Thức ăn, Tài khoản | Có "Announcements", không có "Tài khoản" (bảng 5.1-1) | Theo Figma; thông báo mở từ trang chủ (chờ chốt: `OPEN_QUESTIONS.md` FE-14 Q6) |
 | Icon thanh dưới điện thoại | Ký tự tạm (B, R, A...) | Không quy định | Dùng icon tab 00 đúng nhãn |
 | Nút thông báo trên topbar | Ký tự "•" | Không quy định | Dùng icon `bell` |
-| Sidebar SA | Có "Quyền nhân sự nền tảng" | SCR-16 coi đây là popup của Tài khoản người dùng | Theo Figma, có mục riêng (chờ chốt: `OPEN_QUESTIONS.md` FE-03 Q5) |
+| Sidebar SA | Có "Quyền nhân sự nền tảng" | SCR-16 coi đây là popup của Tài khoản người dùng | Đã bỏ cả trang lẫn popup quản lý quyền nền tảng (UC-FE03-09) theo D96 (thay D33) |
 | Hết ngưng thịt (`2613:4281`) | Liều đầu + 28 ngày: 17/11 | GBR-46: liều cuối + số ngày ngưng: 19/11 | SRS |
 | Đóng ca chết | Bò rời đàn khi lưu | GBR-47, GBR-95: vẫn ACTIVE đến khi Chủ trại xác nhận | SRS |
 | Cân xuất mục tiêu ở danh mục | Bắt buộc | Không bắt buộc | SRS |

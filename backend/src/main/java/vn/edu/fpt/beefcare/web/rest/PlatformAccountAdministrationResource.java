@@ -6,7 +6,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.util.List;
 import java.util.Map;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataAccessException;
@@ -24,7 +23,6 @@ import vn.edu.fpt.beefcare.service.MessageCodes;
 import vn.edu.fpt.beefcare.service.PlatformAccountAdministrationService;
 import vn.edu.fpt.beefcare.service.PlatformAccountAdministrationService.AccountDetail;
 import vn.edu.fpt.beefcare.service.PlatformAccountAdministrationService.AccountPage;
-import vn.edu.fpt.beefcare.service.PlatformAccountAdministrationService.AccessHistoryItem;
 
 /** Safe, use-case-specific System Administrator account API; generated entity CRUD stays closed. */
 @RestController
@@ -106,12 +104,6 @@ public class PlatformAccountAdministrationResource {
         return service.get(id);
     }
 
-    /** A11 / popup "Role history" (D33): platform access changes of the account, newest first (at most 100). */
-    @GetMapping("/{id}/history")
-    public List<AccessHistoryItem> history(@PathVariable Long id) {
-        return service.history(id);
-    }
-
     /**
      * A12 / UC-FE03-08 (D32): suspend an ACTIVE account. The same key and body replay the first result (GBR-88); the same
      * key with other data is MSG-COM-19. Errors: COM-01, COM-08 (404), COM-06 / COM-10 (`reason`), FE03-17, FE03-20,
@@ -132,21 +124,6 @@ public class PlatformAccountAdministrationResource {
         );
     }
 
-    /**
-     * A13 / UC-FE03-09 (D33): grant, change, revoke or restore CS / PM / SA access. The same key and body replay the first
-     * result (GBR-88); the same key with other data is MSG-COM-19. Errors: COM-01, COM-08 (404), COM-06 / COM-10
-     * (`operation`, `role`, `reason`), FE03-22, FE03-18, FE03-20, COM-05, FE03-17, COM-02.
-     */
-    @PostMapping("/{id}/platform-access")
-    public AccountDetail changeAccess(@PathVariable Long id, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody PlatformAccessRequest request) {
-        return commands.executePlatform(PlatformRole.SA, "PLATFORM_ACCESS", key, new KeyedAccessChange(id, request), AccountDetail.class, () ->
-            service.changePlatformAccess(
-                id,
-                new PlatformAccountAdministrationService.AccessChangeRequest(request.operation(), request.role(), request.reason(), request.version())
-            )
-        );
-    }
-
     private ProblemDetail problem(String code, Map<String, Object> params, HttpStatus status) {
         ProblemDetail problem = ProblemDetail.forStatus(status);
         problem.setProperty("code", code);
@@ -163,15 +140,4 @@ public class PlatformAccountAdministrationResource {
 
     /** The request fingerprint names the account, so one key can never replay a change of another account. */
     public record KeyedChange(Long accountId, AccountChange change) {}
-
-    public record PlatformAccessRequest(
-        @Schema(allowableValues = { "GRANT", "CHANGE", "REVOKE", "RESTORE" }) @NotBlank @Size(max = 20) String operation,
-        @Schema(description = "CS, PM or SA; required for GRANT and CHANGE, ignored otherwise") @Size(max = 30) String role,
-        // The 5-character minimum is checked in the service, after the permission checks (D33), so it is not a bean constraint.
-        @Schema(description = "Trimmed; 5–500 characters with at least 5 that are not spaces (Table III-1)") @NotBlank @Size(max = 500) String reason,
-        @Schema(description = "platformAccessVersion shown in A10; null or 0 when the account has no access yet") Long version
-    ) {}
-
-    /** The request fingerprint names the account, so one key can never replay a change of another account. */
-    public record KeyedAccessChange(Long accountId, PlatformAccessRequest change) {}
 }

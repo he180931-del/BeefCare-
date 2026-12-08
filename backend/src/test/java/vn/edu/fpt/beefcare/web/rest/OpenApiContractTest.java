@@ -47,6 +47,13 @@ class OpenApiContractTest {
         // D55: keep the 405 compatibility tombstone out of generated clients.
         assertThat(paths.has("/api/farms/{farmId}/pending-calves/{calfId}/parentage")).isFalse();
         assertThat(api.path("components").path("schemas").has("AssignCalfParentageRequest")).isFalse();
+        // D96: platform staff access management (UC-FE03-09) is removed; retired routes and schemas stay out.
+        assertThat(paths.has("/api/platform/accounts/{id}/platform-access")).isFalse();
+        assertThat(paths.has("/api/platform/accounts/{id}/history")).isFalse();
+        assertThat(api.path("components").path("schemas").has("PlatformAccessRequest")).isFalse();
+        assertThat(api.path("components").path("schemas").has("AccessHistoryItem")).isFalse();
+        assertThat(api.path("components").path("schemas").path("AccountDetail").path("properties").has("accessActions")).isFalse();
+        assertThat(api.path("components").path("schemas").path("AccountDetail").path("properties").has("platformAccessVersion")).isFalse();
         JsonNode calfDeath = api.path("components").path("schemas").path("DiedBeforeRegistrationRequest");
         assertThat(calfDeath.path("required").toString()).contains("reason");
         assertThat(calfDeath.path("properties").path("reason").path("minLength").asInt()).isEqualTo(1);

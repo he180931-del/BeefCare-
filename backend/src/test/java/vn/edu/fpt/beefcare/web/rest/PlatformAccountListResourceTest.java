@@ -304,7 +304,8 @@ class PlatformAccountListResourceTest extends DomainTestSupport {
         assertThat(detail.path("farmCount").asLong()).isEqualTo(3);
         assertThat(detail.path("farmRoles").toString()).isEqualTo("[\"OWNER\",\"MANAGER\"]");
         assertThat(detail.path("platformRole").isNull()).isTrue();
-        assertThat(detail.path("platformAccessVersion").isNull()).isTrue();
+        assertThat(detail.has("platformAccessVersion")).isFalse();
+        assertThat(detail.has("accessActions")).isFalse();
         assertThat(detail.path("version").isNumber()).isTrue();
         assertThat(detail.has("phone")).isFalse();
         assertThat(detail.toString()).doesNotContain("0912345678").doesNotContain("passwordHash").doesNotContain("google-" + tag);
@@ -326,7 +327,18 @@ class PlatformAccountListResourceTest extends DomainTestSupport {
             .andExpect(jsonPath("$.code").value("MSG-COM-10")).andExpect(jsonPath("$.params.field").value("id"));
     }
 
-    /** UC8 / UC9 commands return the same A10 detail: no phone either (D31; UC8 rules: PlatformAccountStatusResourceTest, D32). */
+    /** D96: retired platform-access routes (A11 history, A13 platform-access) are no longer exposed. */
+    @Test
+    void retiredPlatformAccessEndpointsAreNotExposed() throws Exception {
+        AppUser admin = sa();
+        AppUser target = account("retired", "d96" + next(), "Ngừng Quyền");
+        call(admin, get(BASE + "/{id}/history", target.getId())).andExpect(status().isNotFound());
+        call(admin, post(BASE + "/{id}/platform-access", target.getId()).with(csrf()).header("Idempotency-Key", "d96-retired")
+            .contentType("application/json").content("{\"operation\":\"GRANT\",\"role\":\"CS\",\"reason\":\"Không còn hỗ trợ\"}"))
+            .andExpect(status().isNotFound());
+    }
+
+    /** UC8 commands return the same A10 detail: no phone either (D31; UC8 rules: PlatformAccountStatusResourceTest, D32). */
     @Test
     void suspendRespondsWithTheAccountDetail() throws Exception {
         AppUser admin = sa();
