@@ -351,6 +351,7 @@ class PenMoveServiceUnitTest {
             assertThat(s.message().code()).isEqualTo(MessageCodes.FE04_07);
             assertThat(s.message().params()).containsEntry("cattle_code", "BO-0103").containsEntry("pen_code", "B-01");
         });
+        assertThat(result.message().code()).isEqualTo(MessageCodes.FE04_08);
         assertThat(result.message().params()).containsEntry("moved", 2);
         assertThat(openById.get(103L).getToDate()).isNull();
     }
