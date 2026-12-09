@@ -1006,7 +1006,7 @@ def fe12_04(ctx):
     ctx.check(any(c['status'] < 400 for c in ctx.calls_since(m, '/updates')), 'update saved (MSG-FE12-03)')
     ctx.settle()
     ctx.p.get_by_text('Dòng thời gian sinh sản').first.scroll_into_view_if_needed()
-    ctx.check(ctx.seen('Diễn biến'), 'timeline lists the pregnancy update')
+    ctx.check(ctx.seen('Bò ăn tốt, bụng to dần'), 'timeline lists the pregnancy update')
     ctx.shot()
 
 
