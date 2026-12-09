@@ -370,7 +370,7 @@ def schedule_form(ctx, name, doses, interval, pen='IT vỗ béo', vaccine='Tụ 
         ctx.multi('Chuồng', pen)
 
 
-@case('FE09-INT-01', 'Tạo lịch 2 mũi cho chuồng IT-VB, mũi dự kiến hiện trên hồ sơ bò')
+@case('FE09-INT-02', 'Tạo lịch 2 mũi cho chuồng IT-VB, mũi dự kiến hiện trên hồ sơ bò')
 def fe09_01(ctx):
     ctx.as_('MANAGER')
     schedule_form(ctx, 'THT đợt IT', 2, 28)
@@ -385,7 +385,7 @@ def fe09_01(ctx):
     ctx.shot('ho-so')
 
 
-@case('FE09-INT-02', 'Tạo lịch khi để trống tên')
+@case('FE09-INT-03', 'Tạo lịch khi để trống tên')
 def fe09_02(ctx):
     ctx.as_('MANAGER')
     m = None
@@ -397,7 +397,7 @@ def fe09_02(ctx):
     ctx.shot()
 
 
-@case('FE09-INT-03', 'Tạo lịch trùng tên lịch đang chạy')
+@case('FE09-INT-04', 'Tạo lịch trùng tên lịch đang chạy')
 def fe09_03(ctx):
     ctx.as_('MANAGER')
     schedule_form(ctx, 'THT đợt IT', 1, None)
@@ -408,7 +408,7 @@ def fe09_03(ctx):
     ctx.shot()
 
 
-@case('FE09-INT-04', 'Kỹ thuật viên không quản lý được lịch tiêm')
+@case('FE09-INT-01', 'Kỹ thuật viên không quản lý được lịch tiêm')
 def fe09_04(ctx):
     ctx.as_('TECHNICIAN')
     ctx.go('/tiem-phong/quan-ly')
@@ -416,11 +416,13 @@ def fe09_04(ctx):
     ctx.shot()
 
 
-@case('FE09-INT-05', 'Ghi nhận mũi 1 cho cả chuồng: mũi đã tiêm, ngưng thịt trên hồ sơ')
+@case('FE09-INT-07', 'Ghi nhận mũi 1 cho cả chuồng: mũi đã tiêm, ngưng thịt trên hồ sơ')
 def fe09_05(ctx):
     ctx.as_('MANAGER')
     ctx.go('/tiem-phong')
-    ctx.p.get_by_role('checkbox').nth(0).check()  # select all rows of the due list
+    ctx.p.get_by_role('button', name=re.compile('^Đến hạn trong')).first.click()
+    ctx.settle()
+    ctx.p.get_by_role('checkbox').nth(0).check(force=True)  # header checkbox: every due dose of the tab
     ctx.settle()
     ctx.shot('chon')
     names = ctx.p.get_by_role('button').all_inner_texts()
@@ -441,7 +443,7 @@ def fe09_05(ctx):
     ctx.shot('ho-so')
 
 
-@case('FE09-INT-06', 'Ghi tiêm từ hồ sơ với thời điểm ở tương lai')
+@case('FE09-INT-08', 'Ghi tiêm từ hồ sơ với thời điểm ở tương lai')
 def fe09_06(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/tiem-phong/ghi-nhan?cattle={ctx.code("ST3")}')
@@ -456,7 +458,7 @@ def fe09_06(ctx):
     ctx.shot()
 
 
-@case('FE09-INT-07', 'Ghi mũi tiêm lịch sử: không tính ngưng thịt')
+@case('FE09-INT-09', 'Ghi mũi tiêm lịch sử: không tính ngưng thịt')
 def fe09_07(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/tiem-phong/ghi-nhan?cattle={ctx.code("ST4")}')
@@ -472,7 +474,7 @@ def fe09_07(ctx):
     ctx.shot('ho-so')
 
 
-@case('FE09-INT-08', 'Sửa liều bản ghi tiêm, lịch sử hiện liều mới')
+@case('FE09-INT-11', 'Sửa liều bản ghi tiêm, lịch sử hiện liều mới')
 def fe09_08(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/cattle/{ctx.code("ST2")}?tab=vaccine')
@@ -485,7 +487,7 @@ def fe09_08(ctx):
     ctx.shot()
 
 
-@case('FE09-INT-09', 'Xóa bản ghi tiêm: mũi theo lịch trở lại chưa tiêm, ngưng thịt tính lại')
+@case('FE09-INT-12', 'Xóa bản ghi tiêm: mũi theo lịch trở lại chưa tiêm, ngưng thịt tính lại')
 def fe09_09(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/cattle/{ctx.code("ST3")}?tab=vaccine')
@@ -498,11 +500,27 @@ def fe09_09(ctx):
     ctx.shot()
 
 
-@case('FE09-INT-10', 'Dừng lịch: hỏi xác nhận, hủy mũi chưa tiêm, giữ mũi đã tiêm')
+@case('FE09-INT-05', 'Sửa khoảng cách mũi của lịch chưa tiêm: ngày dự kiến mũi 2 đổi trên hồ sơ')
+def fe09_05_edit(ctx):
+    ctx.as_('MANAGER')
+    schedule_form(ctx, 'LMLM IT', 2, 21, pen='IT sinh sản')
+    ctx.btn('Lưu lịch', page=True)
+    ctx.go('/tiem-phong/quan-ly')
+    ctx.select('Lịch tiêm', 'LMLM IT')
+    ctx.settle()
+    ctx.fill('Cách giữa mũi', 30)
+    ctx.shot('sua')
+    ctx.btn('Lưu thay đổi', page=True)
+    ctx.go(f'/cattle/{ctx.code("CW1")}?tab=vaccine')
+    ctx.check(ctx.seen(vn_date(day(30))) and not ctx.seen(vn_date(day(21))), f'dose 2 now due {vn_date(day(30))} instead of {vn_date(day(21))}')
+    ctx.shot('ho-so')
+
+
+@case('FE09-INT-06', 'Dừng lịch: hỏi xác nhận, hủy mũi chưa tiêm, giữ mũi đã tiêm')
 def fe09_10(ctx):
     ctx.as_('MANAGER')
     ctx.go('/tiem-phong/quan-ly')
-    ctx.p.get_by_text('THT đợt IT').first.click()
+    ctx.select('Lịch tiêm', 'THT đợt IT')
     ctx.settle()
     ctx.btn('Dừng lịch', page=True)
     ctx.shot('hoi')
@@ -515,7 +533,7 @@ def fe09_10(ctx):
     ctx.shot('ho-so')
 
 
-@case('FE09-INT-11', 'Tra cứu lịch sử tiêm theo mã bò')
+@case('FE09-INT-10', 'Tra cứu lịch sử tiêm theo mã bò')
 def fe09_11(ctx):
     ctx.as_('OWNER')
     ctx.go('/tiem-phong/lich-su')
@@ -548,7 +566,7 @@ def open_case(ctx, key, signs='Sốt, bỏ ăn', severity='Trung bình', temp=No
     return m
 
 
-@case('FE10-INT-01', 'Mở ca sức khỏe: ca hiện ở hồ sơ, Sức khỏe & Điều trị và Đàn bò')
+@case('FE10-INT-02', 'Mở ca sức khỏe: ca hiện ở hồ sơ, Sức khỏe & Điều trị và Đàn bò')
 def fe10_01(ctx):
     ctx.as_('MANAGER')
     open_case(ctx, 'ST3', temp='40,2')
@@ -561,7 +579,19 @@ def fe10_01(ctx):
     ctx.shot('danh-sach')
 
 
-@case('FE10-INT-02', 'Mở ca khi để trống dấu hiệu và mức độ')
+@case('FE10-INT-01', 'Kỹ thuật viên xem danh sách ca và chi tiết ca, không có thao tác ghi')
+def fe10_view(ctx):
+    ctx.as_('TECHNICIAN')
+    ctx.go('/suc-khoe')
+    ctx.check(ctx.seen(ctx.code('ST3')), 'ST3 case listed for Technician')
+    ctx.shot('danh-sach')
+    ctx.go(f'/cattle/{ctx.code("ST3")}?tab=health')
+    ctx.check(ctx.seen('Sốt'), 'case detail visible')
+    ctx.check(not ctx.has_btn('Ghi điều trị') and not ctx.has_btn('Cập nhật ca bệnh') and not ctx.has_btn('Mở ca sức khỏe'), 'no write buttons')
+    ctx.shot('chi-tiet')
+
+
+@case('FE10-INT-03', 'Mở ca khi để trống dấu hiệu và mức độ')
 def fe10_02(ctx):
     ctx.as_('MANAGER')
     m = open_case(ctx, 'ST5', signs='', severity=None)
@@ -570,7 +600,7 @@ def fe10_02(ctx):
     ctx.shot()
 
 
-@case('FE10-INT-03', 'Thân nhiệt 45,1 °C bị chặn')
+@case('FE10-INT-04', 'Thân nhiệt 45,1 °C bị chặn')
 def fe10_03(ctx):
     ctx.as_('MANAGER')
     m = open_case(ctx, 'ST5', temp='45,1')
@@ -582,7 +612,8 @@ def fe10_03(ctx):
 def update_case(ctx, key, progress='Tốt hơn', desc='Đỡ sốt, ăn lại', status=None, outcome=None):
     ctx.go(f'/cattle/{ctx.code(key)}?tab=health')
     ctx.btn('Cập nhật ca bệnh', page=True)
-    ctx.fill('Thời điểm', dt(60))
+    STATE[key + '-upd'] = dt(60)
+    ctx.fill('Thời điểm', STATE[key + '-upd'])
     if progress:
         ctx.radio(progress)
     if desc is not None:
@@ -601,16 +632,17 @@ def update_case(ctx, key, progress='Tốt hơn', desc='Đỡ sốt, ăn lại', 
     return m
 
 
-@case('FE10-INT-04', 'Thêm lần theo dõi, ca vẫn đang mở')
+@case('FE10-INT-05', 'Thêm lần theo dõi, ca vẫn đang mở')
 def fe10_04(ctx):
     ctx.as_('MANAGER')
     update_case(ctx, 'ST3')
+    STATE['ST3-follow'] = STATE['ST3-upd']
     ctx.check(not ctx.dialog_open(), 'follow-up saved (MSG-FE10-02)')
     ctx.check(ctx.seen('Đỡ sốt'), 'follow-up shown in the case history')
     ctx.shot()
 
 
-@case('FE10-INT-05', 'Cập nhật giữ trạng thái nhưng để trống diễn biến')
+@case('FE10-INT-06', 'Cập nhật giữ trạng thái nhưng để trống diễn biến')
 def fe10_05(ctx):
     ctx.as_('MANAGER')
     m = update_case(ctx, 'ST3', progress=None, desc='')
@@ -643,7 +675,7 @@ def treat(ctx, key, medicine=True, course=3, withdrawal=None):
     return m
 
 
-@case('FE10-INT-06', 'Ghi điều trị 3 ngày, ngưng thịt cập nhật ở hồ sơ')
+@case('FE10-INT-10', 'Ghi điều trị 3 ngày, ngưng thịt cập nhật ở hồ sơ')
 def fe10_06(ctx):
     ctx.as_('MANAGER')
     treat(ctx, 'ST3')
@@ -654,7 +686,7 @@ def fe10_06(ctx):
     ctx.check(p.get('withdrawalEndDate') == end, f'profile withdrawal {end} (got {p.get("withdrawalEndDate")})')
 
 
-@case('FE10-INT-07', 'Ghi điều trị khi chưa chọn thuốc')
+@case('FE10-INT-11', 'Ghi điều trị khi chưa chọn thuốc')
 def fe10_07(ctx):
     ctx.as_('MANAGER')
     m = treat(ctx, 'ST3', medicine=False)
@@ -663,7 +695,7 @@ def fe10_07(ctx):
     ctx.shot()
 
 
-@case('FE10-INT-08', 'Sửa số ngày ngưng của điều trị, ngày ngưng thịt đổi')
+@case('FE10-INT-12', 'Sửa số ngày ngưng của điều trị, ngày ngưng thịt đổi')
 def fe10_08(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/cattle/{ctx.code("ST3")}?tab=health')
@@ -676,7 +708,7 @@ def fe10_08(ctx):
     ctx.shot()
 
 
-@case('FE10-INT-09', 'Không xóa được lần ghi mở ca')
+@case('FE10-INT-13', 'Không xóa được lần ghi mở ca')
 def fe10_09(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/cattle/{ctx.code("ST3")}?tab=health')
@@ -687,17 +719,31 @@ def fe10_09(ctx):
     ctx.shot()
 
 
-@case('FE10-INT-10', 'Chuyển ca sang theo dõi dài hạn rồi đưa về đang mở')
+@case('FE10-INT-14', 'Xóa lần theo dõi ghi nhầm: lần ghi biến mất khỏi diễn biến ca')
+def fe10_void_follow(ctx):
+    ctx.as_('MANAGER')
+    ctx.go(f'/cattle/{ctx.code("ST3")}?tab=health')
+    when = shown(STATE['ST3-follow'])
+    ctx.p.get_by_role('button', name='Xóa bản ghi ' + when).first.click()
+    ctx.settle()
+    ctx.shot('hoi')
+    ctx.btn('Xóa', exact=True)
+    ctx.check(ctx.p.get_by_role('button', name='Sửa bản ghi ' + when).count() == 0, f'follow-up {when} removed (MSG-FE10-11)')
+    ctx.shot('da-xoa')
+
+
+@case('FE10-INT-07', 'Chuyển ca sang theo dõi dài hạn rồi đưa về đang mở')
 def fe10_10(ctx):
     ctx.as_('MANAGER')
     update_case(ctx, 'ST3', status='Chuyển theo dõi dài hạn')
     ctx.check(ctx.seen('dài hạn'), 'case under long-term monitoring (MSG-FE10-08)')
     ctx.shot('dai-han')
-    update_case(ctx, 'ST3', status='Đưa về đang mở') if ctx.p.get_by_role('radio', name=re.compile('đang mở')).count() else None
+    update_case(ctx, 'ST3', status='Chuyển về đang mở')
+    ctx.check(ctx.seen('Đang mở'), 'case OPEN again (MSG-FE10-09)')
     ctx.shot('mo-lai')
 
 
-@case('FE10-INT-11', 'Đóng ca khỏi rồi mở lại ca')
+@case('FE10-INT-08', 'Đóng ca khỏi rồi mở lại ca')
 def fe10_11(ctx):
     ctx.as_('MANAGER')
     update_case(ctx, 'ST3', status='Đóng ca', outcome='Khỏi')
@@ -710,7 +756,7 @@ def fe10_11(ctx):
     ctx.shot('mo-lai')
 
 
-@case('FE10-INT-12', 'Đóng ca kết quả chết: tạo phiếu chết chờ xác nhận ở Xuất đàn, bò không nhận sự kiện mới')
+@case('FE10-INT-09', 'Đóng ca kết quả chết: tạo phiếu chết chờ xác nhận ở Xuất đàn, bò không nhận sự kiện mới')
 def fe10_12(ctx):
     ctx.as_('MANAGER')
     open_case(ctx, 'ST4', signs='Bỏ ăn, nằm liệt', severity='Nặng')
@@ -751,7 +797,7 @@ def fe11_01(ctx):
     ctx.shot('ho-so')
 
 
-@case('FE11-INT-02', 'Ghi động dục: trạng thái Động dục và cửa sổ phối 8–12 giờ')
+@case('FE11-INT-03', 'Ghi động dục: trạng thái Động dục và cửa sổ phối 8–12 giờ')
 def fe11_02(ctx):
     ctx.as_('MANAGER')
     estrus(ctx, 'CW1', 240)
@@ -761,7 +807,7 @@ def fe11_02(ctx):
               f'API status {ctx.prof("CW1").get("reproductiveStatus")}')
 
 
-@case('FE11-INT-03', 'Ghi động dục lần hai trong 12 giờ: hỏi trùng, Hủy thì không lưu')
+@case('FE11-INT-04', 'Ghi động dục lần hai trong 12 giờ: hỏi trùng, Hủy thì không lưu')
 def fe11_03(ctx):
     ctx.as_('MANAGER')
     before = len(items(ctx.repro('CW1')))
@@ -775,7 +821,7 @@ def fe11_03(ctx):
     ctx.check(len(items(ctx.repro('CW1'))) == before, 'no second estrus stored')
 
 
-@case('FE11-INT-04', 'Ghi động dục ở tương lai')
+@case('FE11-INT-05', 'Ghi động dục ở tương lai')
 def fe11_04(ctx):
     ctx.as_('MANAGER')
     m = estrus(ctx, 'CW3', None)
@@ -802,7 +848,7 @@ def breed(ctx, key, minutes_ago, link=True, semen='BRA-2026-0115'):
     return m
 
 
-@case('FE11-INT-05', 'Thụ tinh nhân tạo liên kết lần động dục: trạng thái Đã phối, ngày dự kiến đẻ tạm tính')
+@case('FE11-INT-06', 'Thụ tinh nhân tạo liên kết lần động dục: trạng thái Đã phối, ngày dự kiến đẻ tạm tính')
 def fe11_05(ctx):
     ctx.as_('MANAGER')
     breed(ctx, 'CW1', 60)
@@ -816,7 +862,7 @@ def fe11_05(ctx):
     ctx.check('BRED' in str(p.get('reproductiveStatus')).upper(), f'API status BRED (got {p.get("reproductiveStatus")})')
 
 
-@case('FE11-INT-06', 'Ghi phối trước thời điểm động dục đã liên kết')
+@case('FE11-INT-07', 'Ghi phối trước thời điểm động dục đã liên kết')
 def fe11_06(ctx):
     ctx.as_('MANAGER')
     estrus(ctx, 'CW3', 90)
@@ -826,21 +872,23 @@ def fe11_06(ctx):
     ctx.shot()
 
 
-@case('FE11-INT-07', 'Sửa mã tinh của lần phối')
+@case('FE11-INT-08', 'Sửa mã tinh của lần phối')
 def fe11_07(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/cattle/{ctx.code("CW1")}?tab=repro')
     ctx.p.get_by_role('row').filter(has_text='Phối giống').get_by_role('button', name=re.compile('^Sửa')).first.click()
     ctx.settle()
-    ctx.fill('Mã ống tinh / lô tinh', 'BRA-2026-0116')
+    ctx.fill('Mã tinh', 'BRA-2026-0116')
     if ctx.scope().get_by_label('Lý do', exact=False).count():
         ctx.scope().get_by_label('Lý do', exact=False).first.fill('Ghi sai mã tinh')
+    if ctx.scope().get_by_label('Ghi chú').count():
+        ctx.scope().get_by_label('Ghi chú').first.fill('Ghi sai mã tinh')
     ctx.btn('Lưu chỉnh sửa')
     ctx.check(ctx.seen('0116'), 'timeline shows the corrected semen batch (MSG-FE11-06)')
     ctx.shot()
 
 
-@case('FE11-INT-08', 'Xóa lần động dục ghi nhầm')
+@case('FE11-INT-09', 'Xóa lần động dục ghi nhầm')
 def fe11_08(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/cattle/{ctx.code("CW3")}?tab=repro')
@@ -857,7 +905,7 @@ def fe11_08(ctx):
     ctx.check(not [e for e in items(ctx.repro('CW3')) if 'ESTRUS' in str(e).upper() and 'VALID' in str(e).upper()], 'estrus no longer valid')
 
 
-@case('FE11-INT-09', 'Kỹ thuật viên chỉ xem sinh sản')
+@case('FE11-INT-02', 'Kỹ thuật viên chỉ xem sinh sản')
 def fe11_09(ctx):
     ctx.as_('TECHNICIAN')
     ctx.go(f'/cattle/{ctx.code("CW1")}?tab=repro')
@@ -1031,7 +1079,7 @@ def fe12_07(ctx):
     ctx.shot('nhap-dan')
 
 
-@case('FE12-INT-08', 'Không xóa được khám thai khi đã có sự kiện đẻ phụ thuộc')
+@case('FE12-INT-09', 'Không xóa được khám thai khi đã có sự kiện đẻ phụ thuộc')
 def fe12_08(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/cattle/{ctx.code("CW2")}?tab=repro')
@@ -1041,7 +1089,7 @@ def fe12_08(ctx):
     ctx.shot()
 
 
-@case('FE12-INT-09', 'Kỹ thuật viên không ghi được sự kiện đẻ')
+@case('FE12-INT-08', 'Kỹ thuật viên không ghi được sự kiện đẻ')
 def fe12_09(ctx):
     ctx.as_('TECHNICIAN')
     ctx.go(f'/cattle/{ctx.code("CW5")}?tab=repro')
