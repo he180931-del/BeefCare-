@@ -38,4 +38,17 @@ describe('Report 5.2 integration Round 1 defects', () => {
     expect(command).toHaveBeenCalledWith(`${root}/4?expectedVersion=2`, undefined, expect.objectContaining({ method: 'DELETE', key: expect.stringMatching(/^beefcare-exit-discard-/) }))
     await expect(api.discard('PX-2026-0004', undefined, 4)).rejects.toThrow('Thiếu phiên bản hợp lệ')
   })
+
+  it('FE13-INT-02 (R2): a new voucher identical to a discarded draft is not a replay of it', async () => {
+    const get = vi.fn(async (): Promise<unknown> => [])
+    const command = vi.fn<BackendTransport['command']>().mockResolvedValue({ voucher: { id: 9, code: 'PX-2026-0009', version: 0, status: 'DRAFT' } })
+    const api = createHerdExitBackendApi({ farmId: 1, transport: { get, command, farmPath: (id, suffix = '') => `/api/farms/${id}${suffix}` } })
+    const record = { type: 'Bán' as const, date: '2026-12-09', draft: { buyerId: '7' } }
+    await api.save({ record, attempt: 'form-1' })
+    await api.save({ record, attempt: 'form-1' })
+    await api.save({ record, attempt: 'form-2' })
+    const keys = command.mock.calls.map((call) => call[2]?.key)
+    expect(keys[0]).toBe(keys[1])
+    expect(keys[2]).not.toBe(keys[0])
+  })
 })

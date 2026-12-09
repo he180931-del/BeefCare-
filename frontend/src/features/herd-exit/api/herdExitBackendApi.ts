@@ -13,7 +13,8 @@ import { HERD_GROUP_LABELS, LIFE_STAGE_LABELS, enumPaymentMethod, optionalPaymen
 
 export type { BackendTransport } from '../../../shared/api/backendTransport'
 
-type SaveInput = { id?: string; expectedVersion?: number; record: Partial<HerdExit>; cattleRows?: CattleInput[]; documents?: File[] }
+/** `attempt`: one id per opened form, so a new voucher with the same content as a discarded draft is not a replay of it. */
+type SaveInput = { id?: string; expectedVersion?: number; record: Partial<HerdExit>; cattleRows?: CattleInput[]; documents?: File[]; attempt?: string }
 type PaymentInput = Pick<ExitPayment, 'date' | 'amount' | 'method' | 'ref'> & { note?: string }
 export type ExitCheckMessage = { code?: string; text?: string; params?: Record<string, unknown> }
 export type ExitCattleCheck = {
@@ -127,7 +128,7 @@ export function createHerdExitBackendApi({ transport, farmId }: { transport: Bac
       count: numberValue(pen.headcount), capacity: numberValue(pen.capacity), status: pen.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE', cows: [],
     }))
   }
-  const save = async ({ id, expectedVersion, record, cattleRows = [], documents = [] }: SaveInput): Promise<HerdExit> => {
+  const save = async ({ id, expectedVersion, record, cattleRows = [], documents = [], attempt }: SaveInput): Promise<HerdExit> => {
     const version = id ? requireVersion(expectedVersion) : null
     const existing = id ? await resolve(id, record.backendId) : null
     const draft = record.draft ?? {}
@@ -171,7 +172,7 @@ export function createHerdExitBackendApi({ transport, farmId }: { transport: Bac
       }),
       expectedVersion: version,
     }
-    const saveKey = `beefcare-exit-save-${await digest(canonicalize(body))}`
+    const saveKey = `beefcare-exit-save-${await digest(canonicalize(existing || !attempt ? body : { ...body, attempt }))}`
     const saved = unwrapVoucher(await transport.command(existing ? `${root}/${existing.backendId}` : root, body, { ...(existing ? { method: 'PUT' } : {}), key: saveKey }))
     const voucherId = numberValue(saved.id)
     const uploaded = []

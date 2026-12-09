@@ -63,7 +63,7 @@ export const herdExitApi = {
     })),
 }
 
-export const saveHerdExit = (input: { id?: string; expectedVersion?: number; record: Partial<HerdExit>; cattleRows?: CattleInput[]; documents?: File[] }) => {
+export const saveHerdExit = (input: { id?: string; expectedVersion?: number; record: Partial<HerdExit>; cattleRows?: CattleInput[]; documents?: File[]; attempt?: string }) => {
   if (usingBackend) return backendApi.save(input)
   const docs = (input.documents ?? []).map((file) => ({
     name: file.name,

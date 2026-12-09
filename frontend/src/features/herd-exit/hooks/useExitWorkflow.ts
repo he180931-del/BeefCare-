@@ -28,6 +28,8 @@ export function useExitWorkflow<T extends { code: string }>({ baseId, initialSav
   const formRevision = useRef(0)
   const [savedId, setSavedId] = useState(initialSavedId)
   const savedRecord = useRef(initialRecord)
+  // One create attempt per opened form: after Bỏ nháp, the same content again is a new voucher, not a replay (DEF-ST-17).
+  const attempt = useRef(globalThis.crypto.randomUUID())
   const [checks, setChecks] = useState<ExitChecks | null>(null)
   const [checksError, setChecksError] = useState<unknown>(null)
   const [checking, setChecking] = useState(false)
@@ -47,7 +49,7 @@ export function useExitWorkflow<T extends { code: string }>({ baseId, initialSav
   // A suggested display code is not an existing backend voucher. The local adapter
   // may use record.id for its display code; backend creation receives no target id.
   const saveId = savedId || undefined
-  const saveInput = () => ({ id: saveId, expectedVersion: savedRecord.current?.version, record: { ...buildDraftRecord(), id: savedId || baseId, backendId: savedRecord.current?.backendId }, cattleRows, documents })
+  const saveInput = () => ({ id: saveId, expectedVersion: savedRecord.current?.version, record: { ...buildDraftRecord(), id: savedId || baseId, backendId: savedRecord.current?.backendId }, cattleRows, documents, attempt: attempt.current })
   const cattleRows = picked.map((cow) => ({ ...cow, barn: (cow as T & { barn?: string }).barn }))
 
   const saveDraftAndLoadChecks = async () => {
