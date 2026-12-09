@@ -2,7 +2,7 @@ import { MoneyInput } from '../../../shared/ui'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
-import { Badge, Button, Checkbox, DateInput, Field, Icon, inputCls, Note, QrCamera, Radio, SearchSelect, Segmented, Select, Table, Td, Th } from '../../../shared/ui'
+import { Badge, Button, Checkbox, DateInput, Field, Icon, inputCls, Modal, ModalButton, ModalFooter, Note, QrCamera, Radio, SearchSelect, Segmented, Select, Table, Td, Th } from '../../../shared/ui'
 import { AttachmentList, FileDropzone } from '../../../shared/ui'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { PAY_METHODS } from '../constants/exitOptions'
@@ -243,7 +243,7 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
       return false
     },
   })
-  const { savedId, saving, saveError, checks, checksError, checking, confirmed, setConfirmed, confirmError, saveDraftAndLoadChecks, saveDraft, confirm } = workflow
+  const { savedId, saving, saveError, checks, checksError, checking, confirmed, setConfirmed, confirmError, saveDraftAndLoadChecks, saveDraft, confirm, discardDraft, discardError, setDiscardError } = workflow
   const { checkRows, checksReady } = useExitComposition({ checks, checksError, checking, displayError })
 
   return (
@@ -468,6 +468,7 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
               {checksReady ? `Xác nhận xuất ${picked.length} con` : 'Lưu và kiểm tra trước khi xác nhận'}
             </Button>
             <Button block disabled={saving} onClick={saveDraft}>Lưu nháp phiếu</Button>
+            {savedId && <Button variant="danger" block disabled={saving} onClick={() => { setDiscardError(null); openModal('discard') }}>Bỏ nháp</Button>}
             <Button variant="link" block onClick={() => nav('/herd-exit')}>Hủy</Button>
             <p className="m-0 text-[11px] text-muted">
               Khi xác nhận, mỗi con: chuyển ĐÃ XUẤT, đóng phân chuồng, hủy mũi tiêm / nhắc việc sau ngày xuất, đóng ca bệnh và thai đang mở (GBR-35). Hồ sơ chỉ còn xem.
@@ -476,6 +477,17 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
         </div>
       </div>
 
+
+      {m === 'discard' && savedId && (
+        <Modal width={480} title={`Bỏ nháp ${savedId}?`} onClose={closeModal}>
+          <p className="m-0 text-[13px]">Phiếu nháp sẽ bị xóa. Các con bò trên phiếu chưa có hiệu lực xuất và có thể chọn cho phiếu khác.</p>
+          {Boolean(discardError) && <Note tone="err">{displayError(discardError)}</Note>}
+          <ModalFooter>
+            <ModalButton onClick={closeModal}>Giữ phiếu nháp</ModalButton>
+            <ModalButton variant="danger" disabled={saving} onClick={() => { void discardDraft() }}>Bỏ nháp phiếu</ModalButton>
+          </ModalFooter>
+        </Modal>
+      )}
 
       {m === 'pick' && (
         <PickModal id={id} herdExits={exports} candidates={selectableCattle} picked={picked} setPicked={(rows) => setPicked(rows)} onClose={closeModal} blockedMessage={findBlockingVoucher} />

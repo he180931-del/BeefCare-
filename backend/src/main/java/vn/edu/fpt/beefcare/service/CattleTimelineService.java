@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.fpt.beefcare.domain.*;
 import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.enumeration.ExitLineStatus;
+import vn.edu.fpt.beefcare.domain.enumeration.ProfileFieldGroup;
 
 /** FE-16: a projection of committed source records, never a separate editable event store. */
 @Service
@@ -49,10 +50,15 @@ public class CattleTimelineService {
         }
         for(PenAssignment p:rows("select p from PenAssignment p where p.cattle.id=:c",PenAssignment.class,cattleId))events.add(event("PEN","PEN_ASSIGNMENT",p.getId(),at(p.getFromDate(),zone),p.getRecordedAt(),p.getMovedBy()==null?null:p.getMovedBy().getFullName(),"VALID",false,values("penId",p.getPen().getId(),"penCode",p.getPen().getCode(),"toDate",p.getToDate(),"reason",p.getReason(),"warningReason",p.getWarningReason())));
         for(CattleQrTag t:rows("select t from CattleQrTag t where t.cattle.id=:c",CattleQrTag.class,cattleId))events.add(event("IDENTIFICATION_QR","QR_ISSUED",t.getId(),t.getIssuedAt(),t.getIssuedAt(),t.getIssuedBy().getFullName(),t.getStatus().name(),false,values("tagCode",t.getTagCode(),"reason",t.getReplacementReason())));
-        for(CattleProfileChange p:rows("select p from CattleProfileChange p where p.cattle.id=:c",CattleProfileChange.class,cattleId)){
+        List<CattleProfileChange> profileChanges=rows("select p from CattleProfileChange p where p.cattle.id=:c",CattleProfileChange.class,cattleId);
+        Map<String,String> purposeNames=purposeNames(farmId,profileChanges);
+        for(CattleProfileChange p:profileChanges){
             String group = p.getFieldGroup().name();
             String categoryForChange = Set.of("EAR_TAG", "DESCRIPTIVE").contains(group) ? "IDENTIFICATION_QR" : "PURPOSE_STAGE";
-            events.add(event(categoryForChange,"PROFILE_CHANGE",p.getId(),at(p.getEffectiveDate(),zone),p.getChangedAt(),p.getChangedBy().getFullName(),"VALID",false,values("fieldGroup",group,"oldValue",p.getOldValue(),"newValue",p.getNewValue(),"reason",p.getReason())));
+            Map<String,Object> details=values("fieldGroup",group,"oldValue",p.getOldValue(),"newValue",p.getNewValue(),"reason",p.getReason());
+            // A purpose change stores catalogue ids; SCR-50 #4 shows the old and new purpose names (FE05-INT-06).
+            if(p.getFieldGroup()==ProfileFieldGroup.PURPOSE){details.put("oldLabel",purposeNames.get(p.getOldValue()));details.put("newLabel",purposeNames.get(p.getNewValue()));}
+            events.add(event(categoryForChange,"PROFILE_CHANGE",p.getId(),at(p.getEffectiveDate(),zone),p.getChangedAt(),p.getChangedBy().getFullName(),"VALID",false,details));
         }
         for(Growth g:rows("select g from Growth g where g.cattle.id=:c",Growth.class,cattleId))events.add(event("GROWTH","GROWTH_ASSESSMENT",g.getId(),g.getObservedAt()==null?at(g.getCheckDate(),zone):g.getObservedAt(),g.getEntryTime(),g.getMeasuredBy()==null?null:g.getMeasuredBy().getFullName(),g.getStatus(),g.isCorrected(),values("weightKg",g.getWeightKg(),"bcs",g.getBcsScore(),"basis",g.getWeightType(),"method",g.getMethod(),"reason",g.getCorrectionReason())));
         for(Vaccination v:rows("select v from Vaccination v where v.cattle.id=:c",Vaccination.class,cattleId)){
@@ -117,6 +123,18 @@ public class CattleTimelineService {
     private static boolean canCorrect(Event e,FarmContext ctx,boolean activeCattle){
         FarmAction action=CORRECT_ACTION.get(e.type());
         return action!=null&&activeCattle&&e.sourceId()!=null&&!CLOSED.contains(Objects.toString(e.status(),"VALID"))&&action.allows(ctx.role());
+    }
+    /** Catalogue names of the purpose ids in the purpose changes, in one query (the farm's own catalogue only). */
+    private Map<String,String> purposeNames(Long farmId,List<CattleProfileChange> changes){
+        Set<Long> ids=new HashSet<>();
+        for(CattleProfileChange p:changes){
+            if(p.getFieldGroup()!=ProfileFieldGroup.PURPOSE)continue;
+            for(String value:new String[]{p.getOldValue(),p.getNewValue()})if(value!=null&&value.matches("\\d{1,18}"))ids.add(Long.valueOf(value));
+        }
+        Map<String,String> names=new HashMap<>();
+        if(ids.isEmpty())return names;
+        for(ProductionPurpose purpose:em.createQuery("select p from ProductionPurpose p where p.farm.id=:farm and p.id in :ids",ProductionPurpose.class).setParameter("farm",farmId).setParameter("ids",ids).getResultList())names.put(purpose.getId().toString(),purpose.getName());
+        return names;
     }
     private <T> List<T> rows(String jpql,Class<T> type,Long cattle){return em.createQuery(jpql,type).setParameter("c",cattle).getResultList();}
     /** Snapshot keys come from the source command, not the current projection. Dates start at midnight UTC+7. */

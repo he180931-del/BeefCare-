@@ -34,6 +34,12 @@ export const herdExitApi = {
     }
     return herdExits.update(id, patch)
   },
+  /** R-13-14: only a draft can be discarded; it has moved no cattle yet. */
+  remove: async (id: string) => {
+    const current = await herdExits.get(id)
+    if (current.status !== 'Nháp') throw new Error(`Only a draft exit voucher can be discarded: ${id}`)
+    await herdExits.remove(id)
+  },
   reset: () => herdExits.reset(),
 }
 

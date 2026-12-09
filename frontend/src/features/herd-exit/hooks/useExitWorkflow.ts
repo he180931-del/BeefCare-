@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation } from '../../../shared/hooks/useMutation'
-import { confirmHerdExit, herdExitApi, saveHerdExit } from '../api/index'
+import { confirmHerdExit, discardHerdExitDraft, herdExitApi, saveHerdExit } from '../api/index'
 import type { ExitChecks } from '../api/herdExitBackendApi'
 import type { HerdExit } from '../types'
 
@@ -28,11 +28,14 @@ export function useExitWorkflow<T extends { code: string }>({ baseId, initialSav
   const formRevision = useRef(0)
   const [savedId, setSavedId] = useState(initialSavedId)
   const savedRecord = useRef(initialRecord)
+  // One create attempt per opened form: after Bỏ nháp, the same content again is a new voucher, not a replay (DEF-ST-17).
+  const attempt = useRef(globalThis.crypto.randomUUID())
   const [checks, setChecks] = useState<ExitChecks | null>(null)
   const [checksError, setChecksError] = useState<unknown>(null)
   const [checking, setChecking] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [confirmError, setConfirmError] = useState<unknown>(null)
+  const [discardError, setDiscardError] = useState<unknown>(null)
 
   const snapshot = formSnapshot()
   useEffect(() => {
@@ -46,7 +49,7 @@ export function useExitWorkflow<T extends { code: string }>({ baseId, initialSav
   // A suggested display code is not an existing backend voucher. The local adapter
   // may use record.id for its display code; backend creation receives no target id.
   const saveId = savedId || undefined
-  const saveInput = () => ({ id: saveId, expectedVersion: savedRecord.current?.version, record: { ...buildDraftRecord(), id: savedId || baseId, backendId: savedRecord.current?.backendId }, cattleRows, documents })
+  const saveInput = () => ({ id: saveId, expectedVersion: savedRecord.current?.version, record: { ...buildDraftRecord(), id: savedId || baseId, backendId: savedRecord.current?.backendId }, cattleRows, documents, attempt: attempt.current })
   const cattleRows = picked.map((cow) => ({ ...cow, barn: (cow as T & { barn?: string }).barn }))
 
   const saveDraftAndLoadChecks = async () => {
@@ -108,5 +111,21 @@ export function useExitWorkflow<T extends { code: string }>({ baseId, initialSav
     }
   }
 
-  return { savedId, saving, saveError, checks, checksError, checking, confirmed, setConfirmed, confirmError, saveDraftAndLoadChecks, saveDraft, confirm }
+  /** R-13-14 Bỏ nháp: only a saved draft can be discarded; nothing to delete before the first save. */
+  const discardDraft = async () => {
+    const id = savedId
+    if (savingRef.current || !id) return
+    savingRef.current = true
+    setDiscardError(null)
+    try {
+      await discardHerdExitDraft(id, savedRecord.current?.version, savedRecord.current?.backendId)
+      nav('/herd-exit')
+    } catch (error) {
+      setDiscardError(error)
+    } finally {
+      savingRef.current = false
+    }
+  }
+
+  return { savedId, saving, saveError, checks, checksError, checking, confirmed, setConfirmed, confirmError, saveDraftAndLoadChecks, saveDraft, confirm, discardDraft, discardError, setDiscardError }
 }

@@ -123,7 +123,8 @@ function describe(type: string, v: Record<string, unknown>, status: string): Des
       const group = str(v.fieldGroup)
       const reason = v.reason ? `Lý do: ${str(v.reason)}` : ''
       if (group === 'LIFE_STAGE') return { title: `Đổi giai đoạn: ${LIFE_STAGE[str(v.oldValue)] ?? str(v.oldValue)} → ${LIFE_STAGE[str(v.newValue)] ?? str(v.newValue)}`, detail: reason }
-      if (group === 'PURPOSE') return { title: 'Đổi mục đích sản xuất', detail: reason }
+      // SCR-50 #4: old → new purpose names (backend oldLabel / newLabel; the stored values are catalogue ids).
+      if (group === 'PURPOSE') return { title: `Đổi mục đích sản xuất: ${str(v.oldLabel) || 'Không rõ'} → ${str(v.newLabel) || 'Không rõ'}`, detail: reason }
       if (group === 'EAR_TAG') return { title: `Đổi số tai: ${str(v.oldValue) || 'Gắn tai sau'} → ${str(v.newValue) || 'Gắn tai sau'}`, detail: reason }
       return { title: 'Cập nhật tên, màu lông hoặc ghi chú', detail: reason }
     }
