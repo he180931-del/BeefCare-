@@ -1004,6 +1004,9 @@ def fe12_04(ctx):
     ctx.as_('MANAGER')
     m = preg_update(ctx, 'CW2', 'Theo dõi', 20)
     ctx.check(any(c['status'] < 400 for c in ctx.calls_since(m, '/updates')), 'update saved (MSG-FE12-03)')
+    ctx.settle()
+    ctx.p.get_by_text('Dòng thời gian sinh sản').first.scroll_into_view_if_needed()
+    ctx.check(ctx.seen('Diễn biến'), 'timeline lists the pregnancy update')
     ctx.shot()
 
 
