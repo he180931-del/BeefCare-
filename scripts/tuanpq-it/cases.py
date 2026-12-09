@@ -28,6 +28,15 @@ def now_vn():
     return datetime.now(VN)
 
 
+STATE = {}
+
+
+def shown(iso_local):
+    """'2026-12-09T11:08' -> '09/12/2026 11:08' (format used by the UI)."""
+    d, t = iso_local.split('T')
+    return vn_date(d) + ' ' + t
+
+
 def dt(minutes_ago=0):
     """datetime-local value (farm time); never earlier than today 00:05 (herd entry is today)."""
     t = now_vn() - timedelta(minutes=minutes_ago)
@@ -102,7 +111,9 @@ class Ctx:
         self.scope().get_by_label(label, exact=exact).first.fill(str(value))
 
     def select(self, label, text, exact=True):
-        loc = self.scope().get_by_label(label, exact=exact).first
+        name = label.rstrip(' *')
+        role = self.scope().get_by_role('combobox', name=name, exact=exact)
+        loc = role.first if role.count() else self.scope().get_by_label(label, exact=exact).first
         opts, match = [], None
         for _ in range(20):  # options are loaded asynchronously from the catalogue
             opts = loc.locator('option').all_inner_texts()
@@ -113,6 +124,17 @@ class Ctx:
         if match is None:
             raise AssertionError(f'option "{text}" not in {label}: {opts[:8]}')
         loc.select_option(label=match)
+
+    def select_first(self, label):
+        loc = self.scope().get_by_role('combobox', name=label, exact=True).first
+        for _ in range(20):
+            opts = loc.locator('option').all_inner_texts()
+            real = [o for o in opts if o and not o.startswith('Chọn')]
+            if real:
+                loc.select_option(label=real[0])
+                return real[0]
+            self.p.wait_for_timeout(300)
+        raise AssertionError(f'no option in {label}')
 
     def radio(self, name):
         self.scope().get_by_role('radio', name=name).first.check(force=True)
@@ -255,6 +277,9 @@ def fe08_05(ctx):
     growth_record(ctx, 'ST2', weight=367)
     ctx.check(ctx.seen('20'), 'confirmation MSG-FE08-04 shown for 305 → 367 kg (+20.3%)')
     ctx.shot('hoi-xac-nhan')
+    ctx.btn('Quay lại', exact=True)
+    ctx.check(len(items(ctx.growth('ST2'))) == before, 'Quay lại: nothing saved')
+    ctx.btn('Lưu đánh giá')
     names = [b for b in ctx.scope().get_by_role('button').all_inner_texts()]
     ctx.note('confirm buttons: ' + ', '.join(names))
     yes = next((b for b in names if re.search(r'Vẫn lưu|Lưu|Xác nhận', b) and 'Hủy' not in b), None)
@@ -504,7 +529,11 @@ def fe09_11(ctx):
 def open_case(ctx, key, signs='Sốt, bỏ ăn', severity='Trung bình', temp=None):
     ctx.go(f'/cattle/{ctx.code(key)}?tab=health')
     ctx.btn('Mở ca sức khỏe', page=True)
-    ctx.fill('Thời điểm quan sát *', dt(240)) if ctx.scope().get_by_label('Thời điểm quan sát *').count() else None
+    STATE[key + '-open'] = dt(240)
+    try:
+        ctx.fill('Thời điểm quan sát *', STATE[key + '-open'])
+    except Exception:
+        ctx.fill('Thời điểm quan sát', STATE[key + '-open'], exact=False)
     if temp is not None:
         ctx.fill('Thân nhiệt', temp, exact=False)
     if signs:
@@ -567,7 +596,8 @@ def update_case(ctx, key, progress='Tốt hơn', desc='Đỡ sốt, ăn lại', 
         except Exception:
             ctx.select('Kết quả', outcome, exact=False)
     m = ctx.mark()
-    ctx.btn('Lưu cập nhật')
+    names = ctx.scope().get_by_role('button').all_inner_texts()
+    ctx.btn('Xác nhận đóng ca' if 'Xác nhận đóng ca' in names else 'Lưu cập nhật', exact=True)
     return m
 
 
@@ -603,7 +633,8 @@ def treat(ctx, key, medicine=True, course=3, withdrawal=None):
         ctx.select('Đường dùng', 'bắp', exact=False)
     except Exception:
         pass
-    ctx.fill('Thời điểm bắt đầu', dt(30), exact=False)
+    STATE[key + '-treat'] = dt(30)
+    ctx.fill('Thời điểm bắt đầu', STATE[key + '-treat'], exact=False)
     ctx.fill('Số ngày dùng (mỗi ngày 1 lần)', course)
     if withdrawal is not None:
         ctx.fill('Ngưng sử dụng (ngày)', withdrawal)
@@ -636,7 +667,7 @@ def fe10_07(ctx):
 def fe10_08(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/cattle/{ctx.code("ST3")}?tab=health')
-    ctx.p.get_by_role('button', name=re.compile('^Sửa bản ghi')).first.click()
+    ctx.p.get_by_role('button', name='Sửa bản ghi ' + shown(STATE['ST3-treat'])).first.click()
     ctx.settle()
     ctx.fill('Ngưng sử dụng (ngày)', 10)
     ctx.btn('Lưu', exact=True)
@@ -649,13 +680,11 @@ def fe10_08(ctx):
 def fe10_09(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/cattle/{ctx.code("ST3")}?tab=health')
-    labels = ctx.p.get_by_role('button', name=re.compile('^Xóa bản ghi')).all()
-    ctx.note(f'delete buttons: {len(labels)}')
-    first_obs = ctx.p.get_by_text('Mở ca').count()
-    ctx.check(first_obs > 0, 'opening entry is listed')
+    when = shown(STATE['ST3-open'])
+    ctx.check(ctx.p.get_by_role('button', name='Sửa bản ghi ' + when).count() == 1, f'opening entry {when} listed with Sửa')
+    ctx.check(ctx.p.get_by_role('button', name='Xóa bản ghi ' + when).count() == 0, 'opening entry has no Xóa (MSG-FE10-13)')
+    ctx.check(ctx.p.get_by_role('button', name=re.compile('^Xóa bản ghi')).count() >= 1, 'later entries keep Xóa')
     ctx.shot()
-    c = [x for x in items(ctx.cases_of('ST3'))]
-    ctx.note(str(c)[:300])
 
 
 @case('FE10-INT-10', 'Chuyển ca sang theo dõi dài hạn rồi đưa về đang mở')
@@ -766,13 +795,8 @@ def breed(ctx, key, minutes_ago, link=True, semen='BRA-2026-0115'):
     ctx.fill('Thời điểm phối', dt(minutes_ago))
     ctx.radio('Thụ tinh nhân tạo')
     ctx.settle(300)
-    try:
-        ctx.radio('Ngoài trại')
-    except Exception:
-        pass
-    for label, val in [('Tên / mã đực giống', 'Brahman đỏ'), ('Mã tinh', semen), ('Lô tinh', semen)]:
-        if ctx.scope().get_by_label(label, exact=False).count():
-            ctx.scope().get_by_label(label, exact=False).first.fill(val)
+    STATE[key + '-breed-semen'] = ctx.select_first('Giống tinh')
+    ctx.fill('Mã ống tinh / lô tinh', semen)
     m = ctx.mark()
     ctx.btn('Lưu phối giống')
     return m
@@ -808,9 +832,7 @@ def fe11_07(ctx):
     ctx.go(f'/cattle/{ctx.code("CW1")}?tab=repro')
     ctx.p.get_by_role('row').filter(has_text='Phối giống').get_by_role('button', name=re.compile('^Sửa')).first.click()
     ctx.settle()
-    for label in ('Lô tinh', 'Mã tinh'):
-        if ctx.scope().get_by_label(label, exact=False).count():
-            ctx.scope().get_by_label(label, exact=False).first.fill('BRA-2026-0116')
+    ctx.fill('Mã ống tinh / lô tinh', 'BRA-2026-0116')
     if ctx.scope().get_by_label('Lý do', exact=False).count():
         ctx.scope().get_by_label('Lý do', exact=False).first.fill('Ghi sai mã tinh')
     ctx.btn('Lưu chỉnh sửa')
