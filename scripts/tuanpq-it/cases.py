@@ -103,17 +103,30 @@ class Ctx:
 
     def select(self, label, text, exact=True):
         loc = self.scope().get_by_label(label, exact=exact).first
-        opts = loc.locator('option').all_inner_texts()
-        match = next((o for o in opts if text.lower() in o.lower()), None)
+        opts, match = [], None
+        for _ in range(20):  # options are loaded asynchronously from the catalogue
+            opts = loc.locator('option').all_inner_texts()
+            match = next((o for o in opts if text.lower() in o.lower()), None)
+            if match:
+                break
+            self.p.wait_for_timeout(300)
         if match is None:
             raise AssertionError(f'option "{text}" not in {label}: {opts[:8]}')
         loc.select_option(label=match)
 
     def radio(self, name):
-        self.scope().get_by_role('radio', name=name).first.check()
+        self.scope().get_by_role('radio', name=name).first.check(force=True)
 
     def tick(self, name):
-        self.scope().get_by_role('checkbox', name=name).first.check()
+        self.scope().get_by_role('checkbox', name=name).first.check(force=True)
+
+    def multi(self, button, option):
+        """Pop-over multi select (e.g. Chuồng on the schedule form)."""
+        self.p.get_by_role('button', name=button, exact=True).first.click()
+        self.p.get_by_role('checkbox', name=re.compile(re.escape(option))).first.check(force=True)
+        if self.p.get_by_role('button', name='Đóng danh sách').count():
+            self.p.get_by_role('button', name='Đóng danh sách').first.click()
+        self.settle()
 
     def text(self):
         return self.p.locator('body').inner_text()
@@ -320,21 +333,16 @@ def fe08_10(ctx):
 
 
 # =====================================================================================================  FE-09
-def schedule_form(ctx, name, doses, interval, pen='IT-VB', vaccine='IT'):
-    ctx.go('/tiem-phong/quan-ly')
-    ctx.btn('Tạo lịch mới', page=True)
-    ctx.fill('Tên lịch *', name) if ctx.scope().get_by_label('Tên lịch *').count() else ctx.fill('Tên lịch', name, exact=False)
-    ctx.select('Vắc-xin (danh mục trại) *', vaccine) if ctx.scope().get_by_label('Vắc-xin (danh mục trại) *').count() else ctx.select('Vắc-xin', vaccine, exact=False)
-    try:
-        ctx.fill('Ngày tiêm *', day(0))
-    except Exception:
-        ctx.fill('Ngày tiêm', day(0), exact=False)
-    ctx.fill('Số mũi', doses, exact=False)
+def schedule_form(ctx, name, doses, interval, pen='IT vỗ béo', vaccine='Tụ huyết trùng IT'):
+    ctx.go('/tiem-phong/quan-ly?id=new')
+    ctx.fill('Tên lịch', name)
+    ctx.select('Vắc-xin (danh mục trại)', vaccine)
+    ctx.fill('Chọn ngày', day(0))
+    ctx.fill('Số mũi', doses)
     if interval is not None:
-        ctx.fill('Cách giữa mũi', interval, exact=False)
+        ctx.fill('Cách giữa mũi', interval)
     if pen:
-        ctx.select('Chuồng', pen, exact=False)
-        ctx.settle()
+        ctx.multi('Chuồng', pen)
 
 
 @case('FE09-INT-01', 'Tạo lịch 2 mũi cho chuồng IT-VB, mũi dự kiến hiện trên hồ sơ bò')
@@ -412,7 +420,7 @@ def fe09_05(ctx):
 def fe09_06(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/tiem-phong/ghi-nhan?cattle={ctx.code("ST3")}')
-    ctx.select('Vắc-xin', 'IT', exact=False)
+    ctx.select('Vắc-xin', 'Tụ huyết trùng IT')
     fut = (now_vn() + timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M')
     ctx.fill('Thời điểm tiêm', fut, exact=False)
     m = ctx.mark()
@@ -427,8 +435,8 @@ def fe09_06(ctx):
 def fe09_07(ctx):
     ctx.as_('MANAGER')
     ctx.go(f'/tiem-phong/ghi-nhan?cattle={ctx.code("ST4")}')
-    ctx.select('Vắc-xin', 'IT', exact=False)
-    ctx.select('Nguồn dữ liệu', 'lịch sử', exact=False)
+    ctx.select('Vắc-xin', 'Tụ huyết trùng IT')
+    ctx.radio('Nhập lịch sử')
     ctx.settle()
     ctx.shot('form')
     save = next(n for n in ctx.p.get_by_role('button').all_inner_texts() if n.startswith('Lưu'))
@@ -445,7 +453,7 @@ def fe09_08(ctx):
     ctx.go(f'/cattle/{ctx.code("ST2")}?tab=vaccine')
     ctx.p.get_by_role('button', name='Sửa').first.click()
     ctx.settle()
-    ctx.fill('Liều mới', '3 ml')
+    ctx.fill('Liều mới', '3')
     ctx.fill('Ghi chú', 'Ghi sai liều')
     ctx.btn('Lưu', exact=True)
     ctx.check(ctx.seen('3 ml'), 'history shows 3 ml (MSG-FE09-08)')
