@@ -461,16 +461,18 @@ def fe09_06(ctx):
 @case('FE09-INT-09', 'Ghi mũi tiêm lịch sử: không tính ngưng thịt')
 def fe09_07(ctx):
     ctx.as_('MANAGER')
-    ctx.go(f'/tiem-phong/ghi-nhan?cattle={ctx.code("ST4")}')
+    ctx.go(f'/tiem-phong/ghi-nhan?cattle={ctx.code("CW5")}')
     ctx.select('Vắc-xin', 'Tụ huyết trùng IT')
     ctx.radio('Nhập lịch sử')
     ctx.settle()
     ctx.shot('form')
     save = next(n for n in ctx.p.get_by_role('button').all_inner_texts() if n.startswith('Lưu'))
+    m = ctx.mark()
     ctx.btn(save, exact=True, page=True)
-    p = ctx.prof('ST4')
+    ctx.check([c for c in ctx.calls_since(m, '/vaccinations') if c['status'] < 400], 'historical record saved')
+    p = ctx.prof('CW5')
     ctx.check(p.get('withdrawalEndDate') in (None, ''), f'no withdrawal date for historical record (got {p.get("withdrawalEndDate")})')
-    ctx.go(f'/cattle/{ctx.code("ST4")}?tab=vaccine')
+    ctx.go(f'/cattle/{ctx.code("CW5")}?tab=vaccine')
     ctx.shot('ho-so')
 
 
@@ -609,10 +611,10 @@ def fe10_03(ctx):
     ctx.shot()
 
 
-def update_case(ctx, key, progress='Tốt hơn', desc='Đỡ sốt, ăn lại', status=None, outcome=None):
+def update_case(ctx, key, progress='Tốt hơn', desc='Đỡ sốt, ăn lại', status=None, outcome=None, ago=60):
     ctx.go(f'/cattle/{ctx.code(key)}?tab=health')
     ctx.btn('Cập nhật ca bệnh', page=True)
-    STATE[key + '-upd'] = dt(60)
+    STATE[key + '-upd'] = dt(ago)
     ctx.fill('Thời điểm', STATE[key + '-upd'])
     if progress:
         ctx.radio(progress)
@@ -665,8 +667,10 @@ def treat(ctx, key, medicine=True, course=3, withdrawal=None):
         ctx.select('Đường dùng', 'bắp', exact=False)
     except Exception:
         pass
-    STATE[key + '-treat'] = dt(30)
-    ctx.fill('Thời điểm bắt đầu', STATE[key + '-treat'], exact=False)
+    when = dt(30)
+    if medicine:
+        STATE[key + '-treat'] = when
+    ctx.fill('Thời điểm bắt đầu', when, exact=False)
     ctx.fill('Số ngày dùng (mỗi ngày 1 lần)', course)
     if withdrawal is not None:
         ctx.fill('Ngưng sử dụng (ngày)', withdrawal)
@@ -735,10 +739,10 @@ def fe10_void_follow(ctx):
 @case('FE10-INT-07', 'Chuyển ca sang theo dõi dài hạn rồi đưa về đang mở')
 def fe10_10(ctx):
     ctx.as_('MANAGER')
-    update_case(ctx, 'ST3', status='Chuyển theo dõi dài hạn')
+    update_case(ctx, 'ST3', status='Chuyển theo dõi dài hạn', ago=20)
     ctx.check(ctx.seen('dài hạn'), 'case under long-term monitoring (MSG-FE10-08)')
     ctx.shot('dai-han')
-    update_case(ctx, 'ST3', status='Chuyển về đang mở')
+    update_case(ctx, 'ST3', status='Chuyển về đang mở', ago=15)
     ctx.check(ctx.seen('Đang mở'), 'case OPEN again (MSG-FE10-09)')
     ctx.shot('mo-lai')
 
@@ -746,7 +750,7 @@ def fe10_10(ctx):
 @case('FE10-INT-08', 'Đóng ca khỏi rồi mở lại ca')
 def fe10_11(ctx):
     ctx.as_('MANAGER')
-    update_case(ctx, 'ST3', status='Đóng ca', outcome='Khỏi')
+    update_case(ctx, 'ST3', status='Đóng ca', outcome='Khỏi', ago=10)
     ctx.check(ctx.seen('Các ca trước'), 'closed case moves to previous cases (MSG-FE10-04)')
     ctx.shot('dong')
     ctx.btn('Mở lại ca', page=True)
