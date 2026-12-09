@@ -530,6 +530,8 @@ def fe09_10(ctx):
         ctx.scope().get_by_label('Lý do', exact=False).first.fill('Kết thúc đợt tiêm')
     ctx.btn('Dừng lịch', exact=True)
     ctx.check(ctx.seen('dừng') or ctx.seen('Đã dừng'), 'schedule stopped (MSG-FE09-03)')
+    s = [x for x in items(ctx.api().call('GET', f'{ctx.fx.root}/vaccination-schedules', quiet=True)) if 'THT đợt IT' in (x.get('name'), x.get('scheduleName'))]
+    ctx.check(bool(s) and s[0].get('status') not in (None, 'ACTIVE'), f'API schedule status {s[0].get("status") if s else None}')
     ctx.go(f'/cattle/{ctx.code("ST2")}?tab=vaccine')
     ctx.check(ctx.seen('3 ml'), 'given dose of ST2 kept')
     ctx.shot('ho-so')
