@@ -126,12 +126,12 @@ class Fixture:
             ('CW4', 'IT-CW4', 'FEMALE', 'ADULT', 'BREEDING', 345, pen_b),
             ('CW5', 'IT-CW5', 'FEMALE', 'ADULT', 'BREEDING', 365, pen_b),
         ]
-        lines = [{'earTagNumber': t + '-' + RUN, 'breedId': breed['id'], 'sex': sex, 'ageMonths': 30 if stage == 'ADULT' else 18,
+        lines = [{'earTagNumber': t, 'breedId': breed['id'], 'sex': sex, 'ageMonths': 30 if stage == 'ADULT' else 18,
                   'lifeStage': stage, 'purposeId': purposes[pur]['id'], 'entryWeightKg': kg, 'weightBasis': 'MEASURED',
                   'penId': pen['id'], 'unitPrice': 80000} for _, t, sex, stage, pur, kg, pen in herd]
         entry_date = max(pen_f['statusEffectiveDate'], pen_b['statusEffectiveDate'])
         v = o.call('POST', self.root + '/entry-vouchers', {
-            'entryType': 'PURCHASE', 'entryDate': entry_date, 'newSeller': {'name': 'IT seller ' + RUN},
+            'entryType': 'PURCHASE', 'entryDate': entry_date, 'newSeller': {'name': 'Người bán IT'},
             'quarantineCertNo': 'IT-2026', 'note': 'TuanPQ integration fixture', 'pricingBasis': 'PER_KG',
             'transportFee': 0, 'amountPaid': 0, 'paymentDueDate': (self.today + timedelta(days=30)).isoformat(), 'lines': lines,
         }, 'it-voucher-' + RUN)
@@ -139,11 +139,11 @@ class Fixture:
         herd_rows = rows(o.call('GET', self.root + '/cattle?size=100'), 'items', 'content')
         by_tag = {r.get('earTagNumber') or r.get('earTag'): r for r in herd_rows}
         for key, tag, *_ in herd:
-            r = by_tag.get(tag + '-' + RUN)
+            r = by_tag.get(tag)
             if r is None:
                 raise RuntimeError(f'cattle {tag} not found after posting voucher {posted.get("cattleCodes")}')
-            self.cattle[key] = {'id': r['id'], 'code': r.get('displayCode'), 'tag': tag + '-' + RUN}
-        med = o.call('POST', self.root + '/medicines', {'code': 'IT-PS-' + RUN, 'name': 'Penicillin - Streptomycin ' + RUN,
+            self.cattle[key] = {'id': r['id'], 'code': r.get('displayCode'), 'tag': tag}
+        med = o.call('POST', self.root + '/medicines', {'code': 'IT-PS', 'name': 'Penicillin - Streptomycin',
                                                        'description': 'TuanPQ IT', 'dose': '20 ml', 'route': 'INTRAMUSCULAR',
                                                        'withdrawalDays': 30, 'available': True}, 'it-med-' + RUN)
         self.medicine = {'id': med['id'], 'name': med['name']}
