@@ -1,0 +1,91 @@
+- complementary "Thanh điều hướng":
+  - text: BeefCare
+  - navigation:
+    - text: VẬN HÀNH
+    - link "Tổng quan":
+      - /url: /tong-quan
+    - link "Nhắc việc":
+      - /url: /nhac-viec
+    - link "Thông báo trại":
+      - /url: /thong-bao
+    - text: ĐÀN BÒ
+    - link "Đàn bò":
+      - /url: /cattle
+    - link "Nhập đàn":
+      - /url: /herd-entry
+    - link "Chuồng trại":
+      - /url: /pens
+    - link "Xuất đàn":
+      - /url: /herd-exit
+    - text: CHĂM SÓC
+    - link "Cân nặng & thể trạng":
+      - /url: /can-nang
+    - link "Tiêm phòng":
+      - /url: /tiem-phong
+    - link "Sức khỏe & Điều trị":
+      - /url: /suc-khoe
+    - link "Sinh sản":
+      - /url: /sinh-san
+    - link "Thức ăn":
+      - /url: /thuc-an
+    - text: QUẢN TRỊ
+    - link "Báo cáo quản lý":
+      - /url: /bao-cao
+    - link "Báo cáo thu chi":
+      - /url: /bao-cao-thu-chi
+    - link "Danh mục & Tham số":
+      - /url: /danh-muc
+    - text: TRANG TRẠI
+    - link "Thành viên & quyền":
+      - /url: /thanh-vien
+- banner:
+  - text: Sức khỏe & Điều trị
+  - button "BeefCare Local Farm A"
+  - search:
+    - textbox "Tìm hồ sơ bò hoặc mã QR..."
+  - link "Thông báo":
+    - /url: /thong-bao
+  - button "Local Manager, Quản lý": LM Local Manager
+- main:
+  - heading "Sức khỏe & Điều trị" [level=1]
+  - paragraph: Theo dõi ca bệnh của đàn · nhấn một dòng để ghi điều trị hoặc cập nhật ca trong hồ sơ bò
+  - region "Chỉ số sức khỏe":
+    - paragraph: Ca chưa đóng
+    - paragraph: 0 0 đang mở · 0 đang điều trị
+    - 'img "Theo mức độ: Nặng 0, Trung bình 0, Nhẹ 0"'
+    - text: Nặng
+    - strong: "0"
+    - text: Trung bình
+    - strong: "0"
+    - text: Nhẹ
+    - strong: "0"
+    - paragraph: Không có ca cần xử lý gấp
+    - list:
+      - listitem:
+        - strong: "0"
+        - text: ca mức độ nặng
+      - listitem:
+        - strong: "0"
+        - text: ca nghi truyền nhiễm – cách ly, báo thú y
+      - listitem:
+        - strong: "0"
+        - text: ca đang điều trị – theo dõi ngưng thịt
+    - paragraph: Theo dõi dài hạn
+    - paragraph: "0"
+    - paragraph: Theo dõi định kỳ, chưa đóng
+  - button "Đang mở (0)"
+  - button "Theo dõi dài hạn (0)"
+  - button "Đã đóng (0)"
+  - button "Tất cả (0)"
+  - searchbox "Tìm mã bò, mã ca"
+  - combobox "Mức độ":
+    - 'option "Mức độ: Tất cả" [selected]'
+    - 'option "Mức độ: Nhẹ"'
+    - 'option "Mức độ: Trung bình"'
+    - 'option "Mức độ: Nặng"'
+  - combobox "Chuồng":
+    - 'option "Chuồng: Tất cả" [selected]'
+    - 'option "Chuồng: IT-SS – IT sinh sản"'
+    - 'option "Chuồng: IT-VB – IT vỗ béo"'
+  - paragraph: Không có ca sức khỏe phù hợp
+  - paragraph: Đổi tab hoặc bộ lọc; mở ca mới từ hồ sơ bò.

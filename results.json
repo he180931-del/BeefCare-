@@ -1,0 +1,727 @@
+{
+ "FE08-INT-01": {
+  "status": "Passed",
+  "started": "2026-12-09T05:47:35+00:00",
+  "observed": [
+   "OK toast MSG-FE08-01 shown",
+   "OK dialog closed",
+   "OK profile latest 352 kg BCS 3 (got 352.0, 3.0)",
+   "OK growth herd list shows 352 kg"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE08-INT-01-R1-ho-so.png",
+   "FE08-INT-01-R1-can-nang.png"
+  ]
+ },
+ "FE08-INT-02": {
+  "status": "Passed",
+  "started": "2026-12-09T05:47:43+00:00",
+  "observed": [
+   "OK dialog stays open",
+   "OK message asks for weight or BCS (MSG-FE08-02)",
+   "OK no growth record created",
+   "POST calls: []"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE08-INT-02-R1.png"
+  ]
+ },
+ "FE08-INT-03": {
+  "status": "Passed",
+  "started": "2026-12-09T05:47:48+00:00",
+  "observed": [
+   "OK 1500.1 kg rejected with range message (MSG-FE08-03)",
+   "OK 0 kg rejected",
+   "OK no growth record created"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE08-INT-03-R1-1500-1.png",
+   "FE08-INT-03-R1-0kg.png"
+  ]
+ },
+ "FE08-INT-04": {
+  "status": "Passed",
+  "started": "2026-12-09T05:47:55+00:00",
+  "observed": [
+   "OK future date rejected (MSG-COM-07)",
+   "OK no growth record created"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE08-INT-04-R1.png"
+  ]
+ },
+ "FE08-INT-05": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:00+00:00",
+  "observed": [
+   "OK confirmation MSG-FE08-04 shown for 305 → 367 kg (+20.3%)",
+   "OK Quay lại: nothing saved",
+   "confirm buttons: , Quay lại, Vẫn lưu",
+   "OK record saved after confirmation",
+   "OK latest weight 367 kg"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE08-INT-05-R1-hoi-xac-nhan.png",
+   "FE08-INT-05-R1-da-luu.png"
+  ]
+ },
+ "FE08-INT-06": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:08+00:00",
+  "observed": [
+   "OK 315 → 378 kg (+20.0%) saved without confirmation",
+   "OK latest weight 378 kg"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE08-INT-06-R1.png"
+  ]
+ },
+ "FE08-INT-07": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:14+00:00",
+  "observed": [
+   "OK no record button for Technician",
+   "OK API refuses Technician: HTTP 403 MSG-COM-01"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE08-INT-07-R1.png"
+  ]
+ },
+ "FE08-INT-08": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:18+00:00",
+  "observed": [
+   "OK search narrows the list to ST5",
+   "OK row opens the record for ST5"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE08-INT-08-R1-loc.png",
+   "FE08-INT-08-R1-mo.png"
+  ]
+ },
+ "FE08-INT-09": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:23+00:00",
+  "observed": [
+   "OK history shows Đã sửa",
+   "OK latest weight 350 kg"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE08-INT-09-R1.png"
+  ]
+ },
+ "FE08-INT-10": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:28+00:00",
+  "observed": [
+   "OK delete confirmed (MSG-FE08-06)",
+   "OK latest weight back to entry 320 kg"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE08-INT-10-R1.png"
+  ]
+ },
+ "FE09-INT-02": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:33+00:00",
+  "observed": [
+   "OK schedule listed (MSG-FE09-01)",
+   "OK API has one ACTIVE schedule THT đợt IT",
+   "OK profile of ST2 lists the planned dose"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-02-R1-form.png",
+   "FE09-INT-02-R1-danh-sach.png",
+   "FE09-INT-02-R1-ho-so.png"
+  ]
+ },
+ "FE09-INT-03": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:41+00:00",
+  "observed": [
+   "OK name required (MSG-COM-06), form stays",
+   "OK no schedule created"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-03-R1.png"
+  ]
+ },
+ "FE09-INT-04": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:46+00:00",
+  "observed": [
+   "OK duplicate name rejected (MSG-FE09-10)",
+   "[]"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-04-R1.png"
+  ]
+ },
+ "FE09-INT-01": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:51+00:00",
+  "observed": [
+   "OK no create / save for Technician"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-01-R1.png"
+  ]
+ },
+ "FE09-INT-07": {
+  "status": "Passed",
+  "started": "2026-12-09T05:48:55+00:00",
+  "observed": [
+   "OK success notice (MSG-FE09-04)",
+   "OK ST2 withdrawal until 2026-12-23 (got 2026-12-23)",
+   "OK profile shows the withdrawal end date"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-07-R1-chon.png",
+   "FE09-INT-07-R1-form.png",
+   "FE09-INT-07-R1-xong.png",
+   "FE09-INT-07-R1-ho-so.png"
+  ]
+ },
+ "FE09-INT-08": {
+  "status": "Passed",
+  "started": "2026-12-09T05:49:03+00:00",
+  "observed": [
+   "OK future time rejected (MSG-COM-07)",
+   "OK nothing saved"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-08-R1.png"
+  ]
+ },
+ "FE09-INT-09": {
+  "status": "Passed",
+  "started": "2026-12-09T05:49:08+00:00",
+  "observed": [
+   "OK historical record saved",
+   "OK no withdrawal date for historical record (got None)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-09-R1-form.png",
+   "FE09-INT-09-R1-ho-so.png"
+  ]
+ },
+ "FE09-INT-11": {
+  "status": "Passed",
+  "started": "2026-12-09T05:49:15+00:00",
+  "observed": [
+   "OK history shows 3 ml (MSG-FE09-08)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-11-R1.png"
+  ]
+ },
+ "FE09-INT-12": {
+  "status": "Passed",
+  "started": "2026-12-09T05:49:20+00:00",
+  "observed": [
+   "OK scheduled dose 1 is due again (Ghi nhận button back)",
+   "OK withdrawal recomputed to none (got None)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-12-R1.png"
+  ]
+ },
+ "FE09-INT-05": {
+  "status": "Passed",
+  "started": "2026-12-09T05:49:25+00:00",
+  "observed": [
+   "OK dose 2 now due 08/01/2027 instead of 30/12/2026"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-05-R1-sua.png",
+   "FE09-INT-05-R1-ho-so.png"
+  ]
+ },
+ "FE09-INT-06": {
+  "status": "Passed",
+  "started": "2026-12-09T05:49:36+00:00",
+  "observed": [
+   "OK schedule stopped (MSG-FE09-03)",
+   "OK API schedule status STOPPED",
+   "OK given dose of ST2 kept"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-06-R1-hoi.png",
+   "FE09-INT-06-R1-ho-so.png"
+  ]
+ },
+ "FE09-INT-10": {
+  "status": "Passed",
+  "started": "2026-12-09T05:49:43+00:00",
+  "observed": [
+   "OK history filtered to ST2"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE09-INT-10-R1.png"
+  ]
+ },
+ "FE10-INT-02": {
+  "status": "Passed",
+  "started": "2026-12-09T05:49:48+00:00",
+  "observed": [
+   "OK case opened (MSG-FE10-01)",
+   "OK API: OPEN case for ST3",
+   "OK case listed on Sức khỏe & Điều trị"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-02-R1-ho-so.png",
+   "FE10-INT-02-R1-danh-sach.png"
+  ]
+ },
+ "FE10-INT-01": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:01+00:00",
+  "observed": [
+   "OK ST3 case listed for Technician",
+   "OK case detail visible",
+   "OK no write buttons"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-01-R1-danh-sach.png",
+   "FE10-INT-01-R1-chi-tiet.png"
+  ]
+ },
+ "FE10-INT-03": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:06+00:00",
+  "observed": [
+   "OK dialog stays open (MSG-COM-06)",
+   "OK no case created"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-03-R1.png"
+  ]
+ },
+ "FE10-INT-04": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:11+00:00",
+  "observed": [
+   "OK temperature rejected (MSG-FE10-06)",
+   "OK no case created"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-04-R1.png"
+  ]
+ },
+ "FE10-INT-05": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:23+00:00",
+  "observed": [
+   "OK follow-up saved (MSG-FE10-02)",
+   "OK follow-up shown in the case history"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-05-R1.png"
+  ]
+ },
+ "FE10-INT-06": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:28+00:00",
+  "observed": [
+   "OK dialog stays open (MSG-COM-06)",
+   "OK no observation saved"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-06-R1.png"
+  ]
+ },
+ "FE10-INT-10": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:33+00:00",
+  "observed": [
+   "OK withdrawal end 10/01/2027 shown (MSG-FE10-03)",
+   "OK profile withdrawal 2027-01-10 (got 2027-01-10)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-10-R1.png"
+  ]
+ },
+ "FE10-INT-11": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:38+00:00",
+  "observed": [
+   "OK dialog stays open (MSG-COM-06)",
+   "OK no treatment saved"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-11-R1.png"
+  ]
+ },
+ "FE10-INT-12": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:44+00:00",
+  "observed": [
+   "OK withdrawal now 2026-12-21 (MSG-FE10-11/12)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-12-R1.png"
+  ]
+ },
+ "FE10-INT-13": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:49+00:00",
+  "observed": [
+   "OK opening entry 09/12/2026 08:49 listed with Sửa",
+   "OK opening entry has no Xóa (MSG-FE10-13)",
+   "OK later entries keep Xóa"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-13-R1.png"
+  ]
+ },
+ "FE10-INT-14": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:53+00:00",
+  "observed": [
+   "OK follow-up 09/12/2026 11:50 removed (MSG-FE10-11)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-14-R1-hoi.png",
+   "FE10-INT-14-R1-da-xoa.png"
+  ]
+ },
+ "FE10-INT-07": {
+  "status": "Passed",
+  "started": "2026-12-09T05:50:58+00:00",
+  "observed": [
+   "OK case under long-term monitoring (MSG-FE10-08)",
+   "OK case OPEN again (MSG-FE10-09)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-07-R1-dai-han.png",
+   "FE10-INT-07-R1-mo-lai.png"
+  ]
+ },
+ "FE10-INT-08": {
+  "status": "Passed",
+  "started": "2026-12-09T05:51:07+00:00",
+  "observed": [
+   "OK closed case moves to previous cases (MSG-FE10-04)",
+   "OK case OPEN again (MSG-FE10-14)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-08-R1-dong.png",
+   "FE10-INT-08-R1-mo-lai.png"
+  ]
+ },
+ "FE10-INT-09": {
+  "status": "Passed",
+  "started": "2026-12-09T05:51:14+00:00",
+  "observed": [
+   "OK ST4 has a pending death voucher (MSG-FE10-05)",
+   "OK pending voucher visible on Xuất đàn",
+   "OK no new event button (MSG-COM-17)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE10-INT-09-R1-dong-chet.png",
+   "FE10-INT-09-R1-xuat-dan.png",
+   "FE10-INT-09-R1-ho-so.png"
+  ]
+ },
+ "FE11-INT-01": {
+  "status": "Passed",
+  "started": "2026-12-09T05:51:35+00:00",
+  "observed": [
+   "OK worklist lists cows only",
+   "OK opens the Sinh sản tab of CW1"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE11-INT-01-R1-danh-sach.png",
+   "FE11-INT-01-R1-ho-so.png"
+  ]
+ },
+ "FE11-INT-03": {
+  "status": "Passed",
+  "started": "2026-12-09T05:51:39+00:00",
+  "observed": [
+   "OK status Động dục (MSG-FE11-01)",
+   "OK API status IN_ESTRUS"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE11-INT-03-R1.png"
+  ]
+ },
+ "FE11-INT-04": {
+  "status": "Passed",
+  "started": "2026-12-09T05:51:44+00:00",
+  "observed": [
+   "OK duplicate warning MSG-FE11-03",
+   "OK no second estrus stored"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE11-INT-04-R1.png"
+  ]
+ },
+ "FE11-INT-05": {
+  "status": "Passed",
+  "started": "2026-12-09T05:51:50+00:00",
+  "observed": [
+   "OK future time rejected (MSG-COM-07)",
+   "OK nothing saved"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE11-INT-05-R1.png"
+  ]
+ },
+ "FE11-INT-06": {
+  "status": "Passed",
+  "started": "2026-12-09T05:51:55+00:00",
+  "observed": [
+   "OK API status BRED (got BRED)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE11-INT-06-R1.png"
+  ]
+ },
+ "FE11-INT-07": {
+  "status": "Passed",
+  "started": "2026-12-09T05:52:01+00:00",
+  "observed": [
+   "OK breeding before estrus rejected (MSG-FE11-10)",
+   "OK no breeding saved"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE11-INT-07-R1.png"
+  ]
+ },
+ "FE11-INT-08": {
+  "status": "Passed",
+  "started": "2026-12-09T05:52:10+00:00",
+  "observed": [
+   "OK timeline shows the corrected semen batch (MSG-FE11-06)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE11-INT-08-R1.png"
+  ]
+ },
+ "FE11-INT-09": {
+  "status": "Passed",
+  "started": "2026-12-09T05:52:15+00:00",
+  "observed": [
+   "OK estrus no longer valid"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE11-INT-09-R1.png"
+  ]
+ },
+ "FE11-INT-02": {
+  "status": "Passed",
+  "started": "2026-12-09T05:52:20+00:00",
+  "observed": [
+   "OK no record buttons for Technician"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE11-INT-02-R1.png"
+  ]
+ },
+ "FE12-INT-01": {
+  "status": "Passed",
+  "started": "2026-12-09T05:52:24+00:00",
+  "observed": [
+   "OK check before breeding rejected (MSG-FE11-10)",
+   "OK no check saved"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE12-INT-01-R1.png"
+  ]
+ },
+ "FE12-INT-02": {
+  "status": "Passed",
+  "started": "2026-12-09T05:52:32+00:00",
+  "observed": [
+   "OK API status PREGNANT (got PREGNANT)",
+   "OK expected calving date 2027-09-18"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE12-INT-02-R1.png"
+  ]
+ },
+ "FE12-INT-03": {
+  "status": "Passed",
+  "started": "2026-12-09T05:52:38+00:00",
+  "observed": [
+   "OK API status not pregnant (got AWAITING_BREEDING)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE12-INT-03-R1.png"
+  ]
+ },
+ "FE12-INT-04": {
+  "status": "Passed",
+  "started": "2026-12-09T05:52:46+00:00",
+  "observed": [
+   "OK update saved (MSG-FE12-03)",
+   "OK timeline lists the pregnancy update"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE12-INT-04-R1.png"
+  ]
+ },
+ "FE12-INT-05": {
+  "status": "Passed",
+  "started": "2026-12-09T05:52:53+00:00",
+  "observed": [
+   "OK pregnancy closed (status AWAITING_BREEDING) (MSG-FE12-04)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE12-INT-05-R1.png"
+  ]
+ },
+ "FE12-INT-06": {
+  "status": "Passed",
+  "started": "2026-12-09T05:53:05+00:00",
+  "observed": [
+   "OK birth weight rejected (MSG-FE12-07)",
+   "OK no calving saved"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE12-INT-06-R1.png"
+  ]
+ },
+ "FE12-INT-07": {
+  "status": "Passed",
+  "started": "2026-12-09T05:53:28+00:00",
+  "observed": [
+   "OK calving saved (MSG-FE12-05/09)",
+   "OK pregnancy closed (status POST_CALVING)",
+   "OK pending calf visible on Nhập đàn"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE12-INT-07-R1-su-kien-de.png",
+   "FE12-INT-07-R1-nhap-dan.png"
+  ]
+ },
+ "FE12-INT-09": {
+  "status": "Passed",
+  "started": "2026-12-09T05:53:55+00:00",
+  "observed": [
+   "OK dependency message (MSG-FE11-07)"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE12-INT-09-R1.png"
+  ]
+ },
+ "FE12-INT-08": {
+  "status": "Passed",
+  "started": "2026-12-09T05:53:59+00:00",
+  "observed": [
+   "OK no record buttons for Technician"
+  ],
+  "failures": [],
+  "trace": "",
+  "shots": [
+   "FE12-INT-08-R1.png"
+  ]
+ }
+}

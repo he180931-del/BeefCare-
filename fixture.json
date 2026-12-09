@@ -1,0 +1,88 @@
+{
+ "farmA": 1801,
+ "farmB": 1802,
+ "today": "2026-12-09",
+ "run": "c50a3e",
+ "cattle": {
+  "ST1": {
+   "id": 2701,
+   "code": "BC-000001",
+   "tag": "IT-ST1"
+  },
+  "ST2": {
+   "id": 2702,
+   "code": "BC-000002",
+   "tag": "IT-ST2"
+  },
+  "ST3": {
+   "id": 2703,
+   "code": "BC-000003",
+   "tag": "IT-ST3"
+  },
+  "ST4": {
+   "id": 2704,
+   "code": "BC-000004",
+   "tag": "IT-ST4"
+  },
+  "ST5": {
+   "id": 2705,
+   "code": "BC-000005",
+   "tag": "IT-ST5"
+  },
+  "CW1": {
+   "id": 2706,
+   "code": "BC-000006",
+   "tag": "IT-CW1"
+  },
+  "CW2": {
+   "id": 2707,
+   "code": "BC-000007",
+   "tag": "IT-CW2"
+  },
+  "CW3": {
+   "id": 2708,
+   "code": "BC-000008",
+   "tag": "IT-CW3"
+  },
+  "CW4": {
+   "id": 2709,
+   "code": "BC-000009",
+   "tag": "IT-CW4"
+  },
+  "CW5": {
+   "id": 2710,
+   "code": "BC-000010",
+   "tag": "IT-CW5"
+  }
+ },
+ "medicine": {
+  "id": 2951,
+  "name": "Penicillin - Streptomycin"
+ },
+ "vx14": {
+  "id": 2013,
+  "name": "Vắc-xin Tụ huyết trùng IT"
+ },
+ "vaccines": {
+  "IT-VX14": {
+   "id": 2013,
+   "name": "Vắc-xin Tụ huyết trùng IT"
+  },
+  "VX-LMLM": {
+   "id": 2001,
+   "name": "Vắc-xin Lở mồm long móng"
+  },
+  "VX-NT": {
+   "id": 2004,
+   "name": "Vắc-xin Nhiệt thán"
+  },
+  "VX-THT": {
+   "id": 2002,
+   "name": "Vắc-xin Tụ huyết trùng"
+  },
+  "VX-VDNC": {
+   "id": 2003,
+   "name": "Vắc-xin Viêm da nổi cục"
+  }
+ }
+}

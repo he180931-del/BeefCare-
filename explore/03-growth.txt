@@ -1,0 +1,170 @@
+- complementary "Thanh điều hướng":
+  - text: BeefCare
+  - navigation:
+    - text: VẬN HÀNH
+    - link "Tổng quan":
+      - /url: /tong-quan
+    - link "Nhắc việc":
+      - /url: /nhac-viec
+    - link "Thông báo trại":
+      - /url: /thong-bao
+    - text: ĐÀN BÒ
+    - link "Đàn bò":
+      - /url: /cattle
+    - link "Nhập đàn":
+      - /url: /herd-entry
+    - link "Chuồng trại":
+      - /url: /pens
+    - link "Xuất đàn":
+      - /url: /herd-exit
+    - text: CHĂM SÓC
+    - link "Cân nặng & thể trạng":
+      - /url: /can-nang
+    - link "Tiêm phòng":
+      - /url: /tiem-phong
+    - link "Sức khỏe & Điều trị":
+      - /url: /suc-khoe
+    - link "Sinh sản":
+      - /url: /sinh-san
+    - link "Thức ăn":
+      - /url: /thuc-an
+    - text: QUẢN TRỊ
+    - link "Báo cáo quản lý":
+      - /url: /bao-cao
+    - link "Báo cáo thu chi":
+      - /url: /bao-cao-thu-chi
+    - link "Danh mục & Tham số":
+      - /url: /danh-muc
+    - text: TRANG TRẠI
+    - link "Thành viên & quyền":
+      - /url: /thanh-vien
+- banner:
+  - text: Tăng trưởng & BCS
+  - button "BeefCare Local Farm A"
+  - search:
+    - textbox "Tìm hồ sơ bò hoặc mã QR..."
+  - link "Thông báo":
+    - /url: /thong-bao
+  - button "Local Manager, Quản lý": LM Local Manager
+- main:
+  - heading "Tăng trưởng & BCS" [level=1]
+  - paragraph: Theo dõi cân nặng và thể trạng của đàn · nhấn một dòng để ghi cân trong hồ sơ bò
+  - region "Chỉ số tăng trưởng":
+    - paragraph: Cần cân lại
+    - paragraph: 0 bò quá hạn cân (chu kỳ 30 ngày)
+    - paragraph:
+      - text: Đã cân
+      - strong: 10/10
+      - text: con (100%) trong 30 ngày
+    - paragraph: Thể trạng ổn
+    - list:
+      - listitem:
+        - strong: "0"
+        - text: bò BCS dưới 2,5
+      - listitem:
+        - strong: "0"
+        - text: bò ADG dưới TB chuồng
+    - paragraph: ADG TB đàn · 90 ngày
+    - paragraph: —
+    - paragraph: 10 bò · BCS TB —
+  - button "Tất cả"
+  - button "Quá hạn cân (0)"
+  - button "BCS thấp (0)"
+  - button "ADG thấp (0)"
+  - searchbox "Tìm mã hiển thị, số tai"
+  - combobox "Chuồng":
+    - 'option "Chuồng: Tất cả" [selected]'
+    - option "IT sinh sản"
+    - option "IT vỗ béo"
+  - combobox "Nhóm đàn":
+    - 'option "Nhóm đàn: Tất cả" [selected]'
+    - option "Bê"
+    - option "Vỗ béo"
+    - option "Đực giống"
+    - option "Cái sinh sản"
+    - option "Bò tơ"
+    - option "Khác"
+  - combobox "Giai đoạn":
+    - 'option "Giai đoạn: Tất cả" [selected]'
+    - option "Bê chưa cai sữa"
+    - option "Bê cai sữa"
+    - option "Bò tơ"
+    - option "Trưởng thành"
+  - combobox "Kỳ ADG":
+    - 'option "Kỳ ADG: 30 ngày"'
+    - 'option "Kỳ ADG: 90 ngày" [selected]'
+    - 'option "Kỳ ADG: 180 ngày"'
+  - table:
+    - rowgroup:
+      - row "Bò Cân gần nhất Ngày cân ↓ ADG 90 ngày BCS Tình trạng":
+        - columnheader "Bò"
+        - columnheader "Cân gần nhất"
+        - columnheader "Ngày cân ↓":
+          - button "Ngày cân ↓"
+        - columnheader "ADG 90 ngày"
+        - columnheader "BCS"
+        - columnheader "Tình trạng"
+        - columnheader
+    - rowgroup:
+      - row "Mở hồ sơ BC-000001":
+        - cell "BC-000001 Lai Sind · Đực · 18 tháng · IT vỗ béo"
+        - cell "320 kg"
+        - cell "09/12/2026 Hôm nay"
+        - cell "— 1 lần cân trong kỳ"
+        - cell "—"
+        - cell "Bình thường"
+        - cell
+      - row "Mở hồ sơ BC-000002":
+        - cell "BC-000002 Lai Sind · Đực · 18 tháng · IT vỗ béo"
+        - cell "305 kg"
+        - cell "09/12/2026 Hôm nay"
+        - cell "— 1 lần cân trong kỳ"
+        - cell "—"
+        - cell "Bình thường"
+        - cell
+      - row "Mở hồ sơ BC-000003":
+        - cell "BC-000003 Lai Sind · Đực · 18 tháng · IT vỗ béo"
+        - cell "300 kg"
+        - cell "09/12/2026 Hôm nay"
+        - cell "— 1 lần cân trong kỳ"
+        - cell "—"
+        - cell "Bình thường"
+        - cell
+      - row "Mở hồ sơ BC-000004":
+        - cell "BC-000004 Lai Sind · Đực · 18 tháng · IT vỗ béo"
+        - cell "310 kg"
+        - cell "09/12/2026 Hôm nay"
+        - cell "— 1 lần cân trong kỳ"
+        - cell "—"
+        - cell "Bình thường"
+        - cell
+      - row "Mở hồ sơ BC-000005":
+        - cell "BC-000005 Lai Sind · Đực · 18 tháng · IT vỗ béo"
+        - cell "315 kg"
+        - cell "09/12/2026 Hôm nay"
+        - cell "— 1 lần cân trong kỳ"
+        - cell "—"
+        - cell "Bình thường"
+        - cell
+      - row "Mở hồ sơ BC-000006":
+        - cell "BC-000006 Lai Sind · Cái · 30 tháng · IT sinh sản"
+        - cell "360 kg"
+        - cell "09/12/2026 Hôm nay"
+        - cell "— 1 lần cân trong kỳ"
+        - cell "—"
+        - cell "Bình thường"
+        - cell
+      - row "Mở hồ sơ BC-000007":
+        - cell "BC-000007 Lai Sind · Cái · 30 tháng · IT sinh sản"
+        - cell "350 kg"
+        - cell "09/12/2026 Hôm nay"
+        - cell "— 1 lần cân trong kỳ"
+        - cell "—"
+        - cell "Bình thường"
+        - cell
+  - navigation "Phân trang":
+    - text: Hiển thị 1–7 / 10 con
+    - button "Trang trước" [disabled]
+    - button "1"
+    - button "2"
+    - button "Trang sau"

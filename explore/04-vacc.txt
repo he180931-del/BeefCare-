@@ -1,0 +1,75 @@
+- complementary "Thanh điều hướng":
+  - text: BeefCare
+  - navigation:
+    - text: VẬN HÀNH
+    - link "Tổng quan":
+      - /url: /tong-quan
+    - link "Nhắc việc":
+      - /url: /nhac-viec
+    - link "Thông báo trại":
+      - /url: /thong-bao
+    - text: ĐÀN BÒ
+    - link "Đàn bò":
+      - /url: /cattle
+    - link "Nhập đàn":
+      - /url: /herd-entry
+    - link "Chuồng trại":
+      - /url: /pens
+    - link "Xuất đàn":
+      - /url: /herd-exit
+    - text: CHĂM SÓC
+    - link "Cân nặng & thể trạng":
+      - /url: /can-nang
+    - link "Tiêm phòng":
+      - /url: /tiem-phong
+    - link "Sức khỏe & Điều trị":
+      - /url: /suc-khoe
+    - link "Sinh sản":
+      - /url: /sinh-san
+    - link "Thức ăn":
+      - /url: /thuc-an
+    - text: QUẢN TRỊ
+    - link "Báo cáo quản lý":
+      - /url: /bao-cao
+    - link "Báo cáo thu chi":
+      - /url: /bao-cao-thu-chi
+    - link "Danh mục & Tham số":
+      - /url: /danh-muc
+    - text: TRANG TRẠI
+    - link "Thành viên & quyền":
+      - /url: /thanh-vien
+- banner:
+  - text: Tiêm phòng
+  - button "BeefCare Local Farm A"
+  - search:
+    - textbox "Tìm hồ sơ bò hoặc mã QR..."
+  - link "Thông báo":
+    - /url: /thong-bao
+  - button "Local Manager, Quản lý": LM Local Manager
+- main:
+  - heading "Tiêm phòng" [level=1]
+  - paragraph: 0 lịch đang chạy · chọn mũi để ghi nhận hàng loạt
+  - button "Lịch sử tiêm"
+  - button "Quản lý lịch"
+  - button "Ghi nhận tiêm"
+  - paragraph: Chưa có lịch tiêm nào đang chạy
+  - paragraph: Dùng "Quản lý lịch" để tạo lịch tiêm mới.
+  - button "Tất cả (0)"
+  - button "Quá hạn (0)"
+  - button "Đến hạn trong 7 ngày (0)"
+  - button "Đã tiêm (0)"
+  - searchbox "Tìm mã bò, tên bò"
+  - combobox "Chuồng":
+    - 'option "Chuồng: Tất cả" [selected]'
+    - option "IT sinh sản"
+    - option "IT vỗ béo"
+  - combobox "Nhóm đàn":
+    - 'option "Nhóm đàn: Tất cả" [selected]'
+    - option "Bê"
+    - option "Vỗ béo"
+    - option "Đực giống"
+    - option "Bò cái sinh sản"
+    - option "Bò tơ"
+    - option "Khác"
+  - paragraph: Không có mũi nào trong mục này
+  - paragraph: Chọn tab, lịch hoặc bộ lọc khác để xem các mũi còn lại.

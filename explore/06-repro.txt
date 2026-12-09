@@ -1,0 +1,144 @@
+- complementary "Thanh điều hướng":
+  - text: BeefCare
+  - navigation:
+    - text: VẬN HÀNH
+    - link "Tổng quan":
+      - /url: /tong-quan
+    - link "Nhắc việc":
+      - /url: /nhac-viec
+    - link "Thông báo trại":
+      - /url: /thong-bao
+    - text: ĐÀN BÒ
+    - link "Đàn bò":
+      - /url: /cattle
+    - link "Nhập đàn":
+      - /url: /herd-entry
+    - link "Chuồng trại":
+      - /url: /pens
+    - link "Xuất đàn":
+      - /url: /herd-exit
+    - text: CHĂM SÓC
+    - link "Cân nặng & thể trạng":
+      - /url: /can-nang
+    - link "Tiêm phòng":
+      - /url: /tiem-phong
+    - link "Sức khỏe & Điều trị":
+      - /url: /suc-khoe
+    - link "Sinh sản":
+      - /url: /sinh-san
+    - link "Thức ăn":
+      - /url: /thuc-an
+    - text: QUẢN TRỊ
+    - link "Báo cáo quản lý":
+      - /url: /bao-cao
+    - link "Báo cáo thu chi":
+      - /url: /bao-cao-thu-chi
+    - link "Danh mục & Tham số":
+      - /url: /danh-muc
+    - text: TRANG TRẠI
+    - link "Thành viên & quyền":
+      - /url: /thanh-vien
+- banner:
+  - text: Sinh sản
+  - button "BeefCare Local Farm A"
+  - search:
+    - textbox "Tìm hồ sơ bò hoặc mã QR..."
+  - link "Thông báo":
+    - /url: /thong-bao
+  - button "Local Manager, Quản lý": LM Local Manager
+- main:
+  - heading "Sinh sản" [level=1]
+  - paragraph: 5 bò cái đang theo dõi · nhấn một dòng để ghi trong tab Sinh sản của bò
+  - region "Chỉ số sinh sản":
+    - paragraph: Việc cần làm
+    - paragraph: "0"
+    - list:
+      - listitem:
+        - strong: "0"
+        - text: bò động dục – cần phối
+      - listitem:
+        - strong: "0"
+        - text: bò đến hạn khám thai
+      - listitem:
+        - strong: "0"
+        - text: bò sắp đẻ trong 30 ngày
+    - paragraph: Không có bò cần chú ý
+    - list:
+      - listitem:
+        - strong: "0"
+        - text: bò chưa đủ điều kiện phối
+      - listitem:
+        - strong: "0"
+        - text: bò quá hạn thụ thai sau đẻ
+    - paragraph: Đang mang thai
+    - paragraph: "0"
+    - paragraph: 5 bò chờ phối / sau sinh
+  - button "Chờ phối (5)"
+  - button "Động dục – cần phối (0)"
+  - button "Đã phối – chờ khám (0)"
+  - button "Mang thai (0)"
+  - button "Sắp đẻ (0)"
+  - button "Sau sinh (0)"
+  - searchbox "Tìm bò"
+  - combobox "Lọc chuồng":
+    - 'option "Chuồng: Tất cả" [selected]'
+    - 'option "Chuồng: IT-SS"'
+  - combobox "Lọc giống":
+    - 'option "Giống: Tất cả" [selected]'
+    - 'option "Giống: Lai Sind"'
+  - combobox "Lọc điều kiện phối":
+    - 'option "Điều kiện phối: Tất cả" [selected]'
+    - 'option "Điều kiện phối: Đạt"'
+    - 'option "Điều kiện phối: Chưa đạt"'
+  - table:
+    - rowgroup:
+      - row "Bò Trạng thái Điều kiện phối Sự kiện gần nhất Việc cần làm Thời hạn":
+        - columnheader "Bò"
+        - columnheader "Trạng thái"
+        - columnheader "Điều kiện phối"
+        - columnheader "Sự kiện gần nhất"
+        - columnheader "Việc cần làm"
+        - columnheader "Thời hạn"
+        - columnheader
+    - rowgroup:
+      - row "BC-000006 Số tai IT-CW1 · Lai Sind · Chuồng IT-SS Chờ phối từ — Đạt Chưa ghi nhận Cân nhắc phối —":
+        - cell "BC-000006 Số tai IT-CW1 · Lai Sind · Chuồng IT-SS"
+        - cell "Chờ phối từ —"
+        - cell "Đạt"
+        - cell "Chưa ghi nhận"
+        - cell "Cân nhắc phối"
+        - cell "—"
+        - cell
+      - row "BC-000007 Số tai IT-CW2 · Lai Sind · Chuồng IT-SS Chờ phối từ — Đạt Chưa ghi nhận Cân nhắc phối —":
+        - cell "BC-000007 Số tai IT-CW2 · Lai Sind · Chuồng IT-SS"
+        - cell "Chờ phối từ —"
+        - cell "Đạt"
+        - cell "Chưa ghi nhận"
+        - cell "Cân nhắc phối"
+        - cell "—"
+        - cell
+      - row "BC-000008 Số tai IT-CW3 · Lai Sind · Chuồng IT-SS Chờ phối từ — Đạt Chưa ghi nhận Cân nhắc phối —":
+        - cell "BC-000008 Số tai IT-CW3 · Lai Sind · Chuồng IT-SS"
+        - cell "Chờ phối từ —"
+        - cell "Đạt"
+        - cell "Chưa ghi nhận"
+        - cell "Cân nhắc phối"
+        - cell "—"
+        - cell
+      - row "BC-000009 Số tai IT-CW4 · Lai Sind · Chuồng IT-SS Chờ phối từ — Đạt Chưa ghi nhận Cân nhắc phối —":
+        - cell "BC-000009 Số tai IT-CW4 · Lai Sind · Chuồng IT-SS"
+        - cell "Chờ phối từ —"
+        - cell "Đạt"
+        - cell "Chưa ghi nhận"
+        - cell "Cân nhắc phối"
+        - cell "—"
+        - cell
+      - row "BC-000010 Số tai IT-CW5 · Lai Sind · Chuồng IT-SS Chờ phối từ — Đạt Chưa ghi nhận Cân nhắc phối —":
+        - cell "BC-000010 Số tai IT-CW5 · Lai Sind · Chuồng IT-SS"
+        - cell "Chờ phối từ —"
+        - cell "Đạt"
+        - cell "Chưa ghi nhận"
+        - cell "Cân nhắc phối"
+        - cell "—"
+        - cell
+  - paragraph: Điều kiện phối chỉ để tham khảo, không chặn việc ghi phối giống.

@@ -1,0 +1,125 @@
+- complementary "Thanh điều hướng":
+  - text: BeefCare
+  - navigation:
+    - text: VẬN HÀNH
+    - link "Tổng quan":
+      - /url: /tong-quan
+    - link "Nhắc việc":
+      - /url: /nhac-viec
+    - link "Thông báo trại":
+      - /url: /thong-bao
+    - text: ĐÀN BÒ
+    - link "Đàn bò":
+      - /url: /cattle
+    - link "Nhập đàn":
+      - /url: /herd-entry
+    - link "Chuồng trại":
+      - /url: /pens
+    - link "Xuất đàn":
+      - /url: /herd-exit
+    - text: CHĂM SÓC
+    - link "Cân nặng & thể trạng":
+      - /url: /can-nang
+    - link "Tiêm phòng":
+      - /url: /tiem-phong
+    - link "Sức khỏe & Điều trị":
+      - /url: /suc-khoe
+    - link "Sinh sản":
+      - /url: /sinh-san
+    - link "Thức ăn":
+      - /url: /thuc-an
+    - text: QUẢN TRỊ
+    - link "Báo cáo quản lý":
+      - /url: /bao-cao
+    - link "Báo cáo thu chi":
+      - /url: /bao-cao-thu-chi
+    - link "Danh mục & Tham số":
+      - /url: /danh-muc
+    - text: TRANG TRẠI
+    - link "Thành viên & quyền":
+      - /url: /thanh-vien
+- banner:
+  - text: Quản lý lịch tiêm
+  - button "BeefCare Local Farm A"
+  - search:
+    - textbox "Tìm hồ sơ bò hoặc mã QR..."
+  - link "Thông báo":
+    - /url: /thong-bao
+  - button "Local Manager, Quản lý": LM Local Manager
+- main:
+  - heading "Tạo lịch tiêm" [level=1]
+  - button "Lưu lịch"
+  - text: Lịch tiêm
+  - combobox "Lịch tiêm":
+    - option "Chọn lịch tiêm" [selected]
+  - button "Tạo lịch mới"
+  - group:
+    - region "Thông tin lịch":
+      - heading "Thông tin lịch" [level=2]
+      - text: Tên lịch *
+      - textbox "Tên lịch"
+      - text: Vắc-xin (danh mục trại) *
+      - combobox "Vắc-xin (danh mục trại)":
+        - option "Vắc-xin Tụ huyết trùng IT" [selected]
+        - option "Vắc-xin Lở mồm long móng"
+        - option "Vắc-xin Tụ huyết trùng"
+        - option "Vắc-xin Viêm da nổi cục"
+      - text: Ngày tiêm * 09/12/2026
+      - textbox "Chọn ngày": 2026-12-09
+      - text: Số mũi *
+      - textbox "Số mũi": "1"
+      - text: 1 – 10 Cách giữa mũi
+      - textbox "Cách giữa mũi"
+      - text: ngày Nhắc lại sau
+      - textbox "Nhắc lại sau"
+      - text: tháng
+    - region "Nhóm bò áp dụng":
+      - heading "Nhóm bò áp dụng" [level=2]
+      - text: 10 con khớp Chuồng
+      - button "Chuồng": Tất cả
+      - text: Nhóm đàn
+      - button "Nhóm đàn": Tất cả
+      - text: Giai đoạn
+      - button "Giai đoạn": Tất cả
+      - table:
+        - rowgroup:
+          - row "Bò Chuồng Nhóm đàn":
+            - columnheader "Bò"
+            - columnheader "Chuồng"
+            - columnheader "Nhóm đàn"
+            - columnheader
+        - rowgroup:
+          - row "BC-000001 Lai Sind · Đực IT vỗ béo Vỗ béo Bỏ BC-000001 ra":
+            - cell "BC-000001 Lai Sind · Đực"
+            - cell "IT vỗ béo"
+            - cell "Vỗ béo"
+            - cell "Bỏ BC-000001 ra":
+              - button "Bỏ BC-000001 ra": Bỏ ra
+          - row "BC-000002 Lai Sind · Đực IT vỗ béo Vỗ béo Bỏ BC-000002 ra":
+            - cell "BC-000002 Lai Sind · Đực"
+            - cell "IT vỗ béo"
+            - cell "Vỗ béo"
+            - cell "Bỏ BC-000002 ra":
+              - button "Bỏ BC-000002 ra": Bỏ ra
+          - row "BC-000003 Lai Sind · Đực IT vỗ béo Vỗ béo Bỏ BC-000003 ra":
+            - cell "BC-000003 Lai Sind · Đực"
+            - cell "IT vỗ béo"
+            - cell "Vỗ béo"
+            - cell "Bỏ BC-000003 ra":
+              - button "Bỏ BC-000003 ra": Bỏ ra
+      - button "Xem tất cả 10 con →"
+      - button "+ Thêm bò"
+  - region "Vắc-xin tham chiếu":
+    - heading "Vắc-xin tham chiếu" [level=2]
+    - paragraph: Chỉ xem
+    - term: Phòng bệnh
+    - definition: Tụ huyết trùng
+    - term: Liều tham chiếu
+    - definition: 2 ml
+    - term: Đường tiêm
+    - definition: Tiêm dưới da
+    - term: Ngưng sử dụng thịt
+    - definition: 14 ngày
+  - region "Các mũi theo lịch":
+    - heading "Các mũi theo lịch" [level=2]
+    - text: Mũi 1 09/12/2026 · 10 con Dự kiến Thay đổi chỉ áp dụng cho mũi chưa tiêm; bò thêm mới tiêm mũi 1 từ hôm nay.
