@@ -209,6 +209,43 @@ describe('guest authentication pages', () => {
     expect(screen.getByText('owner@beefcare.vn')).toBeInTheDocument()
   })
 
+  it('FE01-INT-02: duplicate email closes consent and offers sign-in with the email filled in', async () => {
+    const user = userEvent.setup()
+    const register = vi.fn().mockRejectedValue(new BackendError(409, { code: 'MSG-FE01-10', message: 'Email exists' }))
+    renderAuth({ ...createMockAuthClient(), register }, '/dang-ky')
+
+    await screen.findByRole('heading', { name: 'Tạo tài khoản chủ trại' })
+    await user.type(screen.getByLabelText('Họ và tên'), 'Nguyễn Văn Trùng')
+    await user.type(screen.getByLabelText('Email'), 'Owner@beefcare.test')
+    await user.type(screen.getByLabelText('Mật khẩu'), 'BeefCare123!')
+    await user.type(screen.getByLabelText('Xác nhận mật khẩu'), 'BeefCare123!')
+    await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Đồng ý và xác nhận' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Email này đã có tài khoản BeefCare')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Quên mật khẩu' })).toBeInTheDocument()
+    await user.click(screen.getAllByRole('link', { name: 'Đăng nhập' })[0])
+
+    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toHaveValue('owner@beefcare.test')
+  })
+
+  it('FE01-INT-28: forgot password starts the 60 s resend countdown right after the first request', async () => {
+    const user = userEvent.setup()
+    const requestPasswordReset = vi.fn().mockResolvedValue(undefined)
+    renderAuth({ ...createMockAuthClient(), requestPasswordReset }, '/quen-mat-khau')
+
+    await user.type(await screen.findByLabelText('Email đăng ký'), 'owner@beefcare.vn')
+    await user.click(screen.getByRole('button', { name: /Gửi liên kết đặt lại/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Kiểm tra email' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Gửi lại liên kết · thử lại sau (59|60)s/ })).toBeDisabled()
+    expect(requestPasswordReset).toHaveBeenCalledTimes(1)
+  })
+
   it('uses the verification resend time returned by the server', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.setSystemTime(new Date('2026-11-08T12:00:00Z'))

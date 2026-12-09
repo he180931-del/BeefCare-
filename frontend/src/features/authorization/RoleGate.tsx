@@ -24,8 +24,15 @@ export function RoleGate({ allow, farmParam, children }: { allow: readonly AppRo
     const state: SelectFarmState = { fromSignIn: true, returnTo: sectionPath(location.pathname, params) }
     return <Navigate to="/chon-trai" replace state={state} />
   }
-  return <Navigate to={homePathFor(role)} replace />
+  // Vai trò nền tảng gõ URL màn hình không thuộc quyền: về trang chủ của vai trò kèm MSG-COM-01 (FE-21 TC-21-0x).
+  return <Navigate to={homePathFor(role)} replace state={isFarmRole(role) ? undefined : ACCESS_DENIED_STATE} />
 }
+
+/** Route state set when RoleGate turns a platform role away; the shell shows MSG-COM-01 for it. */
+export const ACCESS_DENIED_STATE = { accessDenied: true } as const
+export const ACCESS_DENIED_MESSAGE = 'Bạn không có quyền thực hiện thao tác này.'
+export const isAccessDeniedState = (state: unknown): boolean =>
+  typeof state === 'object' && state !== null && (state as { accessDenied?: unknown }).accessDenied === true
 
 /**
  * After sign-in a farm member chooses the farm on Select Farm (UC-FE02-02 trigger; AF4 opens the only one directly),

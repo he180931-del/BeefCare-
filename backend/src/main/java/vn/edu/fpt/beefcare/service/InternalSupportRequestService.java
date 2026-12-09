@@ -164,8 +164,12 @@ public class InternalSupportRequestService {
     }
     private PlatformContext named(InternalRequest ir) {
         PlatformRole role = PlatformRole.valueOf(ir.getTargetRole()); specialistRole(role);
-        PlatformContext ctx = platform.requireRole(role);
-        if (!ctx.user().equals(ir.getRecipient())) throw DomainException.forbidden("MSG-FE20-19"); return ctx;
+        // TC-20-32: a PM or SA who is not the named recipient (another specialist role included) gets MSG-FE20-19;
+        // only a role that can never receive internal requests (CS) gets the generic MSG-COM-01.
+        PlatformContext ctx = platform.requireAnyPlatformRole();
+        if (ctx.role() != PlatformRole.PM && ctx.role() != PlatformRole.SA) throw DomainException.forbidden(MessageCodes.COM_01);
+        if (ctx.role() != role || !ctx.user().equals(ir.getRecipient())) throw DomainException.forbidden("MSG-FE20-19");
+        return ctx;
     }
     private void specialistRole(PlatformRole role) {
         if (role != PlatformRole.PM && role != PlatformRole.SA) throw DomainException.invalid("targetRole");

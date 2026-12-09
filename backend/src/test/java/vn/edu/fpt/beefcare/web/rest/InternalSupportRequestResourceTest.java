@@ -134,6 +134,29 @@ class InternalSupportRequestResourceTest extends DomainTestSupport {
     }
 
     @Test
+    void anotherSpecialistOpeningARequestNotAssignedToThemGetsFe2019WhileCsGetsCom01() throws Exception {
+        Scenario scenario = scenario();
+        AppUser sa = staff(PlatformRole.SA);
+
+        for (AppUser specialist : java.util.List.of(sa, scenario.otherPm())) {
+            mvc.perform(get("/api/platform/internal-requests/{id}", scenario.request().id())
+                    .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(specialist.getEmail()))
+                    .with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MSG-FE20-19"));
+        }
+        mvc.perform(get("/api/platform/internal-requests/{id}", scenario.request().id())
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(scenario.cs().getEmail()))
+                .with(csrf()))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("MSG-COM-01"));
+        mvc.perform(get("/api/platform/internal-requests/{id}", scenario.request().id())
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(scenario.pm().getEmail()))
+                .with(csrf()))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void commandRoutesRequireAuthenticationAndCurrentNamedOrAssignedActor() throws Exception {
         Scenario scenario = scenario();
         String body = mapper.writeValueAsString(new SupportDtos.Complete(

@@ -29,7 +29,8 @@ export function ForgotPasswordPage({ client }: { client: AuthClient }) {
     setBusy(true)
     try {
       await auth.requestPasswordReset(normalizeEmail(email))
-      navigate(AUTH_PATH.resetSent, { replace: true, state: { email: normalizeEmail(email) } })
+      // Backend chỉ cho gửi lại sau 60 s (một phản hồi chung cho mọi email): trang Kiểm tra email đếm ngược ngay từ lần gửi đầu.
+      navigate(AUTH_PATH.resetSent, { replace: true, state: { email: normalizeEmail(email), nextAllowedAt: new Date(Date.now() + 60_000).toISOString() } })
     } catch (reason) { setError(friendlyEmailRequestError(reason)) }
     finally { setBusy(false) }
   }

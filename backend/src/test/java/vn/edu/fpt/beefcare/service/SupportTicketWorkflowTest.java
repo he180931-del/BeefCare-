@@ -219,6 +219,18 @@ class SupportTicketWorkflowTest extends DomainTestSupport {
             .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("MSG-FE20-06"));
     }
 
+    @Test void ownerListCarriesTheLatestResolutionSoAResolvedTicketShowsAwaitingConfirmation() {
+        AppUser owner = owner(null), cs = staff(PlatformRole.CS); SupportDtos.Ticket t = claim(create(owner, null), cs);
+        t = tickets.resolve(t.id(), new SupportDtos.Resolution("Đã hướng dẫn xử lý.", t.version())); Long id = t.id();
+        actAs(owner);
+        SupportDtos.Ticket row = tickets.mine(null, null, null, null, null, 0, 50).items().stream().filter(x -> x.id().equals(id)).findFirst().orElseThrow();
+        assertThat(row.resolutions()).singleElement().satisfies(r -> { assertThat(r.version()).isEqualTo(1); assertThat(r.acknowledged()).isFalse(); });
+        assertThat(row.messages()).isEmpty();
+        tickets.acknowledge(id, new SupportDtos.Acknowledge(1, null, t.version()));
+        row = tickets.mine(null, null, null, null, null, 0, 50).items().stream().filter(x -> x.id().equals(id)).findFirst().orElseThrow();
+        assertThat(row.resolutions()).singleElement().satisfies(r -> assertThat(r.acknowledged()).isTrue());
+    }
+
     @Test void reopeningSupersedesOldAcknowledgmentAndNewResolutionNeedsNewConfirmation() {
         AppUser owner = owner(null), cs = staff(PlatformRole.CS); SupportDtos.Ticket t = claim(create(owner, null), cs);
         t = tickets.resolve(t.id(), new SupportDtos.Resolution("Giải pháp lần 1", t.version()));

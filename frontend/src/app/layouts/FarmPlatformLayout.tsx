@@ -1,6 +1,6 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { type AppRole } from '../../features/authorization'
+import { ACCESS_DENIED_MESSAGE, isAccessDeniedState, type AppRole } from '../../features/authorization'
 import { useIsMobileViewport } from '../../shared/hooks/useIsMobileViewport'
 import { useSession } from '../session/sessionContext'
 
@@ -392,7 +392,7 @@ function FarmPlatformShell({ title, user = 'owner', children }: { title: string;
             <AccountMenu fallbackName={u.name} fallbackInitials={u.initials} fallbackRole={u.role} />
           </header>
           {/* @container: lưới Bento đo theo vùng nội dung sau sidebar (docs/BeefCare-Bento-Grid.md §2), không theo màn hình. */}
-          <main className="@container flex w-full min-w-0 flex-col gap-5 px-4 pb-10 pt-6 sm:px-6 lg:px-8">{children}</main>
+          <main className="@container flex w-full min-w-0 flex-col gap-5 px-4 pb-10 pt-6 sm:px-6 lg:px-8">{isAccessDeniedState(location.state) && <div role="alert" data-code="MSG-COM-01" className="rounded-xl bg-err-bg px-4 py-3 text-[13px] text-err-fg">{ACCESS_DENIED_MESSAGE}</div>}{children}</main>
         </div>
       </div>
     </TopbarTitleContext.Provider>

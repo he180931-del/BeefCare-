@@ -429,8 +429,13 @@ public class SupportTicketCommandService {
     private SupportDtos.Ticket view(SupportTicket t, boolean cs, AppUser actor, boolean detail) {
         boolean assignee = cs && actor.equals(t.getAssignedCs());
         SupportDtos.MessagePage messagePage = detail ? messagePage(t, null, 20, cs) : new SupportDtos.MessagePage(List.of(), null, false);
-        List<SupportDtos.ResolutionView> resolutions = detail ? em.createQuery("select r from TicketResolution r where r.ticket.id=:t order by r.versionNo desc", TicketResolution.class)
-            .setParameter("t", t.getId()).getResultList().stream().map(r -> {
+        // A list row carries only the latest resolution of a RESOLVED ticket, so the Owner list can show
+        // "Chờ bạn xác nhận" (SCR-65 #6) without loading the full detail.
+        boolean withResolutions = detail || "RESOLVED".equals(t.getStatus());
+        var resolutionQuery = em.createQuery("select r from TicketResolution r where r.ticket.id=:t order by r.versionNo desc", TicketResolution.class)
+            .setParameter("t", t.getId());
+        if (!detail) resolutionQuery.setMaxResults(1);
+        List<SupportDtos.ResolutionView> resolutions = withResolutions ? resolutionQuery.getResultList().stream().map(r -> {
                 ResolutionAcknowledgment a = acknowledgment(r);
                 return new SupportDtos.ResolutionView(r.id, r.versionNo, r.content, r.resolvedBy.getFullName(), r.resolvedAt,
                     a != null && "EFFECTIVE".equals(a.status), a == null ? null : a.confirmedAt, a == null ? null : a.comment, a != null && a.reviewedAt != null);
