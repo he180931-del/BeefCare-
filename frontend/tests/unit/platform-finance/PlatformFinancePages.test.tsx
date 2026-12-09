@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -97,6 +97,19 @@ describe('SCR-71/72 thu chi khác', () => {
     await user.click(screen.getByRole('button', { name: 'Xác nhận Hủy bỏ' }))
     expect(await screen.findByText('Khoản thu chi FR-0104 đã được hủy bỏ.')).toBeInTheDocument()
     expect((await financeDemoStore.getRecord('FR-0104')).record.state).toBe('VOID')
+  })
+  it('FE21-INT-18: lý do trống bị chặn ngay trên form (MSG-COM-06), không gửi lệnh Hủy bỏ', async () => {
+    const user = userEvent.setup()
+    const voidSpy = vi.spyOn(financeDemoStore, 'voidRecord')
+    renderAt('/nen-tang/thu-chi')
+    await user.click(await screen.findByRole('button', { name: 'FR-0104' }))
+    await user.click(await screen.findByRole('button', { name: 'Hủy bỏ khoản đã ghi sổ' }))
+    await user.type(document.getElementById('void-reason') as HTMLTextAreaElement, '   ')
+    await user.click(await screen.findByRole('button', { name: 'Xác nhận Hủy bỏ' }))
+    expect(await screen.findByText('Lý do Hủy bỏ là bắt buộc.')).toBeInTheDocument()
+    expect(voidSpy).not.toHaveBeenCalled()
+    expect((await financeDemoStore.getRecord('FR-0104')).record.state).toBe('POSTED')
+    voidSpy.mockRestore()
   })
   it('tạo khoản mới: báo lỗi số tiền, rồi lưu nháp', async () => {
     const user = userEvent.setup()

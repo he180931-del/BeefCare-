@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { BackendError } from '../../../src/shared/api/backendClient'
 import { createSupportApi } from '../../../src/features/platform-support/api/supportApi'
 import { createSupportDemoStore } from '../../../src/features/platform-support/data/supportDemoStore'
 import { CS_ME, PM_QUAN, SA_NAM } from '../../../src/features/platform-support/data/supportMock'
@@ -186,6 +187,22 @@ describe('chế độ backend', () => {
 
     await expect(api.getAssigned(PM_QUAN, 'IR-0081')).rejects.toMatchObject({ code: 'CONFLICT' })
     expect(http.get).not.toHaveBeenCalledWith('/api/platform/internal-requests/0')
+  })
+
+  it('TC-20-32: IR không giao cho mình vẫn tra theo mã để backend trả 403 (MSG-FE20-19), không báo không tồn tại', async () => {
+    const store = createSupportDemoStore()
+    const http = transport()
+    http.get.mockImplementation(async (path: string) => {
+      if (path === '/api/platform/internal-requests') return []
+      if (path === '/api/platform/internal-requests/3201') throw new BackendError(403, { code: 'MSG-FE20-19', message: 'Forbidden' })
+      throw new BackendError(404, { code: 'MSG-COM-08', message: 'Not found' })
+    })
+    const api = createSupportApi({ mode: 'backend', farmId: 1, transport: http, store })
+
+    await expect(api.getAssigned(SA_NAM, 'IR-3201')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(http.get).toHaveBeenCalledWith('/api/platform/internal-requests/3201')
+    await expect(api.getAssigned(SA_NAM, 'IR-9999')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(api.getAssigned(SA_NAM, 'KHONG-PHAI-IR')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('derives the DONE completion actor from immutable history', async () => {

@@ -273,6 +273,28 @@ describe('role navigation', () => {
     expect(screen.getByText(text)).toBeInTheDocument()
   })
 
+  it('TC-21-06: a platform role typing another role\'s URL lands on its home with MSG-COM-01', () => {
+    render(
+      <SessionContext.Provider value={sessionFor('CS')}>
+        <MemoryRouter initialEntries={['/nen-tang/bien-nhan']}>
+          <Routes>
+            <Route path="/nen-tang/bien-nhan" element={<RoleGate allow={['PM']}><div>Biên nhận gói</div></RoleGate>} />
+            <Route path="/nen-tang/ho-tro" element={<Layout title="Hàng đợi hỗ trợ"><div>Trang CS</div></Layout>} />
+          </Routes>
+        </MemoryRouter>
+      </SessionContext.Provider>,
+    )
+    expect(screen.queryByText('Biên nhận gói')).not.toBeInTheDocument()
+    expect(screen.getByText('Trang CS')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Bạn không có quyền thực hiện thao tác này.')
+  })
+
+  it('keeps the plain redirect, without MSG-COM-01, for a farm role', () => {
+    withSession('TECHNICIAN', '/tong-quan', <RoleGate allow={['OWNER', 'MANAGER']}><div>Bí mật</div></RoleGate>)
+    expect(screen.getByText('Trang kỹ thuật viên')).toBeInTheDocument()
+    expect(screen.queryByText('Bạn không có quyền thực hiện thao tác này.')).not.toBeInTheDocument()
+  })
+
   it('does not restrict a screen rendered outside a session', () => {
     render(<MemoryRouter><RoleGate allow={['SA']}><div>Nội dung</div></RoleGate></MemoryRouter>)
     expect(screen.getByText('Nội dung')).toBeInTheDocument()
