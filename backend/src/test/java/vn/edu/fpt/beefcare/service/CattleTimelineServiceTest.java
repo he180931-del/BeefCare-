@@ -173,6 +173,33 @@ class CattleTimelineServiceTest extends DomainTestSupport {
         weighing = weight(cow, TODAY.minusDays(3), "320");
     }
 
+    @Test
+    void purposeChangeCarriesOldAndNewPurposeNames() {
+        AppUser owner = memberWithRole(farm, FarmRole.OWNER);
+        ProductionPurpose from = cow.getPurpose();
+        ProductionPurpose to = purpose(farm, PurposeType.FATTENING);
+        to.setName("Vỗ béo nhanh");
+        CattleProfileChange change = new CattleProfileChange();
+        change.setFarm(farm);
+        change.setCattle(cow);
+        change.setFieldGroup(vn.edu.fpt.beefcare.domain.enumeration.ProfileFieldGroup.PURPOSE);
+        change.setOldValue(from.getId().toString());
+        change.setNewValue(to.getId().toString());
+        change.setEffectiveDate(TODAY);
+        change.setReason("Chuyển sang vỗ béo nhanh");
+        change.setChangedBy(owner);
+        change.setChangedAt(Instant.parse("2026-10-26T03:00:00Z"));
+        save(change);
+        actAs(owner);
+        var event = timeline.timeline(farm.getId(), cow.getId(), "PURPOSE_STAGE", false).stream()
+            .filter(e -> "PROFILE_CHANGE".equals(e.type())).findFirst().orElseThrow();
+        assertThat(event.values())
+            .containsEntry("oldValue", from.getId().toString())
+            .containsEntry("newValue", to.getId().toString())
+            .containsEntry("oldLabel", from.getName())
+            .containsEntry("newLabel", "Vỗ béo nhanh");
+    }
+
     private CattleTimelineService.Event growthEvent() {
         return timeline.timeline(farm.getId(), cow.getId(), "GROWTH", true).stream()
             .filter(e -> "GROWTH_ASSESSMENT".equals(e.type())).findFirst().orElseThrow();

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation } from '../../../shared/hooks/useMutation'
-import { confirmHerdExit, herdExitApi, saveHerdExit } from '../api/index'
+import { confirmHerdExit, discardHerdExitDraft, herdExitApi, saveHerdExit } from '../api/index'
 import type { ExitChecks } from '../api/herdExitBackendApi'
 import type { HerdExit } from '../types'
 
@@ -33,6 +33,7 @@ export function useExitWorkflow<T extends { code: string }>({ baseId, initialSav
   const [checking, setChecking] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [confirmError, setConfirmError] = useState<unknown>(null)
+  const [discardError, setDiscardError] = useState<unknown>(null)
 
   const snapshot = formSnapshot()
   useEffect(() => {
@@ -108,5 +109,21 @@ export function useExitWorkflow<T extends { code: string }>({ baseId, initialSav
     }
   }
 
-  return { savedId, saving, saveError, checks, checksError, checking, confirmed, setConfirmed, confirmError, saveDraftAndLoadChecks, saveDraft, confirm }
+  /** R-13-14 Bỏ nháp: only a saved draft can be discarded; nothing to delete before the first save. */
+  const discardDraft = async () => {
+    const id = savedId
+    if (savingRef.current || !id) return
+    savingRef.current = true
+    setDiscardError(null)
+    try {
+      await discardHerdExitDraft(id, savedRecord.current?.version, savedRecord.current?.backendId)
+      nav('/herd-exit')
+    } catch (error) {
+      setDiscardError(error)
+    } finally {
+      savingRef.current = false
+    }
+  }
+
+  return { savedId, saving, saveError, checks, checksError, checking, confirmed, setConfirmed, confirmError, saveDraftAndLoadChecks, saveDraft, confirm, discardDraft, discardError, setDiscardError }
 }
