@@ -1,0 +1,89 @@
+# TEMPORARY – TuanPQ Report 5.2 integration run (FE-08..FE-12). Delete before merge.
+name: TuanPQ integration (temporary)
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "scripts/tuanpq-it/**"
+      - ".github/workflows/tuanpq-integration.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16.15
+        env:
+          POSTGRES_DB: beefcare
+          POSTGRES_USER: beefcare
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U beefcare" --health-interval 5s --health-timeout 5s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:latest
+        ports: ["1025:1025", "8025:8025"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Local secrets (generated per run, masked)
+        run: |
+          DEV=$(openssl rand -hex 16); LINK=$(openssl rand -hex 32)
+          echo "::add-mask::$DEV"; echo "::add-mask::$LINK"
+          echo "BEEFCARE_DEV_PASSWORD=$DEV" >> "$GITHUB_ENV"
+          echo "BEEFCARE_LINK_SECRET=$LINK" >> "$GITHUB_ENV"
+      - name: Build backend jar
+        working-directory: backend
+        run: >-
+          ./mvnw --batch-mode -q '-Pdev,!webapp' -DskipTests -Dspotless.skip=true -Dmodernizer.skip=true
+          -Dcheckstyle.skip=true -Djacoco.skip=true package
+      - name: Start backend (dev,local → PostgreSQL 16.15, Mailpit)
+        run: |
+          SPRING_PROFILES_ACTIVE=dev,local SPRING_DOCKER_COMPOSE_ENABLED=false \
+          BEEFCARE_DB_URL=jdbc:postgresql://localhost:5432/beefcare BEEFCARE_DB_USERNAME=beefcare BEEFCARE_DB_PASSWORD= \
+          BEEFCARE_LOCAL_RUNTIME_CATTLE_ENABLED=false \
+          nohup java -jar backend/target/beefcare-0.0.1-SNAPSHOT.jar > backend.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8080/management/health > /dev/null && break; sleep 2; done
+          curl -s http://127.0.0.1:8080/management/health; echo
+      - name: Start frontend (Vite, backend mode, proxy /api)
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          nohup npx vite --mode backend --host 127.0.0.1 --port 5173 > ../frontend.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:5173/ > /dev/null && break; sleep 1; done
+      - name: Playwright
+        run: |
+          pip install -q playwright==1.49.1
+          python -m playwright install --with-deps chromium > /dev/null
+      - name: Run TuanPQ integration cases
+        run: python scripts/tuanpq-it/run.py --out evidence --explore
+      - name: Environment
+        if: always()
+        run: |
+          mkdir -p evidence
+          { echo "commit=$(git rev-parse HEAD)"; java -version 2>&1 | head -1; echo "node=$(node --version)";
+            echo "postgres=16.15"; echo "run_utc=$(date -u +%FT%TZ)"; echo "run_local=$(TZ=Asia/Ho_Chi_Minh date +%FT%T%z)"; } > evidence/environment.txt
+          tail -n 300 backend.log | grep -v -i "password\|secret\|token" > evidence/backend-tail.log || true
+      - name: Publish evidence to branch test/tuanpq-integration-evidence
+        if: always()
+        run: |
+          cd evidence
+          git init -q -b evidence && git config user.name "Pham Quoc Tuan" && git config user.email "tuanpqhe181869@fpt.edu.vn"
+          git add -A && git commit -q -m "evidence run ${{ github.run_id }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" evidence:test/tuanpq-integration-evidence
