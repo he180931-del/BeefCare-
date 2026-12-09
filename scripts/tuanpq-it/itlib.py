@@ -100,7 +100,7 @@ class Fixture:
     def summary(self):
         return {'farmA': self.farm, 'farmB': self.farm_b, 'today': self.today.isoformat(), 'run': RUN,
                 'cattle': {k: {'id': v['id'], 'code': v['code'], 'tag': v['tag']} for k, v in self.cattle.items()},
-                'medicine': getattr(self, 'medicine', None), 'vaccines': getattr(self, 'vaccines', None)}
+                'medicine': getattr(self, 'medicine', None), 'vx14': getattr(self, 'vx14', None), 'vaccines': getattr(self, 'vaccines', None)}
 
     def seed(self):
         o = self.owner
@@ -147,6 +147,10 @@ class Fixture:
                                                        'description': 'TuanPQ IT', 'dose': '20 ml', 'route': 'INTRAMUSCULAR',
                                                        'withdrawalDays': 30, 'available': True}, 'it-med-' + RUN)
         self.medicine = {'id': med['id'], 'name': med['name']}
+        vx = o.call('POST', self.root + '/vaccines', {'code': 'IT-VX14', 'name': 'Vắc-xin Tụ huyết trùng IT', 'diseasePrevented': 'Tụ huyết trùng',
+                                                     'manufacturer': 'IT', 'dose': '2 ml', 'route': 'SC', 'withdrawalDays': 14,
+                                                     'boosterInterval': None, 'available': True}, 'it-vx14-' + RUN)
+        self.vx14 = {'id': vx['id'], 'name': vx['name']}
         self.vaccines = {v['code']: {'id': v['id'], 'name': v['name']} for v in rows(o.call('GET', self.root + '/vaccines'), 'items')}
 
     def c(self, key):
@@ -186,13 +190,30 @@ class Ui:
                                   data={'username': USERS[role], 'password': password, 'rememberMe': False})
         if r.status >= 400:
             raise RuntimeError(f'login {role}: HTTP {r.status}')
+        self.net = []
+        page.on('response', self._on_response)
         page.goto(WEB + '/chon-trai')
         page.wait_for_load_state('networkidle')
         if farm_name:
-            page.get_by_text(farm_name, exact=False).first.click()
+            card = page.get_by_role('heading', name=farm_name).locator('xpath=ancestor::*[.//button[normalize-space()="Vào trại"]][1]')
+            card.get_by_role('button', name='Vào trại').first.click()
+            page.wait_for_url(lambda url: '/chon-trai' not in url, timeout=15000)
             page.wait_for_load_state('networkidle')
         self.page = page
         return page
+
+    def _on_response(self, resp):
+        url = resp.url
+        if '/api/' not in url or resp.request.method == 'GET':
+            return
+        entry = {'method': resp.request.method, 'path': url.split('5173', 1)[-1], 'status': resp.status, 'code': None}
+        if resp.status >= 400:
+            try:
+                body = resp.json()
+                entry['code'] = body.get('code') or body.get('messageCode') or body.get('title')
+            except Exception:
+                pass
+        self.net.append(entry)
 
 
 def slug(text):
