@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
+import { useSession } from '../../../app/session/sessionContext'
 import { DateInput, EmptyBlock, ErrorBlock, FilterSelect, LoadingBlock, PageHeader, Pagination, SearchInput, Table, Td, Th } from '../../../shared/ui'
 import { userFacingError } from '../../../shared/api/userFacingError'
+import { useIsMobileViewport } from '../../../shared/hooks/useIsMobileViewport'
 import { SOURCE_LABEL, healthCasePath, profilePath } from '../components/vaccinationParts'
 import { fmtDateTime, fmtMonthYear } from '../domain/vaccinationFormat'
 import { useVaccinationHistory, useVaccinationOptions } from '../hooks/useVaccinationUseCase'
@@ -11,6 +13,9 @@ import type { HistoryRow, VaccinationSource } from '../types'
 const TITLE = 'Lịch sử tiêm phòng'
 
 export default function HistoryPage() {
+  const session = useSession()
+  const isMobile = useIsMobileViewport()
+  const isMobileTechnician = session?.role === 'TECHNICIAN' && isMobile
   const [q, setQ] = useState('')
   const [vaccineId, setVaccine] = useState('')
   const [source, setSource] = useState('')
@@ -28,7 +33,7 @@ export default function HistoryPage() {
   return (
     <Layout title={TITLE}>
       <div className="flex flex-col gap-5">
-        <PageHeader title={TITLE} sub="Mặc định 3 tháng gần nhất" />
+        {!isMobileTechnician && <PageHeader title={TITLE} sub="Mặc định 3 tháng gần nhất" />}
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-full sm:w-[280px]"><SearchInput aria-label="Tìm mã hiển thị, số tai" placeholder="Tìm mã hiển thị, số tai" value={q} onChange={(e) => reset(setQ)(e.target.value)} /></div>
           <FilterSelect aria-label="Vắc-xin" value={vaccineId} onChange={(e) => reset(setVaccine)(e.target.value)}>

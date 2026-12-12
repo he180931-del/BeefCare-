@@ -6,7 +6,10 @@ import {
 } from '../../../shared/ui'
 import { cx } from '../../../shared/ui/cx'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
+import { useSession } from '../../../app/session/sessionContext'
 import { userFacingError } from '../../../shared/api/userFacingError'
+import { useIsMobileViewport } from '../../../shared/hooks/useIsMobileViewport'
+import { useCanRecordCare } from '../../authorization'
 import { useDemoState } from '../../../demo/demoModules'
 import { dayFloat, fmtDate, fmtDec, fmtKg, fmtSignedDec } from '../domain/growthFormat'
 import { FLAG_LABEL, NORMAL_LABEL, NOT_WEIGHED_LABEL } from '../domain/growthLabels'
@@ -49,6 +52,10 @@ const edgeOf = (flags: GrowthHerdFlag[]) => flags.includes('LOW_BCS') ? 'border-
  */
 export default function GrowthHerdPage() {
   const navigate = useNavigate()
+  const session = useSession()
+  const isMobile = useIsMobileViewport()
+  const isMobileTechnician = session?.role === 'TECHNICIAN' && isMobile
+  const canWrite = useCanRecordCare()
   const demo = useDemoState()
   const [q, setQ] = useState('')
   const [penCode, setPen] = useState('')
@@ -75,7 +82,7 @@ export default function GrowthHerdPage() {
   return (
     <Layout title={TITLE}>
       <div className="flex flex-col gap-5 leading-[normal]">
-        <PageHeader title={TITLE} sub="Theo dõi cân nặng và thể trạng của đàn · nhấn một dòng để ghi cân trong hồ sơ bò" />
+        {!isMobileTechnician && <PageHeader title={TITLE} sub={canWrite ? 'Theo dõi cân nặng và thể trạng của đàn · nhấn một dòng để ghi cân trong hồ sơ bò' : 'Theo dõi cân nặng và thể trạng của đàn · nhấn một dòng để xem trong hồ sơ bò'} />}
         <section aria-label="Chỉ số tăng trưởng" className="@container">
           {/* Bento một hàng 5 + 4 + 3 từ 1.024 px (như Sức khỏe); một cột trên điện thoại theo thứ tự đọc. */}
           <div className="grid gap-4 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-12">

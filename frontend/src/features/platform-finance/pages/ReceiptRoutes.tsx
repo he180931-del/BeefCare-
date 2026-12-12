@@ -37,8 +37,8 @@ export default function ReceiptRoutes() {
     if (picked && !data.rows.some((row) => row.code === picked.code)) setPicked(null)
   }, [data, page, picked])
 
-  if (loading && !data) return <Layout title={TITLE}><LoadingBlock /></Layout>
-  if (error || !data) return <Layout title={TITLE}><ErrorBlock message={financeError(error, 'Không tải được biên nhận.')} onRetry={refetch} /></Layout>
+  if (loading && !data) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
+  if (error || !data) return <Layout title={TITLE}><ErrorBlock variant="panel" message={financeError(error, 'Không tải được biên nhận.')} onRetry={refetch} /></Layout>
 
   const current = selectedDetail && data.rows.some((row) => row.code === selectedDetail.code)
     ? selectedDetail
@@ -69,15 +69,15 @@ export default function ReceiptRoutes() {
           <Button onClick={() => navigate(REPORT_BASE)}><Icon name="report-analytics" size={16} /> Mở báo cáo dòng tiền</Button>
         </PageHeader>
         <div className="grid gap-4 md:grid-cols-3">
-          <Metric label={`Biên nhận tháng ${month}`} value={String(data.total)} note={`tính đến ${formatDate(to)}`} />
-          <Metric label={`Tổng thu tháng ${month}`} value={`${formatVnd(data.totalAmount)} đ`} note="theo thời điểm ngân hàng ghi nhận" />
-          <Metric label="Múi giờ tính" value="Giờ Việt Nam" note="Asia/Ho_Chi_Minh" />
+          <Metric surface="panel" label={`Biên nhận tháng ${month}`} value={String(data.total)} note={`tính đến ${formatDate(to)}`} />
+          <Metric surface="panel" label={`Tổng thu tháng ${month}`} value={`${formatVnd(data.totalAmount)} đ`} note="theo thời điểm ngân hàng ghi nhận" />
+          <Metric surface="panel" label="Múi giờ tính" value="Giờ Việt Nam" note="Asia/Ho_Chi_Minh" />
         </div>
-        <Card>{filterBar}</Card>
+        <Card variant="panel">{filterBar}</Card>
         <div className={data.total > 0 ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_436px]' : ''}>
-          <Card title="Danh sách biên nhận">
+          <Card variant="panel" title="Danh sách biên nhận">
             {data.total === 0 ? (
-              <EmptyBlock title="Không có biên nhận phù hợp" sub="Thử xóa bộ lọc để xem dữ liệu được phép." action={<Button onClick={reset}><Icon name="filter-off" size={16} /> Xóa bộ lọc</Button>} />
+              <EmptyBlock variant="panel" title="Không có biên nhận phù hợp" sub="Thử xóa bộ lọc để xem dữ liệu được phép." action={<Button onClick={reset}><Icon name="filter-off" size={16} /> Xóa bộ lọc</Button>} />
             ) : (
               <>
               <Table stack={false}>
@@ -89,7 +89,7 @@ export default function ReceiptRoutes() {
                       tabIndex={0}
                       aria-label={`Mở biên nhận ${r.code}`}
                       aria-selected={r.code === current?.code}
-                      className={`${interactiveRowClass} ${r.code === current?.code ? 'bg-[#eef4ef]' : ''}`}
+                      className={`${interactiveRowClass} ${r.code === current?.code ? 'bg-surface-soft' : ''}`}
                       onClick={(event) => activateTableRow(event, () => openReceipt(r))}
                       onKeyDown={(event) => activateTableRowByKey(event, () => openReceipt(r))}
                     >
@@ -115,7 +115,7 @@ export default function ReceiptRoutes() {
 
 function ReceiptDetail({ receipt: r, onTrace }: { receipt: Receipt; onTrace: () => void }) {
   return (
-    <Card title={<span>{r.code} <span className="block text-[11px] font-normal text-muted">{r.farmName}</span></span>} actions={<Badge tone="outline">Chỉ đọc</Badge>}>
+    <Card variant="panel" title={<span>{r.code} <span className="block text-[11px] font-normal text-muted">{r.farmName}</span></span>} actions={<Badge tone="outline">Chỉ đọc</Badge>}>
       <div className="flex flex-col gap-3">
         <Info cols={2} items={[
           ['Thanh toán', 'Đã thanh toán'],

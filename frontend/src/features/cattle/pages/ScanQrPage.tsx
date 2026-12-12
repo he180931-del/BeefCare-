@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import TechnicianLayout from '../../../app/layouts/TechnicianLayout'
-import { Button, Icon, inputCls, Note, QrCamera } from '../../../shared/ui'
+import { Button, Icon, inputCls, Note, PageHeader, Panel, QrCamera } from '../../../shared/ui'
 import { cattleError } from '../api/cattleError'
 import { enterFarm } from '../../farm-workspace'
 import { scanCode, scanSampleNotice, type ScanOutcome } from '../api/scanApi'
 import { Chip, chipIcon } from '../components/parts'
 import { scanImage } from '../domain/scanImage'
 import { useSession } from '../../../app/session/sessionContext'
+import { useIsMobileViewport } from '../../../shared/hooks/useIsMobileViewport'
 
 type Phase = { kind: 'idle' } | { kind: 'busy' } | ScanOutcome
 
@@ -21,8 +22,11 @@ const cattlePath = (code: string, technician: boolean) => `${technician ? '/kt/d
 
 export default function ScanQrPage() {
   const nav = useNavigate()
-  const technician = useLocation().pathname.startsWith('/kt')
-  const farms = useSession()?.farms
+  const isKtPath = useLocation().pathname.startsWith('/kt')
+  const session = useSession()
+  const isMobile = useIsMobileViewport()
+  const useMobileShell = isKtPath || (session?.role === 'TECHNICIAN' && isMobile)
+  const farms = session?.farms
   const [code, setCode] = useState('')
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [camera, setCamera] = useState(false)
@@ -50,7 +54,7 @@ export default function ScanQrPage() {
       const result = await scanCode(value)
       setPhase(result ?? { kind: 'idle' })
       if (resume && result?.kind === 'found' && !result.replaced) {
-        nav(cattlePath(result.cow.code, technician), { replace: true })
+        nav(cattlePath(result.cow.code, isKtPath), { replace: true })
       }
     } catch (failure) {
       setPhase({ kind: 'idle' })
@@ -58,7 +62,7 @@ export default function ScanQrPage() {
     } finally {
       busy.current = false
     }
-  }, [nav, technician])
+  }, [isKtPath, nav])
 
   useEffect(() => {
     const value = resumeCode.current
@@ -91,11 +95,11 @@ export default function ScanQrPage() {
   const reset = () => { setCode(''); setPhase({ kind: 'idle' }); setError('') }
   const loading = phase.kind === 'busy' || switching
 
-  const body = (
-    <div className="mx-auto flex w-full max-w-[430px] flex-col gap-3 leading-[normal]">
+  const controls = (
+    <>
       {scanSampleNotice && <Note tone="warn">{scanSampleNotice}</Note>}
       {camera && <QrCamera onCode={(value) => void lookup(() => value)} />}
-      <div className="flex flex-wrap gap-2">
+      <div className={useMobileShell ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap gap-2'}>
         <Button type="button" size="bento" disabled={loading} onClick={() => { setError(''); setCamera(!camera) }}><Icon name="scan" />{camera ? 'Tắt camera' : 'Bật camera'}</Button>
         <Button type="button" size="bento" disabled={loading} onClick={() => fileInput.current?.click()}><Icon name="upload" />Quét từ ảnh</Button>
         <input ref={fileInput} type="file" className="sr-only" tabIndex={-1} aria-label="Chọn ảnh chứa mã QR" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => {
@@ -124,13 +128,38 @@ export default function ScanQrPage() {
           </div>
         </div>
       )}
-      {phase.kind === 'found' && <Found outcome={phase} onOpen={(c) => nav(cattlePath(c, technician))} onReset={reset} />}
-    </div>
+    </>
   )
+  const foundCard = phase.kind === 'found' ? <Found outcome={phase} onOpen={(c) => nav(cattlePath(c, isKtPath))} onReset={reset} /> : null
 
-  return technician
-    ? <TechnicianLayout title="Quét thẻ tai QR" back>{body}</TechnicianLayout>
-    : <Layout title="Quét QR"><div className="flex flex-col gap-4">{body}</div></Layout>
+  return useMobileShell
+    ? (
+      <TechnicianLayout title="Quét thẻ tai QR" back>
+        <div className="mx-auto flex w-full max-w-[430px] flex-col gap-3 leading-[normal]">
+          {controls}
+          {foundCard}
+        </div>
+      </TechnicianLayout>
+    )
+    : (
+      <Layout title="Quét QR">
+        <div className="flex flex-col gap-5 leading-[normal]">
+          <PageHeader title="Quét thẻ tai QR" sub="Quét bằng camera, tải ảnh chứa mã QR hoặc nhập mã thủ công để mở nhanh hồ sơ bò." />
+          <div className="grid grid-cols-1 items-start gap-4 @min-[768px]:grid-cols-12 @min-[1024px]:gap-6">
+            <Panel title="Quét hoặc nhập mã" className="@min-[768px]:col-span-7">
+              {controls}
+            </Panel>
+            <div className="min-w-0 @min-[768px]:col-span-5">
+              {foundCard ?? (
+                <Panel title="Kết quả tra cứu" sub="Thông tin nhận diện bò sẽ hiển thị tại đây sau khi quét hoặc tra mã.">
+                  <p className="m-0 text-xs text-muted">Hỗ trợ mã hiển thị (ví dụ BC-000001), số thẻ tai hoặc mã thẻ QR đã cấp cho bò trong trại.</p>
+                </Panel>
+              )}
+            </div>
+          </div>
+        </div>
+      </Layout>
+    )
 }
 
 function Found({ outcome, onOpen, onReset }: { outcome: Extract<ScanOutcome, { kind: 'found' }>; onOpen: (code: string) => void; onReset: () => void }) {
@@ -140,7 +169,7 @@ function Found({ outcome, onOpen, onReset }: { outcome: Extract<ScanOutcome, { k
     // Bento (Figma Tab 16/18 ⑤b): thẻ kết quả bo 16 px, nút chạm cao 44 px.
     <div className="flex flex-col gap-2.5 rounded-2xl border border-field bg-white p-4">
       <div className="text-[11px] font-semibold text-brand">Đã nhận diện</div>
-      <div className="text-base font-semibold text-[#212121]">{cow.code}{cow.name ? ` · “${cow.name}”` : ''}</div>
+      <div className="text-base font-semibold text-ink-strong">{cow.code}{cow.name ? ` · “${cow.name}”` : ''}</div>
       <div className="text-xs text-muted">{[cow.tag ? `Số tai ${cow.tag}` : 'Gắn tai sau', cow.breed, cow.sex, cow.ageLong, cow.barn && `Chuồng ${cow.barn}`].filter(Boolean).join(' · ')}</div>
       <div className="flex flex-wrap gap-1.5">
         {active ? <Chip tone="ok" icon="circle-check">Đang nuôi</Chip> : <Chip tone={cow.status === 'VOIDED' ? 'err' : 'grey'}>{cow.status === 'VOIDED' ? 'Nhập nhầm – đã hủy' : cow.exitStatusLabel ?? (cow.status === 'EXIT_PENDING' ? 'Chờ xuất đàn' : 'Đã xuất đàn')}</Chip>}

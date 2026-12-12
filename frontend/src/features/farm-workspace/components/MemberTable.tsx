@@ -17,7 +17,7 @@ export function MemberTable({ members, owner, timeZone, dir, onSort, onChange, e
   return (
     <Table variant="panel" narrow>
       <thead><tr>
-        <Th aria-sort={dir === 'asc' ? 'ascending' : 'descending'}><button type="button" className="inline-flex min-h-6 cursor-pointer items-center gap-1" onClick={onSort}>Thành viên <span aria-hidden="true">{dir === 'asc' ? '↑' : '↓'}</span></button></Th>
+        <Th aria-sort={dir === 'asc' ? 'ascending' : 'descending'}><button type="button" className="inline-flex min-h-8 cursor-pointer items-center gap-1" onClick={onSort}>Thành viên <span aria-hidden="true">{dir === 'asc' ? '↑' : '↓'}</span></button></Th>
         <Th>Vai trò</Th><Th>Trạng thái</Th><Th>Tham gia</Th>{owner && <Th>Thao tác</Th>}
       </tr></thead>
       <tbody>

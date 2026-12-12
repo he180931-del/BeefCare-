@@ -29,7 +29,8 @@ export function ForgotPasswordPage({ client }: { client: AuthClient }) {
     setBusy(true)
     try {
       await auth.requestPasswordReset(normalizeEmail(email))
-      navigate(AUTH_PATH.resetSent, { replace: true, state: { email: normalizeEmail(email) } })
+      // Backend chỉ cho gửi lại sau 60 s (một phản hồi chung cho mọi email): trang Kiểm tra email đếm ngược ngay từ lần gửi đầu.
+      navigate(AUTH_PATH.resetSent, { replace: true, state: { email: normalizeEmail(email), nextAllowedAt: new Date(Date.now() + 60_000).toISOString() } })
     } catch (reason) { setError(friendlyEmailRequestError(reason)) }
     finally { setBusy(false) }
   }
@@ -111,7 +112,7 @@ export function ResetPasswordPage({ client }: { client: AuthClient }) {
     } finally { setBusy(false) }
   }
 
-  if (checking) return <AuthShell align="start" title="Đặt mật khẩu mới" description="Đang kiểm tra liên kết đặt lại mật khẩu…"><div className="animate-pulse rounded-xl bg-[#eef4ef] p-8 text-center text-sm text-subtle">Đang xác minh liên kết</div></AuthShell>
+  if (checking) return <AuthShell align="start" title="Đặt mật khẩu mới" description="Đang kiểm tra liên kết đặt lại mật khẩu…"><div className="animate-pulse motion-reduce:animate-none rounded-xl bg-surface-soft p-8 text-center text-sm text-subtle">Đang xác minh liên kết</div></AuthShell>
   if (checkError) return <AuthShell align="start" title="Chưa kiểm tra được liên kết" description="Kết nối máy chủ đang gặp sự cố." alert={<Alert>{checkError}</Alert>} footer={backToSignIn}><button type="button" className={primaryButtonClass} onClick={() => void checkLink()}>Thử lại</button></AuthShell>
   if (!validation?.valid) return <InvalidLinkPage email={initialEmail} />
 

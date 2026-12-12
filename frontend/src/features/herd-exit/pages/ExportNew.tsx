@@ -2,7 +2,7 @@ import { MoneyInput } from '../../../shared/ui'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
-import { Badge, Button, Checkbox, DateInput, Field, Icon, inputCls, Note, QrCamera, Radio, SearchSelect, Segmented, Select, Table, Td, Th } from '../../../shared/ui'
+import { Badge, Button, Checkbox, DateInput, Field, Icon, inputCls, Modal, ModalButton, ModalFooter, Note, QrCamera, Radio, SearchSelect, Segmented, Select, Table, Td, Th } from '../../../shared/ui'
 import { AttachmentList, FileDropzone } from '../../../shared/ui'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { PAY_METHODS } from '../constants/exitOptions'
@@ -243,7 +243,7 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
       return false
     },
   })
-  const { savedId, saving, saveError, checks, checksError, checking, confirmed, setConfirmed, confirmError, saveDraftAndLoadChecks, saveDraft, confirm } = workflow
+  const { savedId, saving, saveError, checks, checksError, checking, confirmed, setConfirmed, confirmError, saveDraftAndLoadChecks, saveDraft, confirm, discardDraft, discardError, setDiscardError } = workflow
   const { checkRows, checksReady } = useExitComposition({ checks, checksError, checking, displayError })
 
   return (
@@ -363,7 +363,7 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
                           value={c.weight || ''}
                           onChange={(e) => patch(c.code, { weight: Number(e.target.value.replace(/\D/g, '')) || 0, estimated: false })}
                           placeholder="0"
-                          className="h-8 w-[7ch] rounded-lg border border-field bg-white px-2 text-right text-xs outline-none focus:border-brand"
+                          className="h-8 w-[7ch] rounded-lg border border-field bg-white px-2 text-right text-xs focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
                         />
                         {' kg'}{c.estimated && ' UT'}
                       </Td>
@@ -375,7 +375,7 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
                           <Td className={TH}>{money(amount(c))}</Td>
                         </>
                       )}
-                      <Td className={TH}>{recentQrCodes.has(c.code) && <Badge tone="ok">Vừa quét</Badge>}{blocked ? <Badge tone="err">Ngưng GM → {dmy(c.withdrawalUntil)}</Badge> : <Badge tone="ok" icon="circle-check">OK</Badge>}</Td>
+                      <Td className={TH}>{recentQrCodes.has(c.code) && <Badge tone="ok">Vừa quét</Badge>}{blocked ? <Badge tone="err">Ngưng giết mổ đến {dmy(c.withdrawalUntil)}</Badge> : <Badge tone="ok" icon="circle-check">OK</Badge>}</Td>
                       <Td className={cx(TH, 'relative')}>
                         <button type="button" className="cursor-pointer px-1 text-muted" onClick={() => setMenu(menu === c.code ? null : c.code)}>⋯</button>
                         {menu === c.code && (
@@ -421,15 +421,15 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
             {needsBuyer && (
               <Box title="4. Thanh toán" gap="gap-3">
                 <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                  <div><div className="mb-[3px] text-[11px] text-faint">Tiền bò</div><div className="text-[13px] font-medium">{money(cowsMoney)} đ</div></div>
-                  <div><div className="mb-[3px] text-[11px] text-faint">Tổng phải thu</div><div className="text-[13px] font-medium">{money(receivable)} đ</div></div>
+                  <div><div className="mb-[3px] text-[11px] text-muted">Tiền bò</div><div className="text-[13px] font-medium">{money(cowsMoney)} đ</div></div>
+                  <div><div className="mb-[3px] text-[11px] text-muted">Tổng phải thu</div><div className="text-[13px] font-medium">{money(receivable)} đ</div></div>
                 </div>
                 <div className="grid grid-cols-2 gap-3.5">
                   <Field label="Khấu trừ (hao hụt, môi giới)"><MoneyInput value={deduction} onChange={setDeduction} suffix="đ" formatWhileTyping />{deductionInvalid && <span className="text-[11px] text-err-fg">Khấu trừ phải từ 0 đến tiền bò.</span>}</Field>
                   <Field label="Đã thu (đặt cọc)"><MoneyInput value={collected} onChange={setCollected} suffix="đ" formatWhileTyping />{collectedInvalid && <span className="text-[11px] text-err-fg">Đã thu không được vượt tổng phải thu.</span>}</Field>
                 </div>
                 <div>
-                  <div className="mb-[3px] text-[11px] text-faint">Còn phải thu</div>
+                  <div className="mb-[3px] text-[11px] text-muted">Còn phải thu</div>
                   <div className="text-[13px] font-semibold text-warn-fg">{money(remaining)} đ</div>
                 </div>
                 <div className="grid grid-cols-2 gap-3.5">
@@ -468,6 +468,7 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
               {checksReady ? `Xác nhận xuất ${picked.length} con` : 'Lưu và kiểm tra trước khi xác nhận'}
             </Button>
             <Button block disabled={saving} onClick={saveDraft}>Lưu nháp phiếu</Button>
+            {savedId && <Button variant="danger" block disabled={saving} onClick={() => { setDiscardError(null); openModal('discard') }}>Bỏ nháp</Button>}
             <Button variant="link" block onClick={() => nav('/herd-exit')}>Hủy</Button>
             <p className="m-0 text-[11px] text-muted">
               Khi xác nhận, mỗi con: chuyển ĐÃ XUẤT, đóng phân chuồng, hủy mũi tiêm / nhắc việc sau ngày xuất, đóng ca bệnh và thai đang mở (GBR-35). Hồ sơ chỉ còn xem.
@@ -476,6 +477,17 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
         </div>
       </div>
 
+
+      {m === 'discard' && savedId && (
+        <Modal width={480} title={`Bỏ nháp ${savedId}?`} onClose={closeModal}>
+          <p className="m-0 text-[13px]">Phiếu nháp sẽ bị xóa. Các con bò trên phiếu chưa có hiệu lực xuất và có thể chọn cho phiếu khác.</p>
+          {Boolean(discardError) && <Note tone="err">{displayError(discardError)}</Note>}
+          <ModalFooter>
+            <ModalButton onClick={closeModal}>Giữ phiếu nháp</ModalButton>
+            <ModalButton variant="danger" disabled={saving} onClick={() => { void discardDraft() }}>Bỏ nháp phiếu</ModalButton>
+          </ModalFooter>
+        </Modal>
+      )}
 
       {m === 'pick' && (
         <PickModal id={id} herdExits={exports} candidates={selectableCattle} picked={picked} setPicked={(rows) => setPicked(rows)} onClose={closeModal} blockedMessage={findBlockingVoucher} />

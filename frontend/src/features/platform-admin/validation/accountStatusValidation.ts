@@ -1,5 +1,5 @@
 /**
- * Field-level validation for the account and platform-access dialogs.
+ * Field-level validation for the account status dialog (UC-FE03-08, D32).
  *
  * The permission/state checks remain in `domain/platformRules`; this module
  * only validates the free-form reason supplied by the operator.

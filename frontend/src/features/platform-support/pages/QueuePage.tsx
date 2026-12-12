@@ -29,9 +29,9 @@ export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTa
   const { claim: claimCommand } = useSupportCommands()
   const patch = (next: Partial<QueueFilters>) => setFilters((f) => ({ ...f, page: 1, ...next }))
 
-  if (demo === 'load-error') return <Layout title={TITLE}><ErrorBlock message="Không tải được hàng đợi hỗ trợ." onRetry={refetch} /></Layout>
-  if (loading && !data) return <Layout title={TITLE}><LoadingBlock /></Layout>
-  if (error || !data) return <Layout title={TITLE}><ErrorBlock message={errText(error, 'Không tải được hàng đợi hỗ trợ.')} onRetry={refetch} /></Layout>
+  if (demo === 'load-error') return <Layout title={TITLE}><ErrorBlock variant="panel" message="Không tải được hàng đợi hỗ trợ." onRetry={refetch} /></Layout>
+  if (loading && !data) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
+  if (error || !data) return <Layout title={TITLE}><ErrorBlock variant="panel" message={errText(error, 'Không tải được hàng đợi hỗ trợ.')} onRetry={refetch} /></Layout>
 
   const claim = async (code: string, expectedVersion: number, reason?: string) => {
     try {
@@ -56,13 +56,13 @@ export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTa
       <div className="flex flex-col gap-4">
         <PageHeader title={TITLE} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric label="Chưa có người nhận" value={counts.unassigned} note={`${counts.unassignedHigh} ưu tiên cao`} warn />
-          <Metric label="Yêu cầu của tôi" value={counts.mine} note={`${me.name} đang phụ trách`} />
-          <Metric label="Chờ khách phản hồi" value={counts.waiting} note="Tự nhắc sau 48 giờ" />
-          <Metric label="Đã giải quyết – chờ xác nhận" value={counts.resolved} note="Chủ trại xác nhận để đóng" />
+          <Metric surface="panel" tone={counts.unassigned > 0 ? 'warn' : 'default'} label="Chưa có người nhận" value={counts.unassigned} note={`${counts.unassignedHigh} ưu tiên cao`} warn={counts.unassigned > 0} />
+          <Metric surface="panel" label="Yêu cầu của tôi" value={counts.mine} note={`${me.name} đang phụ trách`} />
+          <Metric surface="panel" label="Chờ khách phản hồi" value={counts.waiting} note="Tự nhắc sau 48 giờ" />
+          <Metric surface="panel" label="Đã giải quyết – chờ xác nhận" value={counts.resolved} note="Chủ trại xác nhận để đóng" />
         </div>
         <div role="region" aria-label="Bộ lọc hàng đợi" className="flex flex-nowrap items-end gap-2">
-          <div className="flex min-w-0 flex-[1.35] flex-col gap-1">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor="queue-search" className="text-[11px] font-medium text-ink">Tìm kiếm</label>
             <SearchInput id="queue-search" className="w-full [&>input]:placeholder:text-[11px]" aria-label="Tìm kiếm" placeholder="Tên khách, mã yêu cầu…" value={filters.q ?? ''} onChange={(e) => patch({ q: e.target.value })} />
           </div>
@@ -97,9 +97,9 @@ export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTa
           </div>
         </div>
         <div><Segmented options={tabs} value={filters.tab ?? 'all'} onChange={(v) => patch({ tab: v as QueueTab })} /></div>
-        <Card>
+        <Card variant="panel">
           {data.items.length === 0 || demo === 'empty' ? (
-            <EmptyBlock title="Không có yêu cầu phù hợp" sub="Thử đổi bộ lọc hoặc tab khác." />
+            <EmptyBlock variant="panel" title="Không có yêu cầu phù hợp" sub="Thử đổi bộ lọc hoặc tab khác." />
           ) : (
             <Table wide>
               <thead>

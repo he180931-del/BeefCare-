@@ -68,7 +68,7 @@ export function ScopeTable({ scopes, onFarm, page = 1, onPageChange = () => {}, 
   const filtered = farmRows.filter((s) => matchScope(s, applied)).sort(applied.sort ? SCOPE_SORT[applied.sort] : () => 0)
   const pageData = paginateReportRows(filtered, page, REPORT_SCOPE_PAGE_SIZE)
   return (
-    <Card title="Dòng tiền theo trại">
+    <Card variant="panel" title="Dòng tiền theo trại">
       <form role="search" className="mb-3 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); setApplied(draft); onPageChange(1) }}>
         <SearchInput className="min-w-[180px] flex-1 [&_input]:!h-[38px] [&_input]:!rounded-md [&_input]:!py-0 [&_input]:!text-xs" aria-label="Tìm trại" placeholder="Tên trại…" value={draft.q} onChange={(e) => setDraft((d) => ({ ...d, q: e.target.value }))} />
         <div className="w-[160px]"><FilterSelect aria-label="Dòng tiền ròng" value={draft.net} onChange={(e) => setDraft((d) => ({ ...d, net: e.target.value as ScopeFilter['net'] }))}><option value="">Mọi mức ròng</option><option value="POSITIVE">Ròng dương</option><option value="NEGATIVE">Ròng âm</option><option value="NONE">Không phát sinh</option></FilterSelect></div>

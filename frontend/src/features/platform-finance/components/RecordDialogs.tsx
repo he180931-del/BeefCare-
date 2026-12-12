@@ -8,6 +8,9 @@ import { categoryLabel, formatDate, formatDateTime, formatVnd, TYPE_LABEL } from
 import type { FinanceRecord } from '../types'
 import { FINANCE_BASE, RoField } from './common'
 
+/** MSG-COM-06 cho ô Lý do Hủy bỏ (UC-FE21-05). */
+const VOID_REASON_REQUIRED = 'Lý do Hủy bỏ là bắt buộc.'
+
 const scopeText = (r: FinanceRecord) => (r.scope === 'GENERAL' ? 'Chung nền tảng' : r.farmName)
 const summaryText = (r: FinanceRecord) => `${TYPE_LABEL[r.type]} · ${categoryLabel(r.category)} · ${formatVnd(r.amountVnd)} VND`
 const sourceText = (r: FinanceRecord) => `${r.documentNumber || 'Không có số chứng từ'} · ${r.sourceType === 'BANK' ? 'Nguồn ngân hàng' : 'Nguồn thủ công'}`
@@ -74,12 +77,13 @@ export function RecordDialogs({ code, onChanged }: { code: string | null; onChan
   }
 
   if (m === 'huy') {
-    const submit = () => run(async () => {
+    // MSG-COM-06: lý do Hủy bỏ bắt buộc, chặn ngay trên form, không gửi lệnh.
+    const submit = () => reason.trim() ? run(async () => {
       await useCases.voidRecord(r.recordCode, r.version, reason)
       setReason('')
       onChanged(); refetch()
       navigate(`${FINANCE_BASE}/${r.recordCode}?m=xem`, { state: { flash: { tone: 'ok', text: `Khoản thu chi ${r.recordCode} đã được hủy bỏ.` } } })
-    })
+    }) : setError(VOID_REASON_REQUIRED)
     return (
       <Modal title={`Hủy bỏ khoản ${r.recordCode}`} width={640} onClose={close}>
         <div className="flex flex-col gap-3">

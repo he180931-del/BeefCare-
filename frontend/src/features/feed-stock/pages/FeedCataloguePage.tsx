@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
-import { Badge, Button, Card, Field, Icon, inputCls, Modal, ModalButton, ModalFooter, Note, PageHeader, Radio, Segmented, Select, Table, Td, Textarea, Th } from '../../../shared/ui'
+import { activateTableRow, activateTableRowByKey, Badge, Button, Card, Field, Icon, inputCls, interactiveRowClass, Modal, ModalButton, ModalFooter, Note, PageHeader, Radio, Segmented, Select, Table, Td, Textarea, Th } from '../../../shared/ui'
 import { userFacingError } from '../../../shared/api/userFacingError'
 import FeedManagementTabs from '../components/FeedManagementTabs'
 import { FEED_GROUP_LABELS, feedGroupLabel, formatNumber } from '../domain/feedLabels'
@@ -151,7 +151,14 @@ export default function FeedCataloguePage() {
                   const cost = averageCost(item, stock.find((row) => row.feedItemId === item.id))
                   const active = selected?.id === item.id
                   return (
-                    <tr key={item.id} aria-selected={active} onClick={() => select(item)} className={`cursor-pointer hover:bg-page ${active ? 'bg-[#eef4ef]' : ''}`}>
+                    <tr
+                      key={item.id}
+                      tabIndex={0}
+                      aria-selected={active}
+                      onClick={(event) => activateTableRow(event, () => select(item))}
+                      onKeyDown={(event) => activateTableRowByKey(event, () => select(item))}
+                      className={`${interactiveRowClass} ${active ? 'bg-surface-soft' : ''}`}
+                    >
                       <Td className="whitespace-nowrap font-semibold text-brand">{item.code}</Td>
                       <Td className="min-w-[110px]">{item.name}</Td>
                       <Td className="whitespace-nowrap">{feedGroupLabel(item.group)}</Td>

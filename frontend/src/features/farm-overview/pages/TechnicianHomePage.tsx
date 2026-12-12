@@ -21,7 +21,7 @@ const darkCard = 'flex flex-col gap-2.5 rounded-2xl border border-brand-dark bg-
 // -my/py mở vùng chạm của liên kết lên ~40 px mà không đổi chiều cao khối (§3).
 const cardHead = (title: string, to: string, link: string, dark = false) => (
   <div className="flex items-center justify-between gap-2">
-    <h2 className={`m-0 text-sm font-semibold ${dark ? 'text-white' : 'text-[#212121]'}`}>{title}</h2>
+    <h2 className={`m-0 text-sm font-semibold ${dark ? 'text-white' : 'text-ink-strong'}`}>{title}</h2>
     <Link to={to} className={`-my-3 py-3 text-[11px] font-semibold no-underline ${dark ? 'text-white' : 'text-brand'}`}>{link}</Link>
   </div>
 )
@@ -56,22 +56,31 @@ export default function TechnicianHomePage() {
 
   return (
     <TechnicianLayout title={`Chào ${given}`} sub={sub} hero>
-      <Button variant="primary" block onClick={() => navigate('/kt/quet-qr')}><Icon name="qrcode" size={16} /> Quét thẻ tai QR</Button>
+      <Button variant="primary" size="bento" block onClick={() => navigate('/kt/quet-qr')}><Icon name="qrcode" size={16} /> Quét thẻ tai QR</Button>
       <form onSubmit={open}>
         <Field label="Mở hồ sơ bò" id="open-cattle">
-          <input id="open-cattle" className={inputCls} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Nhập mã bò hoặc số thẻ tai" enterKeyHint="go" />
+          <div className="flex gap-2">
+            <input id="open-cattle" className={`${inputCls} min-w-0 flex-1`} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Nhập mã bò hoặc số thẻ tai" enterKeyHint="go" />
+            <Button type="submit" size="bento" disabled={!code.trim()}>Mở</Button>
+          </div>
         </Field>
       </form>
-      <section className={card} aria-label="Tra cứu trại">
-        {cardHead('Chuồng trại', '/pens', 'Xem chuồng')}
-        {cardHead('Danh mục trại', '/danh-muc', 'Xem danh mục')}
+      <section className={`${card} gap-0 divide-y divide-field py-2`} aria-label="Tra cứu trại">
+        <Link to="/pens" className="flex min-h-11 items-center justify-between gap-2 text-sm font-semibold text-ink-strong no-underline">
+          <span>Chuồng trại</span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand">Xem chuồng<Icon name="chevron-right" size={15} /></span>
+        </Link>
+        <Link to="/danh-muc" className="flex min-h-11 items-center justify-between gap-2 text-sm font-semibold text-ink-strong no-underline">
+          <span>Danh mục trại</span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand">Xem danh mục<Icon name="chevron-right" size={15} /></span>
+        </Link>
       </section>
 
       <section className={card} aria-label="Thông báo mới">
         {cardHead('Thông báo mới', '/kt/thong-bao', 'Xem tất cả')}
         {unread.data?.length ? unread.data.map((a) => (
           <Link key={a.id} to={`/kt/thong-bao/${a.id}`} className="flex flex-col gap-0.5 text-inherit no-underline">
-            <span className="text-[13px] font-semibold text-[#212121]">{a.title}</span>
+            <span className="text-[13px] font-semibold text-ink-strong">{a.title}</span>
             <span className="text-[11px] text-muted">{`${a.authorName} · ${a.publishedLabel}`}</span>
           </Link>
         )) : <p className="m-0 text-xs text-muted">{unread.error ? 'Không tải được thông báo.' : 'Không có thông báo mới.'}</p>}
@@ -84,7 +93,7 @@ export default function TechnicianHomePage() {
 
       <section className={card} aria-label="Khẩu phần hôm nay">
         {cardHead('Khẩu phần hôm nay', '/kt/thuc-an', 'Xem khẩu phần')}
-        <p className="m-0 text-xs text-[#212121]">{unrecordedFeedings ? `${unrecordedFeedings} bữa ăn chưa ghi` : 'Không có bữa ăn chưa ghi.'}</p>
+        <p className="m-0 text-xs text-ink-strong">{unrecordedFeedings ? `${unrecordedFeedings} bữa ăn chưa ghi` : 'Không có bữa ăn chưa ghi.'}</p>
       </section>
     </TechnicianLayout>
   )

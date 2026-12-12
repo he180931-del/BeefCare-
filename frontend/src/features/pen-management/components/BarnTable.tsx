@@ -38,7 +38,7 @@ export default function BarnTable({ rows, selected, onSelect, loading, emptyText
             <tr
               key={barn.code}
               onClick={() => onSelect(barn.code)}
-              className={cx('cursor-pointer hover:bg-page', barn.code === selected && 'bg-[#eef4ef]')}
+              className={cx('cursor-pointer hover:bg-page', barn.code === selected && 'bg-surface-soft')}
             >
               <Td className={cx(TH, 'font-medium')}>{barn.code}</Td>
               <Td className={TH}>{penName(barn)}</Td>

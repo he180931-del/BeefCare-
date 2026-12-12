@@ -4,7 +4,7 @@ Report 3 v1.17 (27/11/2026) gộp 136 use case của SRS 28/10 thành 103 (sau k
 
 Code, test và spec `docs/requirements/specs/` vẫn dùng mã cũ. Khi dẫn chiếu sang báo cáo (Report 3, 4, 5) dùng cột **Mã mới**.
 
-Từ 28/11/2026 (D90), SRS là Report 3 v1.2 ([SRS_Report3_v1.2.txt](SRS_Report3_v1.2.txt)). Đây là bản có cùng 103 mã như "Report 3 v1.17" ghi trong file này. Bảng BR-D ở cuối file đối chiếu mã quy tắc dữ liệu, vì v1.2 đánh số lại BR-D.
+Từ 28/11/2026 (D90), SRS là Report 3 v1.2 ([SRS_Report3_v1.2.txt](SRS_Report3_v1.2.txt)). Đây là bản có cùng 103 mã như "Report 3 v1.17" ghi trong file này. Bảng BR-D ở cuối file đối chiếu mã quy tắc dữ liệu, vì v1.2 đánh số lại BR-D. (Sau mốc v1.2, `UC-FE03-06` / mã cũ `UC-FE03-09` đã bị xóa khỏi sản phẩm theo quyết định D96; bản gốc `SRS_Report3_v1.2.txt` được giữ nguyên.)
 
 ## Các use case gộp
 
@@ -54,7 +54,7 @@ Từ 28/11/2026 (D90), SRS là Report 3 v1.2 ([SRS_Report3_v1.2.txt](SRS_Report3
 | UC-FE03-06 | Update Farm Member Role and Access | UC-FE03-04 | gộp |
 | UC-FE03-07 | View Platform User Accounts | UC-FE03-05 | gộp |
 | UC-FE03-08 | Suspend or Restore Platform User Account | UC-FE03-05 | gộp |
-| UC-FE03-09 | Manage Platform Staff Access | UC-FE03-06 | đổi số |
+| UC-FE03-09 | Manage Platform Staff Access | UC-FE03-06 | đổi số; đã xóa khỏi sản phẩm theo D96 (08/12/2026) |
 | UC-FE04-01 | View Pens and Occupancy | UC-FE04-01 |  |
 | UC-FE04-02 | Create Pen | UC-FE04-02 | gộp |
 | UC-FE04-03 | Update Pen Information | UC-FE04-02 | gộp |

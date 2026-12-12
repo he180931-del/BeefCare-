@@ -122,7 +122,7 @@ it('hiển thị lỗi tại popup và không lưu khi chưa chọn giống', as
   expect(screen.getByText('Vui lòng chọn giống.')).toBeInTheDocument()
 })
 
-it('hiển thị cảnh báo tiêu chí ngay khi chọn chuồng và không chặn lưu', async () => {
+it('hiển thị cảnh báo tiêu chí ngay khi chọn chuồng và bắt nhập Lý do cảnh báo (R-06-07)', async () => {
   const onSave = vi.fn()
   render(
     <RowEditModal
@@ -143,7 +143,20 @@ it('hiển thị cảnh báo tiêu chí ngay khi chọn chuồng và không ch�
 
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Lưu con #1' }))
-  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ warningReason: 'Không phù hợp tiêu chí chuồng' }))
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getByText('Vui lòng nhập Lý do cảnh báo.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Lý do cảnh báo *')).toHaveAttribute('aria-invalid', 'true')
+
+  await user.type(screen.getByLabelText('Lý do cảnh báo *'), '  Chuồng B2 đang sửa  ')
+  await user.click(screen.getByRole('button', { name: 'Lưu con #1' }))
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ warningReason: 'Chuồng B2 đang sửa' }))
+})
+
+it('không hiện và không gửi Lý do cảnh báo khi con đạt tiêu chí chuồng', async () => {
+  const onSave = renderModal({ ...completeCow, warningReason: 'cũ' })
+  expect(screen.queryByLabelText('Lý do cảnh báo *')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Lưu con #1' }))
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ warningReason: undefined }))
 })
 
 it('draft row without a cattle code can be removed after confirmation', async () => {

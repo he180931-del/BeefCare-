@@ -272,7 +272,7 @@ export function RichTextEditor({
           insertPlainText(event.clipboardData.getData('text/plain'))
         }}
         onDrop={(event) => event.preventDefault()}
-        className={`${compact ? 'min-h-[140px]' : 'min-h-[180px]'} whitespace-pre-wrap wrap-anywhere rounded-lg border border-field bg-white px-3 py-2.5 text-sm leading-6 text-[#212121] outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 [&_a]:text-brand [&_a]:underline [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-1 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-6`}
+        className={`${compact ? 'min-h-[140px]' : 'min-h-[180px]'} whitespace-pre-wrap wrap-anywhere rounded-lg border border-field bg-white px-3 py-2.5 text-sm leading-6 text-ink-strong outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 [&_a]:text-brand [&_a]:underline [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-1 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-6`}
       />
     </div>
   )

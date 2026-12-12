@@ -158,6 +158,10 @@ function createBackendApi(transport: BackendTransport) {
     if (/^\d+$/.test(code)) return requiredId(Number(code), 'internal request id')
     const rows = asRows(await transport.get('/api/platform/internal-requests'))
     const row = rows.find((item) => textValue(item.code) === code)
+    // Danh sách chỉ có IR giao cho mình. Mã IR-xxxx vẫn tra theo id để backend trả 403 (MSG-FE20-19)
+    // khi IR giao cho người khác, thay vì báo nhầm là không tồn tại (TC-20-32).
+    const fromCode = /^IR-0*(\d+)$/.exec(code)
+    if (!row && fromCode) return requiredId(Number(fromCode[1]), 'internal request id')
     if (!row) throw new BackendError(404, { message: `Không tìm thấy yêu cầu ${code}` })
     return requiredId(row.id, 'internal request id')
   }

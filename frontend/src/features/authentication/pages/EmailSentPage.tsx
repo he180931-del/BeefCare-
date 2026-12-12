@@ -40,9 +40,9 @@ function useResend(onSend: () => Promise<{ nextAllowedAt?: string } | void>, ini
 
 function EmailCard({ email, tone }: { email: string; tone: 'verification' | 'reset' }) {
   const text = email || 'địa chỉ email bạn vừa nhập'
-  if (tone === 'reset') return <Panel className="border-transparent! bg-[#eef4ef]! text-center"><p className="m-0 wrap-anywhere text-[15px] font-bold text-brand-dark">{text}</p></Panel>
+  if (tone === 'reset') return <Panel className="border-transparent! bg-surface-soft! text-center"><p className="m-0 wrap-anywhere text-[15px] font-bold text-brand-dark">{text}</p></Panel>
   return (
-    <Panel className="gap-0.5! border-transparent! bg-[#eef4ef]!">
+    <Panel className="gap-0.5! border-transparent! bg-surface-soft!">
       <p className="m-0 text-[11px] text-label">Liên kết xác minh đã gửi tới</p>
       <p className="m-0 wrap-anywhere text-[15px] font-bold text-ink">{text}</p>
     </Panel>

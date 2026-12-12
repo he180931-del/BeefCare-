@@ -112,7 +112,7 @@ export default function EditModal({ barn, barns, onSave, onClose, saving = false
           onChange={(e) => setCriterion(type, e.target.value)}
           placeholder={isAge ? '0–240' : '1–1.500'}
           aria-label={CRITERION_LABELS[type]}
-          className="w-full rounded border border-[#d8e4dd] bg-white px-2 py-1.5 pr-12 text-sm text-ink outline-none placeholder:text-subtle focus:border-brand"
+          className="w-full rounded border border-[#d8e4dd] bg-white px-2 py-1.5 pr-12 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
         />
         <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-subtle">{isAge ? 'tháng' : 'kg'}</span>
       </div>
@@ -159,7 +159,7 @@ export default function EditModal({ barn, barns, onSave, onClose, saving = false
         <span className="text-[11px] text-subtle">{desc.length}/500 ký tự</span>
       </Field>
 
-      <div className="text-[13px] font-semibold text-[#212121]">
+      <div className="text-[13px] font-semibold text-ink-strong">
         {isNew
           ? `Tiêu chí nhận bò (phiên bản 1, hiệu lực từ ${dmy(today)})`
           : `Tiêu chí nhận bò · đang dùng v${barn?.criteriaVersionNo ?? 1}${barn?.criteriaEffectiveFrom ? ` từ ${dmy(barn.criteriaEffectiveFrom)}` : ''}`}

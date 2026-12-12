@@ -22,7 +22,7 @@ export default function BarnsTab({ cow, barns, canWrite, onOpenModal }: { cow: C
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h4 className="m-0 text-[13px] font-semibold text-[#212121]">Chuồng hiện tại</h4>
+          <h4 className="m-0 text-[13px] font-semibold text-ink-strong">Chuồng hiện tại</h4>
           <div className="flex-1" />
           {canWrite && <Button className="gap-1.5 leading-[normal]" onClick={() => onOpenModal('move')}><Icon name="arrows-exchange" />Chuyển chuồng</Button>}
         </div>
@@ -50,7 +50,7 @@ export default function BarnsTab({ cow, barns, canWrite, onOpenModal }: { cow: C
         </Table>
       </div>
       <div className="flex flex-col gap-2">
-        <h4 className="m-0 text-[13px] font-semibold text-[#212121]">Lịch sử phân chuồng</h4>
+        <h4 className="m-0 text-[13px] font-semibold text-ink-strong">Lịch sử phân chuồng</h4>
         <Table>
           <thead>
             <tr>

@@ -495,6 +495,8 @@ class HerdExitVoucherServiceUnitTest {
         voucher.setCarcassDisposal(" ");
         Throwable noDisposal = catchThrowable(() -> confirm(true, 4));
 
+        assertDomain(noCause, HttpStatus.BAD_REQUEST, MessageCodes.COM_06);
+        assertDomain(noDisposal, HttpStatus.BAD_REQUEST, MessageCodes.COM_06);
         assertThat(((DomainException) noCause).getParams()).containsEntry("field", "deathCause");
         assertThat(((DomainException) noDisposal).getParams()).containsEntry("field", "carcassDisposal");
         assertNothingConfirmed();

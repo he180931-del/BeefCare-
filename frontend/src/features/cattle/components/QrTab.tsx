@@ -24,7 +24,7 @@ export default function QrTab({ cow, canWrite, onOpenModal }: { cow: CowSeed; ca
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h4 className="m-0 text-[13px] font-semibold text-[#212121]">Thẻ hiện hành</h4>
+          <h4 className="m-0 text-[13px] font-semibold text-ink-strong">Thẻ hiện hành</h4>
           <div className="flex-1" />
           {canWrite && <Button className="gap-1.5 leading-[normal]" onClick={() => onOpenModal('qr-reissue')}><Icon name="qrcode" />{active ? 'Thay thẻ' : 'Cấp thẻ'}</Button>}
         </div>
@@ -43,7 +43,7 @@ export default function QrTab({ cow, canWrite, onOpenModal }: { cow: CowSeed; ca
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <h4 className="m-0 text-[13px] font-semibold text-[#212121]">Lịch sử thẻ</h4>
+        <h4 className="m-0 text-[13px] font-semibold text-ink-strong">Lịch sử thẻ</h4>
         <Table>
           <thead>
             <tr>

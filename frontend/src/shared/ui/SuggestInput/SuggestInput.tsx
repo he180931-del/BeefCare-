@@ -105,7 +105,7 @@ export default function SuggestInput({ options, value, onChange, limit = 50, emp
               onMouseDown={(event) => event.preventDefault()}
               onMouseEnter={() => setActive(index)}
               onClick={() => pick(option.label)}
-              className={cx('cursor-pointer px-3 py-1.5 text-sm', index === active && 'bg-[#eef4ef]', option.label === value ? 'font-semibold text-brand' : 'text-ink')}
+              className={cx('cursor-pointer px-3 py-1.5 text-sm', index === active && 'bg-surface-soft', option.label === value ? 'font-semibold text-brand' : 'text-ink')}
             >
               {option.label}
             </li>

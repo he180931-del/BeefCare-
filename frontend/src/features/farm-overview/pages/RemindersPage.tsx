@@ -131,20 +131,20 @@ export default function RemindersPage() {
 
         <section aria-label="Danh sách nhắc việc" className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between">
-            <h2 className="m-0 text-[17px] font-bold text-[#183528]">Danh sách nhắc việc</h2>
+            <h2 className="m-0 text-[17px] font-bold text-ink">Danh sách nhắc việc</h2>
             <span className="text-[11px] text-subtle">{visible.length} kết quả</span>
           </div>
           <div className="min-w-0 overflow-hidden rounded-2xl border border-field bg-white">
             {groups.length === 0 ? <EmptyBlock title={items.length === 0 ? 'Chưa có nhắc việc trong dữ liệu hiện có' : 'Không có nhắc việc phù hợp'} sub={items.length === 0 ? 'Nhắc việc sắp tới chỉ hiển thị khi bắt đầu cửa sổ hiển thị đã cấu hình.' : 'Thử đổi bộ lọc hoặc chọn tab khác.'} /> : groups.map((g) => (
               <div key={g.key}>
                 <div className={`px-4 pb-1 pt-3 text-[10px] font-bold ${g.headCls}`}>{`${g.heading} · ${g.items.length}`}</div>
-                {g.items.map((item) => <ReminderRow key={item.id} item={item} today={today} timeZone={data.timeZone} onOpen={() => openDetail(item.id)} />)}
+                {g.items.map((item) => <ReminderRow key={item.id} item={item} today={today} timeZone={data.timeZone} technician={role === 'TECHNICIAN'} onOpen={() => openDetail(item.id)} />)}
               </div>
             ))}
           </div>
         </section>
       </div>
-      {selected && <ReminderDetailModal item={selected} today={today} timeZone={data.timeZone} technician={false} onClose={closeModal} />}
+      {selected && <ReminderDetailModal item={selected} today={today} timeZone={data.timeZone} technician={role === 'TECHNICIAN'} onClose={closeModal} />}
     </Layout>
   )
 }

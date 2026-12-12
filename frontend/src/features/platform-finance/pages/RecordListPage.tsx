@@ -34,11 +34,11 @@ export default function RecordListPage() {
   if (error) {
     return (
       <Layout title={TITLE}>
-        <ErrorBlock message={financeError(error, 'Chưa tải được dữ liệu.')} onRetry={refetch} />
+        <ErrorBlock variant="panel" message={financeError(error, 'Chưa tải được dữ liệu.')} onRetry={refetch} />
       </Layout>
     )
   }
-  if (loading && !data) return <Layout title={TITLE}><LoadingBlock /></Layout>
+  if (loading && !data) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
   if (!data) return null
 
   const openRow = (code: string, state: RecordState) => {
@@ -70,9 +70,9 @@ export default function RecordListPage() {
             { value: 'ALL', label: `Tất cả ${c.ALL}` }, { value: 'DRAFT', label: `Nháp ${c.DRAFT}` }, { value: 'POSTED', label: `Đã ghi sổ ${c.POSTED}` }, { value: 'VOID', label: `Đã hủy bỏ ${c.VOID}` },
           ]} />
         </div>
-        <Card>
+        <Card variant="panel">
           {data.total === 0 ? (
-            <EmptyBlock title="Không có kết quả phù hợp" sub="Giữ bộ lọc đang chọn. Thử xóa bộ lọc để xem dữ liệu được phép; không hiển thị số hoặc bản ghi giả." action={filtered || filters.state ? <Button variant="primary" onClick={() => setFilters({ page: 1 })}><Icon name="filter-off" size={16} /> Xóa bộ lọc</Button> : undefined} />
+            <EmptyBlock variant="panel" title="Không có kết quả phù hợp" sub="Giữ bộ lọc đang chọn. Thử xóa bộ lọc để xem dữ liệu được phép; không hiển thị số hoặc bản ghi giả." action={filtered || filters.state ? <Button variant="primary" size="bento" onClick={() => setFilters({ page: 1 })}><Icon name="filter-off" size={16} /> Xóa bộ lọc</Button> : undefined} />
           ) : (
             <>
               <Table scroll>

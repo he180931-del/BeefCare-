@@ -52,8 +52,8 @@ export default function InternalRequestsPage() {
   const { data: access } = accessQuery
   const { completeInternal } = useSupportCommands()
 
-  if (loading && !all) return <Layout title={TITLE}><LoadingBlock /></Layout>
-  if (error || !all) return <Layout title={TITLE}><ErrorBlock message={errText(error, 'Không tải được danh sách yêu cầu.')} onRetry={refetch} /></Layout>
+  if (loading && !all) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
+  if (error || !all) return <Layout title={TITLE}><ErrorBlock variant="panel" message={errText(error, 'Không tải được danh sách yêu cầu.')} onRetry={refetch} /></Layout>
 
   const selectedFromUrl = code ? all.find((r) => r.code === code) : undefined
   const tab = selectedFromUrl ? selectedFromUrl.status : tabState
@@ -90,9 +90,9 @@ export default function InternalRequestsPage() {
         </div>
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(280px,400px)_minmax(0,1fr)]">
           <div role="region" aria-label="Danh sách yêu cầu nội bộ" className="flex max-h-[calc(100vh-260px)] min-h-0 flex-col gap-3 overflow-y-auto pr-1">
-            {items.length === 0 && <EmptyBlock title="Không có yêu cầu" sub="Chưa có yêu cầu nào ở tab này." />}
+            {items.length === 0 && <EmptyBlock variant="panel" title="Không có yêu cầu" sub="Chưa có yêu cầu nào ở tab này." />}
             {visibleItems.map((r) => (
-              <button key={r.code} type="button" onClick={() => goTo(r)} aria-current={selected?.code === r.code} className={`flex flex-col gap-1 rounded-md border p-4 text-left ${selected?.code === r.code ? 'border-brand bg-[#eef4ef]' : 'border-edge bg-white'}`}>
+              <button key={r.code} type="button" onClick={() => goTo(r)} aria-current={selected?.code === r.code} className={`flex cursor-pointer flex-col gap-1 rounded-2xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-brand ${selected?.code === r.code ? 'border-brand bg-surface-soft' : 'border-field bg-white hover:bg-surface-hover'}`}>
                 <span className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-brand">{r.code}</span><Badge tone={irTone(r.status)} icon={r.status === 'OPEN' ? 'clock' : undefined}>{IR_STATUS_LABEL[r.status]}</Badge></span>
                 <span className="text-[13px] font-semibold text-ink">{r.title}</span>
                 <span className="text-[11px] text-muted">{[r.ticketCode, r.farmName].filter(Boolean).join(' · ')}</span>
@@ -102,11 +102,11 @@ export default function InternalRequestsPage() {
             {pageCount > 1 && <Pagination page={safeListPage} pageCount={pageCount} onChange={setListPage} summary={`Hiển thị ${pageItems.length} / ${items.length} yêu cầu`} />}
           </div>
           {code && !selected && access === 'NOT_FOUND' ? (
-            <EmptyBlock title={`Không tìm thấy yêu cầu ${code}`} sub="Mã yêu cầu không tồn tại. Hãy chọn một yêu cầu trong danh sách." action={<Button onClick={() => navigate(BASE)}>Về danh sách được giao</Button>} />
+            <EmptyBlock variant="panel" title={`Không tìm thấy yêu cầu ${code}`} sub="Mã yêu cầu không tồn tại. Hãy chọn một yêu cầu trong danh sách." action={<Button size="bento" onClick={() => navigate(BASE)}>Về danh sách được giao</Button>} />
           ) : selected ? (
             <Detail ir={selected} simulateFailure={demo === 'luu-loi'} onDone={done} onSaveFailed={saveFailed} />
           ) : (
-            !code && <EmptyBlock title="Chưa chọn yêu cầu" sub="Chọn một yêu cầu bên trái để xem chi tiết." />
+            !code && <EmptyBlock variant="panel" title="Chưa chọn yêu cầu" sub="Chọn một yêu cầu bên trái để xem chi tiết." />
           )}
         </div>
       </div>
@@ -149,12 +149,12 @@ function Detail({ ir, simulateFailure, onDone, onSaveFailed }: { ir: RecipientIn
   const requestText = ir.requestText || 'Chưa có nội dung yêu cầu từ máy chủ.'
   const resultNote = ir.resultNote
   return (
-    <Card title={`${ir.code} · [${CATEGORY_LABEL[ir.ticketCategory]}] · ${ir.title}`} actions={<Badge tone={irTone(ir.status)} icon={ir.status === 'OPEN' ? 'clock' : undefined}>{IR_STATUS_LABEL[ir.status]}</Badge>}>
+    <Card variant="panel" title={`${ir.code} · [${CATEGORY_LABEL[ir.ticketCategory]}] · ${ir.title}`} actions={<Badge tone={irTone(ir.status)} icon={ir.status === 'OPEN' ? 'clock' : undefined}>{IR_STATUS_LABEL[ir.status]}</Badge>}>
       <Info cols={2} items={[
         ['Người dùng và trang trại', [ir.ticketRequester, ir.farmName].filter(Boolean).join(' · ')],
         ['Người gửi', `${ir.from} (Nhân viên hỗ trợ)`],
       ]} />
-              <div className="rounded-md bg-page px-3 py-2.5 text-xs text-[#183528]"><b className="mb-1 block font-semibold">Nội dung yêu cầu</b>{requestText}</div>
+              <div className="rounded-md bg-page px-3 py-2.5 text-xs text-ink"><b className="mb-1 block font-semibold">Nội dung yêu cầu</b>{requestText}</div>
       <h3 className="m-0 text-sm font-semibold text-ink">Kết quả nội bộ</h3>
       {ir.status === 'OPEN' ? (
         <>
@@ -179,7 +179,7 @@ function Detail({ ir, simulateFailure, onDone, onSaveFailed }: { ir: RecipientIn
             ['Kết quả', ir.outcome ? OUTCOME_LABEL[ir.outcome] : IR_STATUS_LABEL[ir.status]],
             ['Người hoàn thành', ir.completedBy ?? '—'],
           ]} />
-          {resultNote && <div className="rounded-md bg-page px-3 py-2.5 text-xs text-[#183528]">{resultNote}</div>}
+          {resultNote && <div className="rounded-md bg-page px-3 py-2.5 text-xs text-ink">{resultNote}</div>}
           <div><Button variant="primary" onClick={() => navigate(BASE)}><Icon name="arrow-left" size={16} /> Về danh sách được giao</Button></div>
         </>
       )}

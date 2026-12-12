@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { DateInput, Field, Modal, ModalButton, ModalFooter, MoneyInput, Note, NumberInput, Select } from '../../../shared/ui'
+import { DateInput, Field, Modal, ModalButton, ModalFooter, MoneyInput, Note, NumberInput, Select, Textarea } from '../../../shared/ui'
 import { PURPOSE_OPTIONS } from '../constants/entryOptions'
 import { ENTRY_LIFE_STAGES, entryLifeStageCode, entryLifeStageLabel, proposeEntryLifeStage, type LifeStageAges } from '../domain/entryLifeStage'
 import { money } from '../../../shared/lib/format'
@@ -11,7 +11,7 @@ import type { EntryCow } from '../types'
 import type { Pen } from '../../pen-management'
 import type { EntryBreedOption, EntryPurposeOption, EntryVaccineOption } from '../api/herdEntryBackendApi'
 
-const compactInputCls = 'box-border h-[34px] min-w-0 w-full rounded-lg border border-field bg-white px-2 text-[12px] text-ink outline-none focus:border-brand aria-invalid:border-err-fg read-only:bg-page read-only:text-muted'
+const compactInputCls = 'box-border h-[34px] min-w-0 w-full rounded-lg border border-field bg-white px-2 text-[12px] text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 aria-invalid:border-err-fg read-only:bg-page read-only:text-muted'
 const compactSelectCls = '[&_select]:h-[34px] [&_select]:min-w-0 [&_select]:rounded-lg [&_select]:px-2 [&_select]:py-1 [&_select]:text-[12px]'
 const MONTHS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
 /** Backend accepts ages up to 240 months, so the year list covers 20 years before the entry year. */
@@ -56,7 +56,7 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
   }, [invalidField])
   const fail = (id: string, message: string) => { setInvalidField(id); setValidationError(message) }
   const [validationError, setValidationError] = useState<string | null>(null)
-  const warningReason = String(cow.warningReason ?? '')
+  const warningReason = String(c.warningReason ?? '')
   const set = (p: Partial<EditCow>) => { setC((x) => ({ ...x, ...p })); setInvalidField(''); setValidationError(null) }
   // The four stages of LifeStage, by name only (An 29/11/2026); the proposal still follows the farm stage ages.
   const availableStages = useMemo(() => c.sex.trim()
@@ -129,10 +129,12 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
     if (c.dob && (!Number.isInteger(ageMonths) || ageMonths < 1 || ageMonths > 240)) return fail('entry-cow-dob', 'Tuổi lúc nhập phải từ 1 đến 240 tháng.')
     if (c.quarantineUntil && c.quarantineUntil < dateIso) return fail('entry-cow-quarantine', 'Cách ly nhập đàn đến không được trước ngày nhập.')
     if (receptionError) return fail('entry-cow-barn', receptionError)
+    // R-06-07: a line outside the pen's reception criteria needs the user's own warning reason (MSG-COM-06).
+    if (criterionIssues.length && !warningReason.trim()) return fail('entry-cow-warning-reason', 'Vui lòng nhập Lý do cảnh báo.')
     const historyError = validateEntryHistory(c.hist, true, dateIso)
     if (historyError) return fail('entry-cow-history', historyError)
     setValidationError(null)
-    onSave({ ...c, pricing, weightBasis: c.weight > 0 ? weightBasis : null, estimated: c.weight > 0 && weightBasis === 'ESTIMATED', warningReason: criterionIssues.length ? (warningReason.trim() || 'Không phù hợp tiêu chí chuồng') : (warningReason.trim() || undefined) })
+    onSave({ ...c, pricing, weightBasis: c.weight > 0 ? weightBasis : null, estimated: c.weight > 0 && weightBasis === 'ESTIMATED', warningReason: criterionIssues.length ? warningReason.trim() : undefined })
   }
 
   return (
@@ -230,6 +232,11 @@ export default function RowEditModal({ cow, index, dateIso, pricing = 'kg', isNe
           <div aria-invalid={invalidField === 'entry-cow-quarantine'} className="rounded-lg aria-invalid:ring-1 aria-invalid:ring-err-fg"><DateInput id="entry-cow-quarantine" label="Cách ly nhập đàn đến" value={String(c.quarantineUntil ?? '')} onChange={quarantineUntil => set({quarantineUntil})} className="[&>div]:h-[34px] [&>div]:rounded-lg [&>div]:py-1 [&>div]:text-[12px]" /></div>
           <div className="flex gap-2"><ModalButton onClick={() => quarantineShortcut(14)}>+14 ngày</ModalButton><ModalButton onClick={() => quarantineShortcut(21)}>+21 ngày</ModalButton></div>
         </Field>
+        {criterionIssues.length > 0 && (
+          <Field id="entry-cow-warning-reason" label="Lý do cảnh báo *" hint="Bắt buộc vì con này không đạt tiêu chí chuồng nhận · tối đa 500 ký tự">
+            <Textarea id="entry-cow-warning-reason" aria-invalid={invalidField === 'entry-cow-warning-reason'} maxLength={500} value={warningReason} placeholder="Ví dụ: chuồng phù hợp đang sửa, nhận tạm" onChange={(e) => set({ warningReason: e.target.value })} />
+          </Field>
+        )}
         <div id="entry-cow-history" tabIndex={-1} aria-invalid={invalidField === 'entry-cow-history'} className="min-w-0 rounded-lg aria-invalid:ring-1 aria-invalid:ring-err-fg"><EntryHistoryDeclarationForm value={c.hist} sex={c.sex} vaccines={vaccines} onChange={setHist} onError={setValidationError} /></div>
         {barn && c.sex && c.stage && c.purpose && !receptionError && criterionIssues.length === 0 && <Note tone="ok">{`Tiêu chí chuồng ${barn.code}: Đạt. Tiêm phòng "Có" được lưu là bản ghi tiêm LỊCH SỬ, không tạo mũi trong lịch tiêm.`}</Note>}
       </div>

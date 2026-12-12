@@ -5,11 +5,11 @@ import { DOSE_UNITS, type DoseUnit } from '../../lib/dose'
 
 // aria-invalid: a field marked invalid is drawn with a red border (only when a page sets aria-invalid="true").
 const fieldCls =
-  'w-full rounded-xl border border-field bg-white px-2.5 py-3 text-sm text-ink outline-none focus:border-brand aria-invalid:border-err-fg'
+  'w-full rounded-xl border border-field bg-white px-2.5 py-3 text-sm text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 aria-invalid:border-err-fg'
 
 export const inputCls = `${fieldCls} read-only:bg-page read-only:text-muted`
 export const smInputCls =
-  'rounded-lg border border-field bg-white px-2 py-1.5 text-xs text-ink outline-none focus:border-brand'
+  'rounded-lg border border-field bg-white px-2 py-1.5 text-xs text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25'
 
 export function Field({ label, id, hint, children }: { label: ReactNode; id?: string; hint?: ReactNode; children: ReactNode }) {
   const requiredLabel = typeof label === 'string' && label.endsWith(' *')
@@ -42,8 +42,8 @@ export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLS
 export function FilterSelect({ className, children, size, ...p }: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { size?: 'lg' }) {
   return (
     <div className={cx('relative inline-block max-w-full', className)}>
-      <select className={cx('w-full cursor-pointer appearance-none border border-edge bg-white pl-[15px] pr-8 text-[#173629] outline-none focus:border-brand', size === 'lg' ? 'h-[46px] rounded-xl text-sm' : 'h-[38px] rounded-md text-xs')} {...p}>{children}</select>
-      <Icon name="chevron-down" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#66756b]" />
+      <select className={cx('w-full cursor-pointer appearance-none border border-edge bg-white pl-[15px] pr-8 text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25', size === 'lg' ? 'h-[46px] rounded-xl text-sm' : 'h-[38px] rounded-md text-xs')} {...p}>{children}</select>
+      <Icon name="chevron-down" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" />
     </div>
   )
 }
@@ -70,7 +70,7 @@ export function DateInput({ value, onChange, className, readOnly, id, label, com
   return (
     <div className={cx('relative', className)}>
       {/* fieldCls, not inputCls: a <div> always matches :read-only, which greyed every date field out like a locked one. */}
-      <div className={cx(fieldCls, 'flex items-center gap-1.5', compact && '!h-[38px] !rounded-md !border-edge !py-0 !pl-[15px] !pr-2.5 !text-xs !text-[#173629]', readOnly && '!bg-page !text-muted')}>
+      <div className={cx(fieldCls, 'flex items-center gap-1.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25', compact && '!h-[38px] !rounded-md !border-edge !py-0 !pl-[15px] !pr-2.5 !text-xs !text-ink', readOnly && '!bg-page !text-muted')}>
         <span className={cx('min-w-0 flex-1', !value && 'text-subtle')}>{value ? `${d}/${m}/${y}` : 'dd/mm/yyyy'}</span>
         <Icon name="calendar-event" className="text-muted" />
       </div>
@@ -101,7 +101,7 @@ export function DateTimeInput({ value, onChange, className, id, label, max }: { 
   const [y, m, d] = date ? date.split('-') : []
   return (
     <div className={cx('relative', className)}>
-      <div className={cx(fieldCls, 'flex items-center gap-1.5')}>
+      <div className={cx(fieldCls, 'flex items-center gap-1.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25')}>
         <span className={cx('min-w-0 flex-1 whitespace-nowrap', !value && 'text-subtle')}>{value ? `${d}/${m}/${y} ${time?.slice(0, 5) ?? ''}` : 'dd/mm/yyyy hh:mm'}</span>
         <Icon name="calendar-event" className="text-muted" />
       </div>
@@ -128,11 +128,11 @@ export function DoseInput({ id, amount, unit, onAmount, onUnit, invalid, readOnl
   id?: string; amount: string; unit: DoseUnit; onAmount: (value: string) => void; onUnit: (value: DoseUnit) => void; invalid?: boolean; readOnly?: boolean; label?: string
 }) {
   return (
-    <div className={cx('flex rounded-xl border bg-white focus-within:border-brand', invalid ? 'border-err-fg' : 'border-field', readOnly && '!bg-page')}>
+    <div className={cx('flex rounded-xl border bg-white focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25', invalid ? 'border-err-fg' : 'border-field', readOnly && '!bg-page')}>
       <input id={id} inputMode="decimal" maxLength={10} value={amount} readOnly={readOnly} aria-invalid={invalid || undefined} aria-label={id ? undefined : label}
         onChange={(e) => onAmount(e.target.value)} className="min-w-0 flex-1 rounded-l-xl bg-transparent px-2.5 py-3 text-sm text-ink outline-none" />
       <select aria-label="Đơn vị liều" value={unit} disabled={readOnly} onChange={(e) => onUnit(e.target.value as DoseUnit)}
-        className="cursor-pointer rounded-r-xl border-l border-field bg-transparent px-2 text-sm text-ink outline-none">
+        className="cursor-pointer rounded-r-xl border-l border-field bg-transparent px-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/30">
         {DOSE_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
       </select>
     </div>

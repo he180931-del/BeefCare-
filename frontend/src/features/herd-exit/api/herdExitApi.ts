@@ -63,7 +63,7 @@ export const herdExitApi = {
     })),
 }
 
-export const saveHerdExit = (input: { id?: string; expectedVersion?: number; record: Partial<HerdExit>; cattleRows?: CattleInput[]; documents?: File[] }) => {
+export const saveHerdExit = (input: { id?: string; expectedVersion?: number; record: Partial<HerdExit>; cattleRows?: CattleInput[]; documents?: File[]; attempt?: string }) => {
   if (usingBackend) return backendApi.save(input)
   const docs = (input.documents ?? []).map((file) => ({
     name: file.name,
@@ -121,6 +121,11 @@ export const removeExitAttachment = async (id: string, attachmentId: number): Pr
 export const cancelHerdExit = async (id: string, cattleRows: CattleInput[], patch: Partial<HerdExit> = { status: 'Đã hủy' }, snapshot?: VoucherSnapshot & ExitVoidSelections): Promise<ExitVoidOutcome> => usingBackend
   ? backendApi.voidVoucher(id, { ...snapshot, expectedVersion: snapshot?.expectedVersion, reason: String(patch.cancelReason ?? 'Hủy phiếu xuất') })
   : { voucher: await demo.exitLocal.cancelExit(id, cattleRows, patch), message: '', reviewList: [] }
+
+/** R-13-14 Bỏ nháp: deletes a draft voucher; its cattle stay selectable for another voucher. */
+export const discardHerdExitDraft = async (id: string, expectedVersion: number | undefined, backendId?: number): Promise<void> => usingBackend
+  ? backendApi.discard(id, expectedVersion, backendId)
+  : demo.exitLocal.localApi.remove(id)
 
 /** Dismisses a pending death / loss proposal (A9); the result carries MSG-FE13-04 / MSG-FE13-10. */
 export const dismissHerdExit = async (id: string, reason: string, expectedVersion: number | undefined, backendId?: number): Promise<ExitCommandOutcome> => usingBackend

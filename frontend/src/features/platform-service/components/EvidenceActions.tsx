@@ -125,8 +125,8 @@ export default function EvidenceActions({ detail, candidates, draft, paymentHref
   }
 
   const decisions: Decision[] = outgoing ? ['HOLD', 'REJECT'] : ['ACCEPT', 'HOLD', 'REJECT']
-  return <section aria-label="Xử lý chứng từ" className="mt-4">
-    <Card title="Xử lý chứng từ" sub="Mọi quyết định cần lý do và được lưu vào lịch sử chứng từ.">
+  return <div className="mt-4">
+    <Card variant="panel" title="Xử lý chứng từ" sub="Mọi quyết định cần lý do và được lưu vào lịch sử chứng từ.">
       {allocated ? <Note tone="ok">Chứng từ đã được phân bổ cho thanh toán; không thể đổi quyết định.</Note>
         : locked ? <>
           {recorded ? <>
@@ -199,5 +199,5 @@ export default function EvidenceActions({ detail, candidates, draft, paymentHref
         </>}
       {error && <p role="alert" className="mt-3 text-[12px] text-err-fg">{error}</p>}
     </Card>
-  </section>
+  </div>
 }

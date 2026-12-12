@@ -27,7 +27,7 @@ const blankCalf = (profile: ReproductionFemale): CalfForm => ({
 /** Mục đích của bê: lựa chọn của người dùng, mặc định mục đích ACTIVE đầu tiên loại UNDECIDED (SCR-40 dòng 17). */
 const purposeOf = (calf: CalfForm, options: ReproductionFormOptions) =>
   options.purposes.some((item) => item.value === calf.purpose) ? calf.purpose : options.purposes.find((item) => item.type === 'UNDECIDED')?.value ?? options.purposes[0]?.value ?? ''
-const backLink = 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded border border-edge bg-white px-4 py-[9px] text-[13px] font-semibold text-[#212121] no-underline'
+const backLink = 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded border border-edge bg-white px-4 py-[9px] text-[13px] font-semibold text-ink-strong no-underline'
 
 /**
  * D95: trang chỉ còn thời điểm đẻ, thai kỳ liên kết, người đỡ đẻ và kết quả bê; không còn kiểu đẻ, tình trạng bò mẹ, sót

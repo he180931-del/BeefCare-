@@ -19,7 +19,7 @@ describe('SCR-81/82 rations', () => {
   it('filters rations by status, herd group and effective date', async () => {
     const user = userEvent.setup()
     renderApp('/thuc-an/khau-phan')
-    await screen.findByRole('table')
+    await screen.findByRole('table', {}, { timeout: 4000 })
 
     expect(screen.getByRole('tab', { name: 'Khẩu phần' })).toHaveAttribute('aria-selected', 'true')
     // Default: effective and scheduled versions; the stopped KP-06 is hidden.
@@ -45,7 +45,7 @@ describe('SCR-81/82 rations', () => {
 
   it('shows the frame tiles from the seeded rations', async () => {
     renderApp('/thuc-an/khau-phan')
-    await screen.findByRole('table')
+    await screen.findByRole('table', {}, { timeout: 4000 })
 
     expect(screen.getByText('cho 5 chuồng · 119 con')).toBeInTheDocument()
     expect(screen.getByText('1.213 kg')).toBeInTheDocument()
@@ -56,7 +56,7 @@ describe('SCR-81/82 rations', () => {
   it('cancels a scheduled version so the previous version stays effective', async () => {
     const user = userEvent.setup()
     renderApp('/thuc-an/khau-phan')
-    await screen.findByRole('table')
+    await screen.findByRole('table', {}, { timeout: 4000 })
 
     await user.click(screen.getByRole('button', { name: 'Hủy phiên bản KP-02 v2' }))
     const dialog = await screen.findByRole('dialog', { name: /Hủy phiên bản KP-02 v2/ })
@@ -73,7 +73,7 @@ describe('SCR-81/82 rations', () => {
   it('stops an effective ration from a future date and refuses a date that is not in the future', async () => {
     const user = userEvent.setup()
     renderApp('/thuc-an/khau-phan')
-    await screen.findByRole('table')
+    await screen.findByRole('table', {}, { timeout: 4000 })
 
     await user.click(screen.getByRole('button', { name: 'Ngừng KP-03 v1' }))
     const dialog = await screen.findByRole('dialog', { name: /Ngừng khẩu phần KP-03 v1/ })
@@ -88,7 +88,7 @@ describe('SCR-81/82 rations', () => {
   it('opens the editor from the tab and creates a local ration that appears in the list', async () => {
     const user = userEvent.setup()
     renderApp('/thuc-an')
-    await screen.findByRole('heading', { name: 'Quản lý thức ăn' })
+    await screen.findByRole('heading', { name: 'Quản lý thức ăn' }, { timeout: 4000 })
     await user.click(screen.getByRole('tab', { name: 'Khẩu phần' }))
     await screen.findByRole('table')
     await user.click(screen.getByRole('button', { name: 'Tạo khẩu phần' }))

@@ -23,6 +23,7 @@ import { entryToday as localToday, missingKgWeightLines, validateEntryForPost, v
 import type { EntryCalf, EntryCow, HerdEntry } from '../types'
 import type { Pen } from '../../pen-management'
 import { herdEntryError } from '../api/herdEntryError'
+import { BackendError } from '../../../shared/api/backendClient'
 import { useSession } from '../../../app/session/sessionContext'
 import { entryReceiverEditable, herdEntryApi, saveEntrySeller, type EntrySeller, type EntrySellerInput } from '../api'
 import { VoucherCommandError } from '../../../shared/ui/VoucherCommandError'
@@ -37,6 +38,7 @@ type Calf = EntryCalf
 const barnLabel = (b: Pen & { showName?: boolean }) => (b.showName ? `${b.code} ${b.name.split(' – ')[1]}` : b.code)
 const num = (v: unknown) => Number(v) || 0
 const displayError = herdEntryError
+const EAR_TAG_CHECK = 'Thẻ tai không trùng với bò đang có trong trại'
 
 export default function ImportNew() {
   const [params] = useSearchParams()
@@ -137,6 +139,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
   const [persistedRecordId, setPersistedRecordId] = useState<string | null>(draftRow?.id ?? null)
   const [snapshotRecord, setSnapshotRecord] = useState(draftRow)
   const [commandError, setCommandError] = useState<unknown>(null)
+  const failedCode = (commandError ?? saveError) instanceof BackendError ? ((commandError ?? saveError) as BackendError).code : null
   const [temporaryExcelDraftId, setTemporaryExcelDraftId] = useState<string | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [priceResetNotice, setPriceResetNotice] = useState(false)
@@ -593,7 +596,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
             <Card variant="panel" title="Kiểm tra trước khi lưu">
               {(isBuy
                 ? [
-                  'Thẻ tai không trùng với bò đang có trong trại',
+                  EAR_TAG_CHECK,
                   'Tiêu chí chuồng nhận: phù hợp mục đích, giai đoạn, giới tính và ngưỡng tuổi/cân nặng',
                   overflow.length ? 'Sức chứa chuồng chưa đủ' : `Sức chứa chuồng đủ cho ${cows.length} con`,
                   'Ngày nhập hợp lệ theo hiện tại và ngày sinh',
@@ -604,9 +607,11 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                   calfOver ? 'Sức chứa chuồng chưa đủ' : `Chuồng ${calfBarn.code} đủ chỗ cho ${picked.length} con`,
                   'Bò mẹ đang ACTIVE trong trại',
                 ]
-              ).map((t) => (
-                <div key={t} className="flex gap-2 text-xs"><Icon name="circle-check" size={14} className="mt-px shrink-0 text-brand" />{t}</div>
-              ))}
+              ).map((t) => {
+                // The backend owns the ear-tag uniqueness check (MSG-FE05-02); a rejected post marks that row failed.
+                const failed = (t === EAR_TAG_CHECK || t === 'Thẻ tai không trùng trong trại') && failedCode === 'MSG-FE05-02'
+                return <div key={t} className={`flex gap-2 text-xs ${failed ? 'text-err-fg' : ''}`}><Icon name={failed ? 'circle-x' : 'circle-check'} size={14} className={`mt-px shrink-0 ${failed ? 'text-err-fg' : 'text-brand'}`} />{failed ? displayError(commandError ?? saveError) : t}</div>
+              })}
             </Card>
 
             <Card variant="panel">

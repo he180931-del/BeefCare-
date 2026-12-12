@@ -1,7 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { userFacingError } from '../../../shared/api/userFacingError'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
-import { Badge, Icon, Note } from '../../../shared/ui'
+import { Badge, Icon, Note, Toast } from '../../../shared/ui'
 import { useSession } from '../../../app/session/sessionContext'
 import { MSG, PlatformAdminError, initials } from '../domain/platformRules'
 import type { AccountStatus } from '../types'
@@ -11,7 +11,7 @@ export const errorMessage = (error: unknown, fallback = 'Không thể lưu dữ 
 
 export function Avatar({ name, system }: { name: string; system?: boolean }) {
   return (
-    <span aria-hidden className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#eef4ef] text-[9px] font-semibold text-brand">
+    <span aria-hidden className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-surface-soft text-[9px] font-semibold text-brand">
       {system ? <Icon name="user-cog" size={12} /> : initials(name)}
     </span>
   )
@@ -35,24 +35,8 @@ export function PersonCell({ name, sub, system, wrap }: { name: string; sub?: st
 export const AccountStatusBadge = ({ status }: { status: AccountStatus }) =>
   status === 'ACTIVE' ? <Badge tone="ok" icon="circle-check">Đang hoạt động</Badge> : <Badge tone="err" icon="player-pause">Tạm ngưng</Badge>
 
-/** Thông báo thành công (MSG-FE03-16, MSG-FE03-19, MSG-FE14-02...) tự tắt sau vài giây. */
-export function Toast({ message, onClose }: { message: string | null; onClose: () => void }) {
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
-  useEffect(() => {
-    if (!message) return undefined
-    const timer = setTimeout(() => closeRef.current(), 6000)
-    return () => clearTimeout(timer)
-  }, [message])
-  if (!message) return null
-  return (
-    <div role="status" className="fixed bottom-6 right-6 z-[60] flex max-w-[min(420px,calc(100vw-3rem))] items-start gap-2 rounded-md bg-[#183528] px-4 py-3 text-[13px] text-white shadow-lg">
-      <Icon name="circle-check" size={16} className="mt-0.5 shrink-0" />
-      <span className="min-w-0 flex-1">{message}</span>
-      <button type="button" aria-label="Đóng thông báo" onClick={onClose} className="shrink-0 text-white/80 hover:text-white"><Icon name="x" size={14} /></button>
-    </div>
-  )
-}
+/** Thông báo thành công (MSG-FE03-16, MSG-FE14-02...) tự tắt sau vài giây. */
+export { Toast }
 
 /** Chỉ SA vào được các trang này; vai trò khác thấy MSG-COM-01 và nội dung không được dựng. */
 export function SaPage({ title, children }: { title: string; children: ReactNode }) {

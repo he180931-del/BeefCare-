@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { Badge, Button, Card, Icon, Metric, Note, PageHeader, Segmented, Select, Table, Td, Th } from '../../../shared/ui'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
+import { useIsMobileViewport } from '../../../shared/hooks/useIsMobileViewport'
 import { userFacingError } from '../../../shared/api/userFacingError'
 import { canRecordCare } from '../../authorization'
 import { useSession } from '../../../app/session/sessionContext'
@@ -63,6 +64,8 @@ export default function FeedFeedingPage() {
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const session = useSession()
+  const isMobile = useIsMobileViewport()
+  const isMobileTechnician = session?.role === 'TECHNICIAN' && isMobile
   const [modal, openModal, closeModal] = useModalParam()
   // GBR-102, D41: Chủ trại và Quản lý ghi, sửa, hủy cữ cho ăn; Kỹ thuật viên chỉ xem.
   const readOnlyView = searchParams.get('readOnly') === '1' || Boolean(session && !canRecordCare(session.role))
@@ -139,15 +142,23 @@ export default function FeedFeedingPage() {
 
   return (
     <Layout title="Thức ăn › Nhật ký cho ăn" user="manager">
-      <PageHeader title="Nhật ký cho ăn" sub="Ghi theo chuồng và cữ · kế hoạch = khẩu phần × số con · lưu là trừ kho">
-        {canRecord && <Button onClick={() => openModal('nhanh')}>Ghi nhanh theo khẩu phần</Button>}
-        {data && records.length > 0 && selectedDate <= today() && <Link to={`/thuc-an/nhat-ky/in?date=${encodeURIComponent(selectedDate)}`} className="inline-flex h-10 items-center justify-center rounded-xl border border-field bg-white px-3 text-xs font-semibold text-ink no-underline hover:bg-page">In nhật ký ngày</Link>}
-        {!readOnlyView && (
-          <Button variant="primary" onClick={() => startRecord()}>
-            <span className="inline-flex items-center gap-1.5"><Icon name="circle-plus" size={16} />Ghi cữ cho ăn</span>
-          </Button>
-        )}
-      </PageHeader>
+      {!isMobileTechnician ? (
+        <PageHeader title="Nhật ký cho ăn" sub="Ghi theo chuồng và cữ · kế hoạch = khẩu phần × số con · lưu là trừ kho">
+          {canRecord && <Button onClick={() => openModal('nhanh')}>Ghi nhanh theo khẩu phần</Button>}
+          {data && records.length > 0 && selectedDate <= today() && <Link to={`/thuc-an/nhat-ky/in?date=${encodeURIComponent(selectedDate)}`} className="inline-flex h-10 items-center justify-center rounded-xl border border-field bg-white px-3 text-xs font-semibold text-ink no-underline hover:bg-page">In nhật ký ngày</Link>}
+          {!readOnlyView && (
+            <Button variant="primary" onClick={() => startRecord()}>
+              <span className="inline-flex items-center gap-1.5"><Icon name="circle-plus" size={16} />Ghi cữ cho ăn</span>
+            </Button>
+          )}
+        </PageHeader>
+      ) : (
+        data && records.length > 0 && selectedDate <= today() && (
+          <div className="flex justify-end">
+            <Link to={`/thuc-an/nhat-ky/in?date=${encodeURIComponent(selectedDate)}`} className="inline-flex h-10 items-center justify-center rounded-xl border border-field bg-white px-3 text-xs font-semibold text-ink no-underline hover:bg-page">In nhật ký ngày</Link>
+          </div>
+        )
+      )}
       <FeedManagementTabs />
       {message && <Note tone="ok">{message}</Note>}
       {readOnlyView && <Note tone="info">Chế độ chỉ xem. Chủ trại và Quản lý ghi nhận, sửa và hủy cữ cho ăn.</Note>}
@@ -155,26 +166,28 @@ export default function FeedFeedingPage() {
 
       <section role="tabpanel" aria-label="Nhật ký cho ăn" className="@container flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex h-11 items-center gap-1 rounded-xl border border-field bg-white px-2 text-sm">
-            <button type="button" aria-label="Ngày trước" onClick={() => setSelectedDate(shiftDate(selectedDate, view === 'WEEK' ? -7 : -1))} className="grid size-7 cursor-pointer place-items-center rounded text-muted hover:bg-page"><Icon name="chevron-left" size={16} /></button>
+          <div className="flex h-11 w-full items-center justify-between gap-1 rounded-xl border border-field bg-white px-2 text-sm sm:w-auto sm:justify-start">
+            <button type="button" aria-label="Ngày trước" onClick={() => setSelectedDate(shiftDate(selectedDate, view === 'WEEK' ? -7 : -1))} className="grid size-8 cursor-pointer place-items-center rounded text-muted hover:bg-page focus-visible:outline-2 focus-visible:outline-brand"><Icon name="chevron-left" size={16} /></button>
             <label className="relative min-w-[130px] cursor-pointer text-center text-ink">
               {dateLabel(selectedDate)}
               <input type="date" aria-label="Ngày" max={today()} value={selectedDate} onChange={(event) => event.target.value && setSelectedDate(event.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
             </label>
-            <button type="button" aria-label="Ngày sau" disabled={shiftDate(selectedDate, view === 'WEEK' ? 7 : 1) > today() && view === 'DAY'} onClick={() => setSelectedDate(shiftDate(selectedDate, view === 'WEEK' ? 7 : 1))} className="grid size-7 cursor-pointer place-items-center rounded text-muted hover:bg-page disabled:cursor-not-allowed disabled:opacity-40"><Icon name="chevron-right" size={16} /></button>
+            <button type="button" aria-label="Ngày sau" disabled={shiftDate(selectedDate, view === 'WEEK' ? 7 : 1) > today() && view === 'DAY'} onClick={() => setSelectedDate(shiftDate(selectedDate, view === 'WEEK' ? 7 : 1))} className="grid size-8 cursor-pointer place-items-center rounded text-muted hover:bg-page focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"><Icon name="chevron-right" size={16} /></button>
           </div>
-          <label className="sr-only" htmlFor="feeding-session-filter">Cữ</label>
-          <Select id="feeding-session-filter" value={sessionFilter} onChange={(event) => setSessionFilter(event.target.value)} className="w-[150px]">
-            <option value="ALL">Cữ: Tất cả</option>
-            {Array.from({ length: maxSessions }, (_, index) => index + 1).map((sessionNo) => <option key={sessionNo} value={sessionNo}>Cữ {SESSION_NAMES[sessionNo]}</option>)}
-          </Select>
-          <label className="sr-only" htmlFor="feeding-pen-filter">Chuồng</label>
-          <Select id="feeding-pen-filter" value={penFilter} onChange={(event) => setPenFilter(event.target.value)} className="w-[170px]">
-            <option value="ALL">Chuồng: Tất cả</option>
-            {pens.map((pen) => <option key={pen.id} value={pen.id}>{pen.code} · {pen.name}</option>)}
-          </Select>
-          <span className="flex-1" />
-          <Segmented value={view} onChange={(value) => setView(value as PeriodView)} options={[{ value: 'DAY', label: 'Theo ngày' }, { value: 'WEEK', label: 'Theo tuần' }]} />
+          <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-2.5 sm:contents">
+            <label className="sr-only" htmlFor="feeding-session-filter">Cữ</label>
+            <Select id="feeding-session-filter" value={sessionFilter} onChange={(event) => setSessionFilter(event.target.value)} className="min-w-0 sm:w-[150px]">
+              <option value="ALL">Cữ: Tất cả</option>
+              {Array.from({ length: maxSessions }, (_, index) => index + 1).map((sessionNo) => <option key={sessionNo} value={sessionNo}>Cữ {SESSION_NAMES[sessionNo]}</option>)}
+            </Select>
+            <label className="sr-only" htmlFor="feeding-pen-filter">Chuồng</label>
+            <Select id="feeding-pen-filter" value={penFilter} onChange={(event) => setPenFilter(event.target.value)} className="min-w-0 sm:w-[170px]">
+              <option value="ALL">Chuồng: Tất cả</option>
+              {pens.map((pen) => <option key={pen.id} value={pen.id}>{pen.code} · {pen.name}</option>)}
+            </Select>
+          </div>
+          <span className="hidden flex-1 sm:block" />
+          <Segmented value={view} onChange={(value) => setView(value as PeriodView)} options={[{ value: 'DAY', label: 'Theo ngày' }, { value: 'WEEK', label: 'Theo tuần' }]} className="w-full sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none" />
         </div>
 
         {/* Bento (Figma Tab 21 ③b): khối nổi bật là lượng thực tế đã cho ăn; màu cảnh báo chỉ khi còn cữ chưa ghi. */}
@@ -236,7 +249,7 @@ export default function FeedFeedingPage() {
                   {lowFeeds.map((feed) => feed.status === 'OUT_OF_STOCK' ? `${feed.name} đã hết` : `${feed.name} còn ${formatNumber(feed.onHandKg)} kg (< 1 ngày)`).join(' và ')} – {draftReceipt ? `lưu phiếu nhập kho ${draftReceipt.code} hoặc ` : ''}nhập thêm trước cữ sáng mai.
                 </Note>
               )}
-              {lowFeeds.length > 0 && (
+              {canViewStock && lowFeeds.length > 0 && (
                 <Link to={draftReceipt ? `/thuc-an/phieu-nhap/${draftReceipt.id}` : '/thuc-an/phieu-nhap/moi'} className="rounded-lg border border-edge bg-white px-4 py-3 text-center text-xs font-semibold text-ink no-underline hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                   {draftReceipt ? `Mở phiếu nhập kho ${draftReceipt.code}` : 'Tạo phiếu nhập kho'}
                 </Link>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Field, Modal, ModalButton, ModalFooter, Note, Textarea } from '../../../shared/ui'
 import { REASON_MAX, accountStatusDone } from '../domain/platformRules'
-import { useStaffAccess } from '../hooks/useStaffAccess'
+import { useAccountStatus } from '../hooks/useAccountStatus'
 import { validateReason } from '../validation/accountStatusValidation'
 import type { AccountDetail } from '../types'
 import { commandOutcome } from './commandOutcome'
@@ -23,7 +23,7 @@ export default function AccountStatusDialog({ account, reason, onReason, onClose
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const { suspendAccount, restoreAccount, clearRequestKey } = useStaffAccess(account)
+  const { suspendAccount, restoreAccount, clearRequestKey } = useAccountStatus(account)
 
   const submit = async () => {
     if (busy) return

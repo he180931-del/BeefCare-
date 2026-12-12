@@ -149,7 +149,7 @@ export function SignInPage({
           />
           {failed && (
             <div role="alert" className="rounded-xl bg-[#fff0ee] px-4 py-3">
-              <p className="m-0 text-[13px] font-bold text-[#b54843]">
+              <p className="m-0 text-[13px] font-bold text-err-fg">
                 {error}
               </p>
               <p className="m-0 mt-1 text-[11px] text-subtle">

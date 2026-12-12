@@ -246,6 +246,8 @@ class VoucherPaymentServiceUnitTest {
             service.record(FARM_ID, VoucherKind.ENTRY, 81L, new RecordPaymentRequest(TODAY, 1_000L, PaymentMethod.CASH, "R".repeat(101), null, 5)));
         Throwable note = catchThrowable(() ->
             service.record(FARM_ID, VoucherKind.ENTRY, 81L, new RecordPaymentRequest(TODAY, 1_000L, PaymentMethod.CASH, null, "N".repeat(501), 5)));
+        assertDomain(reference, HttpStatus.BAD_REQUEST, MessageCodes.COM_10);
+        assertDomain(note, HttpStatus.BAD_REQUEST, MessageCodes.COM_10);
         assertThat(((DomainException) reference).getParams()).containsEntry("field", "reference");
         assertThat(((DomainException) note).getParams()).containsEntry("field", "note");
         assertNothingRecorded();

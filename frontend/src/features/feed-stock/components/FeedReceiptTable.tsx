@@ -35,7 +35,7 @@ export default function FeedReceiptTable({ rows }: { rows: readonly FeedReceipt[
           const subtitle = voided && row.voidReason ? `Hủy: ${row.voidReason}` : row.invoiceNumber
           const action = row.status === 'DRAFT' ? 'Tiếp tục' : 'Xem'
           return (
-            <tr key={row.id} className={`${row.status === 'DRAFT' ? 'bg-[#eef4ef]' : ''} ${voided ? 'text-faint' : ''}`}>
+            <tr key={row.id} className={`${row.status === 'DRAFT' ? 'bg-surface-soft' : ''} ${voided ? 'text-muted' : ''}`}>
               <Td className="min-w-[130px]">
                 <div className="whitespace-nowrap font-medium">{row.code}</div>
                 {subtitle && <div className="max-w-[170px] truncate text-[11px] text-muted" title={subtitle}>{subtitle}</div>}

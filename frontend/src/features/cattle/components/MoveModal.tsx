@@ -117,7 +117,7 @@ export default function MoveModal({ cow, barns, onClose, onReload = onClose, onS
         </div>
       </div>
 
-      <p className="m-0 text-[14px] font-semibold leading-[normal] text-[#212121]">Kiểm tra tiếp nhận</p>
+      <p className="m-0 text-[14px] font-semibold leading-[normal] text-ink-strong">Kiểm tra tiếp nhận</p>
       {blockText && <Note tone="err">{blockText}</Note>}
       {(error || checkFailure) && <Note tone="err">{error || checkFailure}</Note>}
       {cattleError && <Note tone="err">{cattleError.message ?? cattleError.text ?? 'Bò này không chuyển được chuồng.'}</Note>}

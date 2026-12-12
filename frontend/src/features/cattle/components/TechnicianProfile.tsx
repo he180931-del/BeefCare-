@@ -1,4 +1,4 @@
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import TimelineTab from './TimelineTab'
 import TechnicianLayout from '../../../app/layouts/TechnicianLayout'
 import { ErrorBlock, Icon, type IconName, LoadingBlock } from '../../../shared/ui'
@@ -53,6 +53,8 @@ function Overview({ cow, barns }: { cow: CowSeed; barns: Record<string, Pen> }) 
 
 // Hồ sơ bò trên điện thoại của Kỹ thuật viên: chỉ xem, các tab chăm sóc dùng bản kỹ thuật viên của từng tính năng.
 export default function TechnicianProfile() {
+  const { pathname } = useLocation()
+  const back = pathname.startsWith('/kt') ? '/kt/dan-bo' : '/cattle'
   const { code = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const { data, loading, error, refetch } = useCattleProfileQuery(code)
@@ -72,12 +74,12 @@ export default function TechnicianProfile() {
   } : {}
 
   return (
-    <TechnicianLayout title={cow?.code ?? code} sub={sub} back="/kt/dan-bo" actions={cow && <CowPhoto key={cow.code} code={cow.code} photoUrl={cow.photoUrl} />}>
+    <TechnicianLayout title={cow?.code ?? code} sub={sub} back={back} actions={cow && <CowPhoto key={cow.code} code={cow.code} photoUrl={cow.photoUrl} />}>
       {loading && !cow && <LoadingBlock />}
       {!cow && !loading && <ErrorBlock message={`Không tải được hồ sơ bò ${code}.`} onRetry={refetch} />}
       {cow && (
         <>
-          <div className="flex gap-1 overflow-x-auto">
+          <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5">
             {tabs.map(([v, label, icon]) => (
               <button
                 key={v}
@@ -85,7 +87,7 @@ export default function TechnicianProfile() {
                 // Tab mở từ liên kết ?tab= có thể nằm ngoài vùng cuộn ngang trên điện thoại.
                 ref={v === tab ? (el) => el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) : undefined}
                 onClick={() => setParams(v ? { tab: v } : {})}
-                className={`flex shrink-0 cursor-pointer items-center gap-1 rounded px-2.5 py-1.5 text-[11px] ${v === tab ? 'bg-ok-bg font-semibold text-brand-dark' : 'text-muted'}`}
+                className={`flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs ${v === tab ? 'border-brand/20 bg-ok-bg font-semibold text-brand-dark' : 'border-field bg-white text-muted'}`}
               >
                 <Icon name={icon} size={14} />{label}
               </button>

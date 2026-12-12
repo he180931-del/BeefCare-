@@ -81,12 +81,14 @@ export function RegisterPage({ client }: { client: AuthClient }) {
       });
     } catch (reason) {
       setError(friendlyAccountError(reason));
-      setDuplicate(
+      const isDuplicate =
         typeof reason === "object" &&
-          reason !== null &&
-          "code" in reason &&
-          (reason as { code?: unknown }).code === "MSG-FE01-10",
-      );
+        reason !== null &&
+        "code" in reason &&
+        (reason as { code?: unknown }).code === "MSG-FE01-10";
+      setDuplicate(isDuplicate);
+      // MSG-FE01-10 kèm link Đăng nhập / Quên mật khẩu chỉ hiện ở form: đóng hộp thoại Điều khoản để người dùng thấy link.
+      if (isDuplicate) setLegalKind(null);
     } finally {
       setSubmitting(false);
     }
@@ -123,7 +125,12 @@ export function RegisterPage({ client }: { client: AuthClient }) {
       footer={
         <>
           Đã có tài khoản?{" "}
-          <ActionLink to={AUTH_PATH.signIn}>Đăng nhập</ActionLink>
+          <ActionLink
+            to={AUTH_PATH.signIn}
+            state={email.trim() ? { email: normalizeEmail(email) } : undefined}
+          >
+            Đăng nhập
+          </ActionLink>
         </>
       }
     >

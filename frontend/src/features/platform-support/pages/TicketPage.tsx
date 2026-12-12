@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
-import { Badge, Button, Card, EmptyBlock, ErrorBlock, Icon, inputCls, LoadingBlock, Modal, Note, PageHeader, Pagination, Segmented, smInputCls, Table, Td, Th } from '../../../shared/ui'
+import { activateTableRow, activateTableRowByKey, Badge, Button, Card, EmptyBlock, ErrorBlock, Icon, inputCls, interactiveRowClass, LoadingBlock, Modal, Note, PageHeader, Pagination, Segmented, smInputCls, Table, Td, Th } from '../../../shared/ui'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { Avatar, StatusBadge, errText, useActor, useFlash } from '../components/common'
 import { ReasonDialog } from '../components/ReasonDialog'
@@ -76,15 +76,15 @@ export default function TicketPage() {
   }, [t?.id, t?.updatedAt, t?.messages, t?.messagesBeforeId, t?.messagesHasMore])
 
   const title = t ? `${t.code} · ${t.subject}` : 'Xử lý yêu cầu hỗ trợ'
-  if (loading && !t) return <Layout title="Xử lý yêu cầu hỗ trợ"><LoadingBlock /></Layout>
+  if (loading && !t) return <Layout title="Xử lý yêu cầu hỗ trợ"><LoadingBlock variant="panel" /></Layout>
   if (error || !t) {
     const msg = error instanceof Error ? error.message : 'Không tải được yêu cầu hỗ trợ.'
     const notFound = msg.includes('Không tìm thấy')
     return (
       <Layout title="Xử lý yêu cầu hỗ trợ">
         {notFound
-          ? <EmptyBlock title={`Không tìm thấy yêu cầu ${id}`} sub="Mã yêu cầu không tồn tại hoặc đã bị xóa." action={<Button onClick={() => navigate('/nen-tang/ho-tro')}>Về hàng đợi</Button>} />
-          : <ErrorBlock message={msg} onRetry={refetch} />}
+          ? <EmptyBlock variant="panel" title={`Không tìm thấy yêu cầu ${id}`} sub="Mã yêu cầu không tồn tại hoặc đã bị xóa." action={<Button size="bento" onClick={() => navigate('/nen-tang/ho-tro')}>Về hàng đợi</Button>} />
+          : <ErrorBlock variant="panel" message={msg} onRetry={refetch} />}
       </Layout>
     )
   }
@@ -216,7 +216,7 @@ export default function TicketPage() {
         <div data-testid="cs-ticket-workspace" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_336px]">
           <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
             <div className="flex min-h-0 flex-1 flex-col [&>section]:h-full [&>section]:min-h-0">
-              <Card title="Trao đổi">
+              <Card variant="panel" title="Trao đổi">
               <div><Segmented options={[{ value: 'public', label: 'Trao đổi công khai' }, { value: 'internal', label: 'Ghi chú nội bộ (nhân viên hỗ trợ)' }, { value: 'history', label: 'Lịch sử' }]} value={tab} onChange={(v) => selectConversationTab(v as ConvTab)} /></div>
               {tab === 'internal' && (
                 <div className="flex items-center justify-between gap-2">
@@ -242,7 +242,7 @@ export default function TicketPage() {
                           <Avatar name={x.author} />
                           <div className={`w-fit max-w-full min-w-0 ${x.authorRole === 'CS' ? 'text-right' : ''}`}>
                             <div className={`flex items-center gap-2 text-[10px] ${x.authorRole === 'CS' ? 'justify-end' : ''}`}><span className="font-semibold text-ink">{x.visibility === 'INTERNAL' ? x.author : x.authorRole === 'CS' ? 'Nhân viên hỗ trợ' : `${x.author} · Chủ trại`}</span></div>
-                            <div className={`mt-1 w-fit max-w-full rounded-lg border px-3 py-2.5 text-xs text-[#183528] ${x.authorRole === 'CS' ? 'ml-auto' : ''} ${x.visibility === 'INTERNAL' ? 'border-warn-bg bg-warn-bg' : x.authorRole === 'CS' ? 'border-[#bedbc6] bg-[#e8f4ec]' : 'border-edge bg-white'}`}>{x.text}</div>
+                            <div className={`mt-1 w-fit max-w-full rounded-lg border px-3 py-2.5 text-xs text-ink ${x.authorRole === 'CS' ? 'ml-auto' : ''} ${x.visibility === 'INTERNAL' ? 'border-warn-bg bg-warn-bg' : x.authorRole === 'CS' ? 'border-[#bedbc6] bg-[#e8f4ec]' : 'border-edge bg-white'}`}>{x.text}</div>
                             <div className={`mt-0.5 text-[10px] text-muted ${x.authorRole === 'CS' ? 'text-right' : ''}`}>{formatStamp(x.at)}</div>
                           </div>
                         </div>
@@ -269,14 +269,14 @@ export default function TicketPage() {
               </Card>
             </div>
             {res && (
-              <Card title={`Kết quả giải quyết · phiên bản ${res.version}`} actions={res.acknowledged ? <Badge tone="ok">Chủ trại đã xác nhận {formatStamp(res.acknowledgedAt ?? '')}</Badge> : <Badge tone="outline">Chờ Chủ trại xác nhận</Badge>}>
+              <Card variant="panel" title={`Kết quả giải quyết · phiên bản ${res.version}`} actions={res.acknowledged ? <Badge tone="ok">Chủ trại đã xác nhận {formatStamp(res.acknowledgedAt ?? '')}</Badge> : <Badge tone="outline">Chờ Chủ trại xác nhận</Badge>}>
                 <p className="m-0 text-xs text-muted">{res.resolvedBy} · {formatStamp(res.resolvedAt)}</p>
                 <p className="m-0 text-xs text-ink">{res.content}</p>
               </Card>
             )}
           </div>
           <div className="flex min-w-0 flex-col gap-4">
-            <Card title={<span className="inline-flex items-center gap-2">Trạng thái<StatusBadge status={t.status} /></span>}>
+            <Card variant="panel" title={<span className="inline-flex items-center gap-2">Trạng thái<StatusBadge status={t.status} /></span>}>
               <Facts items={[
                 ['Danh mục', canEdit
                   ? <select key="c" aria-label="Danh mục" className={smInputCls} value={t.category} onChange={(e) => void classify({ category: e.target.value as TicketCategory })}>{(Object.keys(CATEGORY_LABEL) as TicketCategory[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select>
@@ -286,14 +286,14 @@ export default function TicketPage() {
                   : PRIORITY_LABEL[t.priority]],
               ]} />
             </Card>
-            <Card title="Thao tác">
+            <Card variant="panel" title="Thao tác">
               {action('Trả về hàng đợi', () => go('tra-ve'), canEdit)}
               {action('Đổi người nhận yêu cầu nội bộ', () => go('doi-nguoi-nhan'), canManageInternal)}
               {action('Hủy yêu cầu nội bộ', () => go('huy-yeu-cau'), canManageInternal)}
               {action('Tạo yêu cầu nội bộ', () => go('tao-yeu-cau-sa'), canEdit, 'circle-plus')}
             </Card>
             {t.internalRequests.length > 0 && (
-              <Card title="Yêu cầu nội bộ">
+              <Card variant="panel" title="Yêu cầu nội bộ">
                 <InternalRequestTable requests={t.internalRequests} onSelect={(ir) => go('xem-yeu-cau-noi-bo', { ir: ir.code })} />
               </Card>
             )}
@@ -393,12 +393,12 @@ function InternalRequestStatusDialog({ ir, onClose }: { ir: InternalView; onClos
         ['Thời gian tạo', formatStamp(ir.createdAt)],
       ]} />
       <div className="flex flex-col gap-1">
-        <p className="m-0 text-[11px] text-faint">Nội dung yêu cầu</p>
+        <p className="m-0 text-[11px] text-muted">Nội dung yêu cầu</p>
         <p className="m-0 whitespace-pre-wrap text-sm text-ink">{ir.requestText}</p>
       </div>
       {ir.resultNote && (
         <div className="flex flex-col gap-1">
-          <p className="m-0 text-[11px] text-faint">Kết quả xử lý</p>
+          <p className="m-0 text-[11px] text-muted">Kết quả xử lý</p>
           <p className="m-0 whitespace-pre-wrap text-sm text-ink">{ir.resultNote}</p>
           {ir.completedBy && <p className="m-0 text-xs text-muted">{ir.completedBy}{ir.completedAt ? ` · ${formatStamp(ir.completedAt)}` : ''}</p>}
         </div>
@@ -437,7 +437,13 @@ function InternalRequestTable({ requests, onSelect }: { requests: InternalView[]
           <tbody>
             {rows.map((ir) => {
               return (
-                <tr key={ir.code} className="cursor-pointer hover:bg-[#f6faf7]" onClick={() => onSelect(ir)}>
+                <tr
+                  key={ir.code}
+                  tabIndex={0}
+                  className={interactiveRowClass}
+                  onClick={(event) => activateTableRow(event, () => onSelect(ir))}
+                  onKeyDown={(event) => activateTableRowByKey(event, () => onSelect(ir))}
+                >
                   <Td className="whitespace-nowrap text-xs text-muted">{formatStamp(ir.createdAt)}</Td>
                   <Td><button type="button" aria-label={`Mở yêu cầu nội bộ ${ir.code}`} title={ir.title} className="font-medium text-ink" onClick={(event) => { event.stopPropagation(); onSelect(ir) }}>{ir.code}</button></Td>
                   <Td><Badge tone={internalStatusTone(ir.status)}>{INTERNAL_STATUS_LABEL[ir.status]}</Badge></Td>
@@ -459,7 +465,7 @@ function Facts({ items, columns = 2 }: { items: Array<[string, ReactNode, boolea
     <dl className={`m-0 grid ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-x-4 gap-y-3`}>
       {items.map(([k, v, warn]) => (
         <div key={k} className="min-w-0">
-          {k && <dt className="mb-[3px] text-[11px] text-faint">{k}</dt>}
+          {k && <dt className="mb-[3px] text-[11px] text-muted">{k}</dt>}
           <dd className={`m-0 text-[13px] ${warn ? 'font-semibold text-warn-fg' : 'font-medium'}`}>{v}</dd>
         </div>
       ))}

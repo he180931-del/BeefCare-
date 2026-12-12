@@ -8,7 +8,7 @@ export function ActionLink({ to, children, state, onClick }: {
   onClick?: MouseEventHandler<HTMLAnchorElement>
 }) {
   return (
-    <Link to={to} state={state} onClick={onClick} className="font-bold text-brand underline-offset-4 hover:underline">
+    <Link to={to} state={state} onClick={onClick} className="inline-flex min-h-7 items-center font-bold text-brand underline-offset-4 hover:underline">
       {children}
     </Link>
   )

@@ -50,7 +50,7 @@ export function SelectableRow({ selected, muted, onSelect, children }: { selecte
           onSelect()
         }
       }}
-      className={`cursor-pointer outline-none focus-visible:bg-chip ${selected ? 'bg-[#eef4ef]' : 'hover:bg-page'} ${muted ? 'text-faint' : ''}`}
+      className={`cursor-pointer outline-none focus-visible:bg-chip focus-visible:outline-2 focus-visible:outline-brand ${selected ? 'bg-surface-soft' : 'hover:bg-page'} ${muted ? 'text-muted' : ''}`}
     >
       {children}
     </tr>

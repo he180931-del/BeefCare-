@@ -14,7 +14,7 @@ export function useActor(): Actor {
 export const errText = (e: unknown, fallback = 'Không lưu được dữ liệu. Vui lòng thử lại.') => (e instanceof Error && e.message ? e.message : fallback)
 
 export function Avatar({ name }: { name: string }) {
-  return <span aria-hidden className="grid size-[22px] shrink-0 place-items-center rounded-full bg-[#eef4ef] text-[9px] font-semibold text-brand">{initials(name)}</span>
+  return <span aria-hidden className="grid size-[22px] shrink-0 place-items-center rounded-full bg-surface-soft text-[9px] font-semibold text-brand">{initials(name)}</span>
 }
 
 const STATUS_TONE = { OPEN: 'info', IN_PROGRESS: 'warn', WAITING_CUSTOMER: 'outline', RESOLVED: 'ok', CLOSED: 'outline' } as const

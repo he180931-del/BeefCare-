@@ -34,19 +34,20 @@ const basisLines = (values: ReminderItem['basisValues']) => Object.entries(value
 })
 const sexLabel = (sex: string | null | undefined) => sex === 'FEMALE' ? 'Cái' : sex === 'MALE' ? 'Đực' : '—'
 
-export function ReminderRow({ item, today, timeZone, onOpen }: { item: ReminderItem; today: string; timeZone?: string; onOpen: () => void }) {
+export function ReminderRow({ item, today, timeZone, technician = false, onOpen }: { item: ReminderItem; today: string; timeZone?: string; technician?: boolean; onOpen: () => void }) {
   const navigate = useNavigate()
   const style = URGENCY_STYLE[item.urgency]
+  const canOpenAction = Boolean(item.to && item.openLabel && (!technician || item.sourceTarget?.type === 'FEEDING_LOG'))
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule px-4 py-3 last:border-b-0">
       <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full ${style.marker}`}><Icon name={style.icon} size={14} /></span>
       <span className={`w-[88px] shrink-0 text-[11px] font-bold ${style.due}`}>{dueLabel(item, today, timeZone)}</span>
       <button type="button" onClick={onOpen} className="min-w-[200px] flex-1 cursor-pointer border-0 bg-transparent p-0 text-left" aria-label={`Chi tiết: ${item.title}`}>
-        <span className="block text-[13px] font-bold text-[#183528]">{item.title}</span>
+        <span className="block text-[13px] font-bold text-ink">{item.title}</span>
         <span className="text-[10px] text-subtle">{codeLine(item) || 'Chưa có mã bò hoặc nhóm'}{item.pen && item.code ? ` · ${item.pen}` : ''}</span>
       </button>
       <span className="w-[124px] shrink-0 rounded-[10px] bg-chip px-3 py-1.5 text-center text-[10px] font-bold text-brand-dark">{pillLabel(item.type)}</span>
-      {item.to && item.openLabel && <Button size="sm" className="w-[150px] shrink-0 justify-center" onClick={() => navigate(item.to!)}>{item.openLabel}</Button>}
+      {canOpenAction && <Button size="sm" className="w-[150px] shrink-0 justify-center" onClick={() => navigate(item.to!)}>{item.openLabel}</Button>}
     </div>
   )
 }

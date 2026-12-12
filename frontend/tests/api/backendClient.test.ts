@@ -17,6 +17,8 @@ test('command retains cookies, CSRF token and the caller request key', async () 
   const headers = request?.headers as Record<string, string>
   assert.equal(headers['X-XSRF-TOKEN'], 'csrf-value')
   assert.equal(headers['Idempotency-Key'], 'same-key-for-retry')
+  // Server texts (MSG-FE13-01/07 warnings…) must come back in Vietnamese even when the browser prefers English.
+  assert.equal(headers['Accept-Language'], 'vi')
   assert.deepEqual(JSON.parse(String(request?.body)), { code: 'A' })
 })
 test('validation errors preserve backend field errors and code', async () => {
