@@ -103,7 +103,7 @@ Copy-Item target\beefcare-openapi.json ..\docs\api\openapi.json
 ```
 
 - Surefire bỏ `*IT*`/`*IntTest*` khi chạy `test`; Failsafe chạy chúng ở `verify`. Chọn tường minh lớp liên quan và đọc báo cáo trong `target/surefire-reports` (và `target/failsafe-reports` khi dùng Failsafe).
-- `@ServiceIntegrationTest` + `testh2` dùng H2. `@IntegrationTest` dùng Testcontainers, trong đó có nhiều test CRUD legacy đang khóa: không coi lỗi của route đã khóa là bug nghiệp vụ, cũng không tự bỏ cả nhóm để báo xanh.
+- `@ServiceIntegrationTest` + `testh2` dùng H2. `@IntegrationTest` dùng Testcontainers (35 JHipster CRUD `*Resource` bị khóa bởi `denyAll()` cùng `*ResourceIT` tương ứng đã được gỡ bỏ theo đợt dọn D97; mặc định `/api/**` vẫn khóa `denyAll()`).
 - Migration: kiểm DB mới và đường nâng cấp từ schema trước đó trên DB kiểm thử riêng. Smoke DB mới không chứng minh upgrade giữ dữ liệu.
 
 ## Cập nhật contract API
