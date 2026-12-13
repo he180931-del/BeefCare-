@@ -62,8 +62,40 @@ public class SupportHistory implements Serializable {
 
     @Column(name="reason",length=1000) private String reason;
     @Column(name="details",length=2000) private String details;
+
+    /** Non-null only for internal-request-scoped timeline entries (D97); ticket timeline queries must filter internalRequest IS NULL. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "internal_request_id")
+    @JsonIgnoreProperties(value = { "ticket", "recipient", "createdBy", "domainAudit" }, allowSetters = true)
+    private InternalRequest internalRequest;
+
+    @Size(max = 30)
+    @Column(name = "actor_role", length = 30)
+    private String actorRole;
+
+    @Column(name = "request_version")
+    private Integer requestVersion;
+
+    @Size(max = 30)
+    @Column(name = "outcome", length = 30)
+    private String outcome;
+
+    @Size(max = 2000)
+    @Column(name = "note", length = 2000)
+    private String note;
+
     public String getReason(){return reason;} public void setReason(String value){reason=value;}
     public String getDetails(){return details;} public void setDetails(String value){details=value;}
+    public InternalRequest getInternalRequest() { return internalRequest; }
+    public void setInternalRequest(InternalRequest value) { internalRequest = value; }
+    public String getActorRole() { return actorRole; }
+    public void setActorRole(String value) { actorRole = value; }
+    public Integer getRequestVersion() { return requestVersion; }
+    public void setRequestVersion(Integer value) { requestVersion = value; }
+    public String getOutcome() { return outcome; }
+    public void setOutcome(String value) { outcome = value; }
+    public String getNote() { return note; }
+    public void setNote(String value) { note = value; }
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 

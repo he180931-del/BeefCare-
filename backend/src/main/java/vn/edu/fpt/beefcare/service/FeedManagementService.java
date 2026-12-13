@@ -213,7 +213,6 @@ public class FeedManagementService {
             line.setPurchaseUnit(trim(input.purchaseUnit())==null?feed.getStockUnit():input.purchaseUnit().trim());line.setKgReceived(kg);line.setUnitPrice(input.unitPrice());line.setLineAmount(amount);lines.save(line);goods=Math.addExact(goods,amount);
         }
         receipt.setTotalPayable(Math.addExact(goods,receipt.getTransportFee()));validateInitialPayment(receipt);receipts.saveAndFlush(receipt);
-        outbox.enqueue(ctx.farmId(),"FEED_RECEIPT_DRAFT_UPDATED","FeedReceipt",receiptId,Map.of("receiptId",receiptId));
         return view(receipt);
     }
 

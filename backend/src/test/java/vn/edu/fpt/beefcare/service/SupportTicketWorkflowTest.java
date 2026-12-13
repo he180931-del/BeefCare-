@@ -286,7 +286,7 @@ class SupportTicketWorkflowTest extends DomainTestSupport {
         InternalRequest persisted = em.find(InternalRequest.class, request.id());
         assertThat(persisted.getState()).isEqualTo("OPEN");
         assertThat(persisted.getOutcome()).isNull();
-        assertThat(em.createQuery("select count(h) from InternalRequestHistory h where h.internalRequest.id=:request", Long.class)
+        assertThat(em.createQuery("select count(h) from SupportHistory h where h.internalRequest.id=:request", Long.class)
             .setParameter("request", request.id()).getSingleResult()).isEqualTo(1L);
     }
 
@@ -388,7 +388,7 @@ class SupportTicketWorkflowTest extends DomainTestSupport {
         SupportDtos.Ticket closed = tickets.close(ticket.id(), new SupportDtos.Close(true, null, acknowledged.version()));
         assertThat(closed.status()).isEqualTo("CLOSED");
         assertThat(em.find(InternalRequest.class, request.id()).getState()).isEqualTo("CANCELLED");
-        assertThat(em.createQuery("select h from InternalRequestHistory h where h.internalRequest.id=:id order by h.id desc", InternalRequestHistory.class)
+        assertThat(em.createQuery("select h from SupportHistory h where h.internalRequest.id=:id order by h.id desc", SupportHistory.class)
             .setParameter("id", request.id()).setMaxResults(1).getSingleResult().getNote())
             .isEqualTo(SupportTicketCommandService.INTERNAL_CANCEL_ON_TICKET_CLOSE_REASON);
     }
@@ -566,8 +566,8 @@ class SupportTicketWorkflowTest extends DomainTestSupport {
         assertThatThrownBy(() -> requests.manage(cancelled.id(), new SupportDtos.InternalManage(
             "CANCEL", null, "Hủy lần nữa", cancelled.version()
         ))).isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getCode()).isEqualTo(MessageCodes.COM_05));
-        assertThat(em.createQuery("select h from InternalRequestHistory h where h.internalRequest.id=:request order by h.id", InternalRequestHistory.class)
-            .setParameter("request", request.id()).getResultList()).extracting(InternalRequestHistory::getEventType)
+        assertThat(em.createQuery("select h from SupportHistory h where h.internalRequest.id=:request order by h.id", SupportHistory.class)
+            .setParameter("request", request.id()).getResultList()).extracting(SupportHistory::getEventType)
             .contains("REASSIGNED", "CANCELLED");
     }
 

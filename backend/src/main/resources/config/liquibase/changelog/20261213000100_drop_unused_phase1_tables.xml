@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Phase 1 database cleanup: drop unused / superseded tables without modifying applied changelogs.
+        - feed_lot_allocation, feed_inventory_lot: FEFO retired per D04 (lots are warning metadata on feed_receipt_line).
+        - manager_permission: unused JHipster scaffold (permissions are fixed by role Table III-2, D29/D56).
+        - reminder_parameter: write-only legacy projection superseded by farm_parameter_version.
+        Note: platform_access_change (D96) and scenario_seed_run (DemoSeedRunner) are intentionally preserved.
+    -->
+    <changeSet id="20261213000100-drop-unused-phase1-tables" author="beefcare">
+        <dropTable tableName="feed_lot_allocation" cascadeConstraints="true"/>
+        <dropTable tableName="feed_inventory_lot" cascadeConstraints="true"/>
+        <dropTable tableName="manager_permission" cascadeConstraints="true"/>
+        <dropTable tableName="reminder_parameter" cascadeConstraints="true"/>
+    </changeSet>
+
+</databaseChangeLog>

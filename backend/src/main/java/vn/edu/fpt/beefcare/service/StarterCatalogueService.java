@@ -68,11 +68,6 @@ public class StarterCatalogueService {
         parameters.setGestationLengthDays(283); parameters.setEffectiveFrom(clock.today());
         parameters.setSourceNote("SRS SCR-56 default parameters"); parameters.setChangedBy(owner); parameters.setCreatedAt(clock.now());
         parameters.setParameterValues(JsonSupport.toJson(defaultParameters())); em.persist(parameters);
-        // Compatibility projection for the existing entry/reminder services. The version entity remains authoritative.
-        defaultParameters().forEach((name, value) -> {
-            ReminderParameter p = new ReminderParameter(); p.setFarm(farm); p.setParameterType(name);
-            p.setParamValue(String.valueOf(value)); p.setVersionNo(1); p.setEffectiveFrom(clock.today()); em.persist(p);
-        });
     }
 
     public static Map<String, Object> defaultParameters() {

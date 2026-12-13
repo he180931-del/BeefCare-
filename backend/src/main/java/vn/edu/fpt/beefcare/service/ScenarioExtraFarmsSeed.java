@@ -68,7 +68,6 @@ final class ScenarioExtraFarmsSeed {
         starters.create(farm, owner, Set.of("LAISIND", "ZEBU-D"));
         LocalDate parametersFrom = entryDate.minusDays(30);
         em.createQuery("select p from FarmParameterVersion p where p.farm=:farm", FarmParameterVersion.class).setParameter("farm", farm).getResultList().forEach(p -> p.setEffectiveFrom(parametersFrom));
-        em.createQuery("select p from ReminderParameter p where p.farm=:farm", ReminderParameter.class).setParameter("farm", farm).getResultList().forEach(p -> p.setEffectiveFrom(parametersFrom));
         membership(farm, owner, "OWNER", asOf);
 
         Pen fattening = pen(farm, owner, "VB-01", "Chuồng vỗ béo 1", 20, entryDate, asOf);

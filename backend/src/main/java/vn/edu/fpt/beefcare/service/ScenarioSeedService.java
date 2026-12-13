@@ -247,8 +247,6 @@ public class ScenarioSeedService {
             LocalDate historyStart = clock.toFarmDate(asOf).minusDays(400);
             em.createQuery("select p from FarmParameterVersion p where p.farm=:farm", FarmParameterVersion.class)
                 .setParameter("farm", farm).getResultList().forEach(p -> p.setEffectiveFrom(historyStart));
-            em.createQuery("select p from ReminderParameter p where p.farm=:farm", ReminderParameter.class)
-                .setParameter("farm", farm).getResultList().forEach(p -> p.setEffectiveFrom(historyStart));
         }
         Farm finalFarm = farm;
         boolean member = em.createQuery("select count(m) from FarmMembership m where m.farm.id=:farm and m.user.id=:user", Long.class)
