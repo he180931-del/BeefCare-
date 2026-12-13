@@ -193,11 +193,13 @@ public class ScenarioSeedService {
         Farm farm = ensureFarm(owner, asOf);
         accounts.ensureMemberships(farm, asOf, clock);
         ensurePens(farm, owner, asOf);
+        ensurePenCriteria(farm, owner, asOf);
         ensurePopulation(farm, owner, asOf);
         reproduction.create(farm, owner, asOf);
         ensureGrowth(farm, owner, asOf);
         ensureVaccinations(farm, owner, asOf);
         ensureHealth(farm, owner, asOf);
+        ensureScenarioEdgeCases(farm, owner, asOf);
         exitHistory.create(farm, owner, asOf);
         feed.create(farm, owner, asOf, clock);
         payments.ensure(farm, owner, asOf, clock);
@@ -271,6 +273,91 @@ public class ScenarioSeedService {
             pen.setDescription(ScenarioNames.penName(code)); pen.setCreatedBy(owner); pen.setCreatedAt(asOf); pen.setUpdatedAt(asOf); em.persist(pen);
         }
         em.flush();
+    }
+
+    private void ensurePenCriteria(Farm farm, AppUser owner, Instant asOf) {
+        LocalDate effectiveFrom = clock.toFarmDate(asOf).minusDays(400);
+        seedPenCriteria(farm, owner, ScenarioNames.PEN_FATTENING_A, effectiveFrom, asOf,
+            java.util.Set.of(PurposeType.FATTENING), java.util.Set.of(LifeStage.YOUNG_STOCK, LifeStage.ADULT),
+            null, 6, new BigDecimal("180.00"));
+        seedPenCriteria(farm, owner, ScenarioNames.PEN_BREEDING, effectiveFrom, asOf,
+            java.util.Set.of(PurposeType.BREEDING), java.util.Set.of(LifeStage.ADULT),
+            Sex.FEMALE, 14, new BigDecimal("260.00"));
+        em.flush();
+    }
+
+    private void seedPenCriteria(Farm farm, AppUser owner, String penCode, LocalDate effectiveFrom, Instant at,
+                                 java.util.Set<PurposeType> purposes, java.util.Set<LifeStage> stages,
+                                 Sex sex, Integer minAgeMonths, BigDecimal minWeightKg) {
+        Pen pen = em.createQuery("select p from Pen p where p.farm.id=:farm and p.code=:code", Pen.class)
+            .setParameter("farm", farm.getId()).setParameter("code", penCode).getResultStream().findFirst().orElse(null);
+        if (pen == null) return;
+        long existing = em.createQuery("select count(v) from PenCriteriaVersion v where v.pen.id=:pen", Long.class)
+            .setParameter("pen", pen.getId()).getSingleResult();
+        if (existing > 0) return;
+        PenCriteriaVersion criteria = new PenCriteriaVersion();
+        criteria.setFarm(farm); criteria.setPen(pen); criteria.setVersionNo(1);
+        criteria.setPurposeTypes(purposes); criteria.setLifeStages(stages); criteria.setSex(sex);
+        criteria.setMinAgeMonths(minAgeMonths); criteria.setMinWeightKg(minWeightKg);
+        criteria.setEffectiveFrom(effectiveFrom); criteria.setChangedBy(owner); criteria.setCreatedAt(at);
+        em.persist(criteria);
+    }
+
+    private void ensureScenarioEdgeCases(Farm farm, AppUser owner, Instant asOf) {
+        LocalDate today = clock.toFarmDate(asOf);
+        // One historical cattle profile edit on BC-000001 so the profile change log has real data.
+        Cattle sampleCow = em.createQuery("select c from Cattle c where c.farm.id=:farm and c.displayCode='BC-000001'", Cattle.class)
+            .setParameter("farm", farm.getId()).getResultStream().findFirst().orElse(null);
+        if (sampleCow != null) {
+            long changes = em.createQuery("select count(h) from CattleProfileChange h where h.cattle.id=:cattle", Long.class)
+                .setParameter("cattle", sampleCow.getId()).getSingleResult();
+            if (changes == 0) {
+                String oldTag = sampleCow.getEarTagNumber();
+                String newTag = "BV-TAI-001";
+                LocalDate effectiveDate = today.minusDays(15);
+                Instant changedAt = effectiveDate.atStartOfDay(DEMO_ZONE).toInstant();
+                sampleCow.setEarTagNumber(newTag);
+                sampleCow.setNotes("Bổ sung thẻ tai phụ nhựa vàng sau đợt kiểm kê đàn định kỳ.");
+                CattleProfileChange tagChange = new CattleProfileChange();
+                tagChange.setFarm(farm); tagChange.setCattle(sampleCow); tagChange.setFieldGroup(ProfileFieldGroup.EAR_TAG);
+                tagChange.setOldValue(oldTag); tagChange.setNewValue(newTag);
+                tagChange.setEffectiveDate(effectiveDate);
+                tagChange.setReason("Gắn thêm thẻ tai phụ nhận diện từ xa tại chuồng vỗ béo");
+                tagChange.setChangedBy(owner); tagChange.setChangedAt(changedAt);
+                em.persist(tagChange);
+            }
+        }
+        // Two sample invitations on the demo farm: one PENDING (7 days) and one EXPIRED (for status tabs).
+        seedInvitation(farm, owner, "phamvanminh.ktv@gmail.com", "TECHNICIAN", "PENDING", 7,
+            asOf, asOf.plus(java.time.Duration.ofDays(7)), "beefcare-demo-inv-pending-01");
+        seedInvitation(farm, owner, "nguyenquangdung.ql@gmail.com", "MANAGER", "EXPIRED", 3,
+            asOf.minus(java.time.Duration.ofDays(10)), asOf.minus(java.time.Duration.ofDays(7)), "beefcare-demo-inv-expired-02");
+        em.flush();
+    }
+
+    private void seedInvitation(Farm farm, AppUser inviter, String email, String role, String status, int validityDays,
+                                Instant sentAt, Instant expiresAt, String tokenSeed) {
+        long existing = em.createQuery("select count(i) from FarmInvitation i where i.farm.id=:farm and lower(i.invitedEmail)=:email", Long.class)
+            .setParameter("farm", farm.getId()).setParameter("email", email.toLowerCase(Locale.ROOT)).getSingleResult();
+        if (existing > 0) return;
+        FarmInvitation invitation = new FarmInvitation();
+        invitation.setFarm(farm); invitation.setInvitedBy(inviter); invitation.setInvitedEmail(email);
+        invitation.setProposedRole(role); invitation.setStatus(status); invitation.setValidityDays(validityDays);
+        invitation.setCreatedAt(sentAt); invitation.setLastSentAt(sentAt); invitation.setExpiresAt(expiresAt);
+        invitation.setTokenHash(sha256Hex(farm.getId() + ":" + tokenSeed));
+        invitation.setTokenNonce(tokenSeed);
+        em.persist(invitation);
+    }
+
+    private static String sha256Hex(String input) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void ensurePopulation(Farm farm, AppUser owner, Instant asOf) {
@@ -360,26 +447,43 @@ public class ScenarioSeedService {
             int index = Integer.parseInt(animal.getDisplayCode().substring(3));
             HerdEntry source = em.createQuery("select e from HerdEntry e where e.cattle.id=:id", HerdEntry.class).setParameter("id", animal.getId()).getSingleResult();
             BigDecimal base = source.getEntryWeightKg();
-            // Weighed 60, 20 and 2 days before as-of. RPT-07 needs a weight within 7 days of the period end (weightAt), and
-            // the 30-day dashboard gain needs two weights in the period at least 14 days apart, so both have data on review day.
-            long[] daysBefore = {60L, 20L, 2L};
-            for (int measurement = 0; measurement < 3; measurement++) {
+            // Multi-month growth curve:
+            // - Long-tenure cattle (entered >= 300 days ago, breeding stock & sires): 8 checkpoints spanning ~12 months
+            //   (330, 270, 210, 150, 90, 60, 20, 2 days before as-of) so annual charts have continuous history.
+            // - Recent cattle (entered 70 days ago): 4 checkpoints (60, 40, 20, 2 days before as-of).
+            // RPT-07 needs a weight within 7 days of period end (2d), and the 30-day dashboard gain needs two weights
+            // in the period at least 14 days apart (20d & 2d).
+            long tenureDays = java.time.temporal.ChronoUnit.DAYS.between(source.getEntryDate(), today);
+            long[] daysBefore = source.getSource() == EntrySource.FARM_BORN
+                ? new long[] {60L, 20L, 2L}
+                : tenureDays >= 300L
+                    ? new long[] {330L, 270L, 210L, 150L, 90L, 60L, 20L, 2L}
+                    : new long[] {60L, 40L, 20L, 2L};
+            for (int measurement = 0; measurement < daysBefore.length; measurement++) {
                 LocalDate date = today.minusDays(daysBefore[measurement]);
                 if (source.getSource() == EntrySource.FARM_BORN) {
-                    long ageDays = java.time.temporal.ChronoUnit.DAYS.between(source.getEntryDate(), today);
+                    long ageDays = Math.max(1L, tenureDays);
                     date = source.getEntryDate().plusDays(ageDays * (measurement + 1) / 4);
                 }
+                if (date.isBefore(source.getEntryDate()) || date.isBefore(animal.getBirthDate())) continue;
                 if (em.createQuery("select count(g) from Growth g where g.cattle.id=:cattle and g.checkDate=:date", Long.class)
                     .setParameter("cattle", animal.getId()).setParameter("date", date).getSingleResult() > 0) continue;
                 Growth growth = new Growth();
                 growth.setCattle(animal); growth.setCheckDate(date); growth.setEntryTime(date.atStartOfDay(FarmTimeZones.OFFSET).toInstant());
                 growth.setObservedAt(growth.getEntryTime()); growth.setMeasuredBy(owner); growth.setMethod("SCALE"); growth.setWeightType("MEASURED");
+                long elapsedDays = java.time.temporal.ChronoUnit.DAYS.between(source.getEntryDate(), date);
                 BigDecimal gain = source.getSource() == EntrySource.FARM_BORN
-                    ? BigDecimal.valueOf(java.time.temporal.ChronoUnit.DAYS.between(source.getEntryDate(), date)).multiply(new BigDecimal("0.45"))
-                    : BigDecimal.valueOf((measurement + 1) * (animal.getLifeStage() == LifeStage.UNWEANED_CALF ? 7 : animal.getLifeStage() == LifeStage.WEANED_CALF ? 9 : 12));
+                    ? BigDecimal.valueOf(elapsedDays).multiply(new BigDecimal("0.45"))
+                    : tenureDays >= 300L
+                        ? BigDecimal.valueOf(elapsedDays).multiply(new BigDecimal("0.18")).setScale(2, java.math.RoundingMode.HALF_UP)
+                        : BigDecimal.valueOf(elapsedDays).multiply(
+                            animal.getLifeStage() == LifeStage.UNWEANED_CALF ? new BigDecimal("0.35")
+                                : animal.getLifeStage() == LifeStage.WEANED_CALF ? new BigDecimal("0.45")
+                                : new BigDecimal("0.60")
+                        ).setScale(2, java.math.RoundingMode.HALF_UP);
                 growth.setWeightKg(base.add(gain));
                 growth.setBcsScore(BigDecimal.valueOf(2.5 + ((index + measurement) % 4) * 0.5)); growth.setStatus("VALID");
-                growth.setNote(measurement == 2 ? "Cân định kỳ cuối tháng" : "Cân định kỳ"); em.persist(growth);
+                growth.setNote(measurement == daysBefore.length - 1 ? "Cân định kỳ cuối tháng" : "Cân định kỳ"); em.persist(growth);
             }
         }
         em.flush();
@@ -421,6 +525,36 @@ public class ScenarioSeedService {
                 }
             }
         }
+        // One completed historical vaccination round 6 months ago for the long-tenure breeding herd (BC-000061..BC-000115).
+        LocalDate sixMonthsAgo = today.minusDays(180);
+        String histName = "Tiêm " + vaccines.get(0).getName() + " vụ Xuân năm " + sixMonthsAgo.getYear();
+        boolean hasHist = em.createQuery("select count(s) from VaccinationSchedule s where s.farm.id=:farm and s.scheduleName=:name", Long.class)
+            .setParameter("farm", farm.getId()).setParameter("name", histName).getSingleResult() > 0;
+        if (!hasHist) {
+            List<Cattle> longTenure = em.createQuery(
+                "select c from Cattle c join HerdEntry e on e.cattle.id=c.id where c.farm.id=:farm and " + ScenarioNames.activeHerd("c")
+                    + " and e.entryDate <= :cutoff order by c.displayCode", Cattle.class)
+                .setParameter("farm", farm.getId()).setParameter("cutoff", sixMonthsAgo).getResultList();
+            if (!longTenure.isEmpty()) {
+                VaccinationSchedule hist = new VaccinationSchedule();
+                hist.setFarm(farm); hist.setVaccine(vaccines.get(0)); hist.setScheduleName(histName);
+                hist.setTargetGroup("INDIVIDUALS"); hist.setFirstDueDate(sixMonthsAgo); hist.setDoseCount(1); hist.setIntervalDays(180); hist.setStatus("COMPLETED");
+                List<Long> ids = longTenure.stream().map(Cattle::getId).toList();
+                hist.setTargetCriteria(JsonSupport.toJson(new vn.edu.fpt.beefcare.service.dto.CareDtos.ScheduleTarget(List.of(), List.of(), List.of(), ids, List.of())));
+                em.persist(hist); em.flush();
+                for (Cattle animal : longTenure) {
+                    LocalDate due = sixMonthsAgo.isBefore(animal.getBirthDate()) ? animal.getBirthDate() : sixMonthsAgo;
+                    ScheduledDose dose = new ScheduledDose(); dose.setSchedule(hist); dose.setCattle(animal); dose.setDoseNo(1); dose.setDueDate(due); dose.setStatus("DONE");
+                    em.persist(dose); em.flush();
+                    Vaccination vaccination = new Vaccination(); vaccination.setCattle(animal); vaccination.setVaccine(hist.getVaccine()); vaccination.setVaccinationDate(due);
+                    vaccination.setAdministeredAt(due.atStartOfDay(FarmTimeZones.OFFSET).toInstant()); vaccination.setEntryTime(vaccination.getAdministeredAt()); vaccination.setSource("ON_FARM");
+                    vaccination.setVaccinator(owner.getFullName()); vaccination.setDose("2 ml/con"); vaccination.setRoute("INTRAMUSCULAR");
+                    vaccination.setBatchNo(String.format("LO%02d%02d-0", due.getMonthValue(), due.getYear() % 100)); vaccination.setStatus("VALID");
+                    vaccination.setWithdrawalDays(0); vaccination.setWithdrawalEndDate(null); vaccination.setVaccineNameSnapshot(hist.getVaccine().getName());
+                    em.persist(vaccination); dose.setVaccination(vaccination); vaccination.setScheduledDose(dose);
+                }
+            }
+        }
         em.flush();
     }
 
@@ -430,8 +564,9 @@ public class ScenarioSeedService {
         medicine.setName("Oxytetracyclin 20% LA"); medicine.setWithdrawalInfo("14"); medicine.setWithdrawalDays(14); medicine.setAvailable(true); em.persist(medicine);
         List<Cattle> animals = em.createQuery("select c from Cattle c where c.farm.id=:farm and " + ScenarioNames.activeHerd("c") + " order by c.displayCode", Cattle.class)
             .setParameter("farm", farm.getId()).setMaxResults(12).getResultList();
+        int[] recoveredDaysAgo = {55, 48, 40, 32};
         for (int i = 0; i < animals.size(); i++) {
-            LocalDate opened = today.minusDays(i < 4 ? 40 : i < 8 ? 25 : 3);
+            LocalDate opened = today.minusDays(i < 4 ? recoveredDaysAgo[i] : i < 8 ? 25 : 3);
             HealthCase hc = new HealthCase(); hc.setCattle(animals.get(i)); hc.setCaseCode(ScenarioNames.healthCaseCode(codes, farm));
             hc.setOpenedDate(opened); hc.setSeverity("MILD"); hc.setSuspectedDiagnosis("Rối loạn tiêu hóa"); hc.setIsSuspectedContagious(false);
             hc.setStatus(i < 4 ? "CLOSED" : i < 8 ? "CHRONIC" : "OPEN");

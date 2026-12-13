@@ -150,12 +150,19 @@ async function record(fields, post = true) {
 const year = new Date().getFullYear(), today = new Date().toISOString().slice(0, 10)
 if (rows(await pm.call('/api/platform/finance/records')).length > 0) step('platform finance already recorded')
 else {
-await record({ type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2450000, occurredOn: `${year}-10-31`, scope: 'GENERAL', documentNumber: 'HD-0010245', description: 'Thuê máy chủ và lưu trữ tháng 10' })
-await record({ type: 'EXPENSE', category: 'EMAIL_NOTIFICATIONS', amountVnd: 350000, occurredOn: `${year}-11-05`, scope: 'GENERAL', documentNumber: 'INV-118342', description: 'Dịch vụ gửi email thông báo tháng 11' })
-await record({ type: 'EXPENSE', category: 'DOMAIN_SOFTWARE', amountVnd: 790000, occurredOn: `${year}-11-12`, scope: 'GENERAL', documentNumber: 'HD-0011207', description: 'Gia hạn tên miền và chứng chỉ SSL' })
-await record({ type: 'INCOME', category: 'USER_TRAINING', amountVnd: 3000000, occurredOn: `${year}-11-18`, scope: 'FARM', farmId: luongSon, documentNumber: 'PT-2026-031', description: 'Tập huấn sử dụng phần mềm cho trại Lương Sơn' })
-await record({ type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2450000, occurredOn: today, scope: 'GENERAL', description: 'Thuê máy chủ và lưu trữ tháng 11 (chờ hóa đơn)' }, false)
-step('platform finance: 4 posted records, 1 draft')
+const historicalRecords = [
+  { type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2200000, occurredOn: `${year}-03-31`, scope: 'GENERAL', documentNumber: `HD-${year}0301`, description: 'Thuê máy chủ và lưu trữ quý 1' },
+  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 2500000, occurredOn: `${year}-05-15`, scope: 'FARM', farmId: baVi, documentNumber: `PT-${year}-012`, description: 'Tập huấn nhập liệu và quản lý đàn cho trại Ba Vì' },
+  { type: 'EXPENSE', category: 'EMAIL_NOTIFICATIONS', amountVnd: 320000, occurredOn: `${year}-07-10`, scope: 'GENERAL', documentNumber: `INV-${year}0710`, description: 'Dịch vụ gửi email thông báo quý 2' },
+  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 2800000, occurredOn: `${year}-09-20`, scope: 'FARM', farmId: trangBom, documentNumber: `PT-${year}-024`, description: 'Tập huấn vận hành phần mềm cho trại Trảng Bom' },
+  { type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2450000, occurredOn: `${year}-10-31`, scope: 'GENERAL', documentNumber: 'HD-0010245', description: 'Thuê máy chủ và lưu trữ tháng 10' },
+  { type: 'EXPENSE', category: 'EMAIL_NOTIFICATIONS', amountVnd: 350000, occurredOn: `${year}-11-05`, scope: 'GENERAL', documentNumber: 'INV-118342', description: 'Dịch vụ gửi email thông báo tháng 11' },
+  { type: 'EXPENSE', category: 'DOMAIN_SOFTWARE', amountVnd: 790000, occurredOn: `${year}-11-12`, scope: 'GENERAL', documentNumber: 'HD-0011207', description: 'Gia hạn tên miền và chứng chỉ SSL' },
+  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 3000000, occurredOn: `${year}-11-18`, scope: 'FARM', farmId: luongSon, documentNumber: 'PT-2026-031', description: 'Tập huấn sử dụng phần mềm cho trại Lương Sơn' },
+].filter((r) => r.occurredOn <= today)
+for (const entry of historicalRecords) await record(entry)
+await record({ type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2450000, occurredOn: today, scope: 'GENERAL', description: 'Thuê máy chủ và lưu trữ tháng 12 (chờ hóa đơn)' }, false)
+step(`platform finance: ${historicalRecords.length} posted records (full-year Q1-Q4), 1 draft`)
 await pm.call('/api/platform/finance/reports', { method: 'POST', body: { dateFrom: `${year}-01-01`, dateTo: today, farmId: null, sourceFilter: null } })
 step('platform finance: report snapshot')
 }

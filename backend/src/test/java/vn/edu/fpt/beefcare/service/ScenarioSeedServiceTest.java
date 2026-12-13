@@ -184,6 +184,26 @@ class ScenarioSeedServiceTest {
         assertThat(cattleState.state(chronic).get("healthState")).isEqualTo("MONITORING");
         assertThat(cattleState.state(treated).get("healthState")).isEqualTo("UNDER_TREATMENT");
         assertThat(cattleState.state(treated).get("withdrawalEndDate")).isNotNull();
+        // Multi-month cattle history (12-month growth curve on long-tenure herd, 5 points on fattening herd, 6-month-old vaccination round).
+        assertThat(em.createQuery("select count(g) from Growth g where g.cattle=:c and g.status='VALID'", Long.class)
+            .setParameter("c", animal("BC-000061")).getSingleResult()).isEqualTo(9L);
+        assertThat(em.createQuery("select count(g) from Growth g where g.cattle=:c and g.status='VALID'", Long.class)
+            .setParameter("c", animal("BC-000001")).getSingleResult()).isEqualTo(5L);
+        assertThat(em.createQuery("select count(s) from VaccinationSchedule s where s.farm=:farm", Long.class)
+            .setParameter("farm", farm).getSingleResult()).isEqualTo(5L);
+        // Edge-case fixtures seeded directly in code: pen criteria, cattle profile change, PENDING/EXPIRED invitations, SUSPENDED account.
+        assertThat(em.createQuery("select count(v) from PenCriteriaVersion v where v.farm=:farm", Long.class)
+            .setParameter("farm", farm).getSingleResult()).isEqualTo(2L);
+        assertThat(animal("BC-000001").getEarTagNumber()).isEqualTo("BV-TAI-001");
+        assertThat(em.createQuery("select count(h) from CattleProfileChange h where h.cattle=:c", Long.class)
+            .setParameter("c", animal("BC-000001")).getSingleResult()).isEqualTo(1L);
+        assertThat(em.createQuery("select i.status from FarmInvitation i where i.farm=:farm order by i.status", String.class)
+            .setParameter("farm", farm).getResultList()).containsExactly("EXPIRED", "PENDING");
+        var suspended = em.createQuery("select a from AppUser a where a.email=:email", AppUser.class)
+            .setParameter("email", ScenarioAccountSeed.SUSPENDED_EMAIL).getSingleResult();
+        assertThat(suspended.getAccountStatus()).isEqualTo("SUSPENDED");
+        assertThat(em.createQuery("select count(c) from AppUserStatusChange c where c.account=:acc and c.action='SUSPEND'", Long.class)
+            .setParameter("acc", suspended).getSingleResult()).isEqualTo(1L);
         var ledger = em.find(vn.edu.fpt.beefcare.domain.ScenarioSeedRun.class, result.runId());
         ledger.setStatus("FOUNDATION"); em.flush();
         assertThatThrownBy(() -> seed.run("APPLY", false, true)).isInstanceOf(IllegalStateException.class).hasMessageContaining("Legacy FOUNDATION");
