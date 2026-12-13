@@ -89,17 +89,13 @@ manual side-by-side visual comparison, or an automated test result.
 
 Today BeefCare supports manual Playwright runtime capture and side-by-side
 review only. The frontend has `playwright-core` but no `@playwright/test`, test
-config, browser-managed visual suite, or approved screenshot baselines. The
-legacy `frontend/tools/diff.py` is not currently runnable because its Pillow
-and NumPy dependencies are absent; do not install them implicitly. Automated
-visual regression later requires explicit user approval and Luna Testing
-ownership for dependencies, runner, baselines, thresholds, and CI behavior.
+config, browser-managed visual suite, or approved screenshot baselines.
+Automated visual regression later requires explicit user approval and Luna
+Testing ownership for dependencies, runner, baselines, thresholds, and CI
+behavior.
 
-`frontend/tools/shot.mjs` is legacy capture support, not the canonical evidence
-workflow: it defaults to port `5199` and `localhost`, hardcodes a local browser
-binary, and mutates localStorage. Do not use it as proof or silently adapt the
-environment to it. Use the project-local Playwright CLI workflow and log any
-explicitly approved state mutation.
+Use the project-local Playwright CLI workflow and log any explicitly approved
+state mutation.
 
 ## Parallel feature worktree workflow
 
