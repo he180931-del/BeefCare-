@@ -56,20 +56,28 @@ const luongSon = await farmOf(thu, 'Trang trại bò Lương Sơn')
 const trangBom = await farmOf(long, 'Trang trại bò Trảng Bom')
 const camLo = await farmOf(thu, 'Trang trại bò Cam Lộ')
 
-// FE-07 farm announcements, each with its author's role and recipients.
+// FE-07 farm announcements, each with its author's role and recipients (checked by title so live December
+// announcements are created alongside the 11 historical monthly announcements seeded in Java).
+const existingAnnouncementKeys = new Set()
+for (const [session, farmId] of [[owner, baVi], [thu, luongSon], [long, trangBom]]) {
+  rows(await session.call(`/api/farms/${farmId}/announcements`)).forEach((a) => {
+    if (a?.title) existingAnnouncementKeys.add(`${farmId}:${a.title}`)
+  })
+}
 async function announce(session, farmId, title, body, recipientRoles) {
+  if (existingAnnouncementKeys.has(`${farmId}:${title}`)) {
+    step(`announcement "${title}" already recorded`)
+    return
+  }
   const draft = await session.call(`/api/farms/${farmId}/announcements/drafts`, { method: 'POST', body: { title, body, recipientRoles } })
   await session.call(`/api/farms/${farmId}/announcements/${draft.id}/publish`, { method: 'POST', body: { expectedVersion: draft.version } })
   step(`announcement "${title}"`)
 }
-if (rows(await owner.call(`/api/farms/${baVi}/announcements`)).length > 0) step('announcements already recorded')
-else {
-  await announce(owner, baVi, 'Lịch tiêm LMLM đợt 2', 'Thứ Bảy tuần này tiêm vắc-xin Lở mồm long móng cho toàn bộ bò vỗ béo chuồng VB-A và VB-B. Anh em chuẩn bị gióng cố định từ 6 giờ sáng, cán bộ thú y xã đến lúc 7 giờ.', ['MANAGER', 'TECHNICIAN'])
-  await announce(owner, baVi, 'Vệ sinh tiêu độc chuồng cuối tháng', 'Chiều thứ Sáu cuối tháng phun tiêu độc toàn bộ khu chuồng và rắc vôi lối đi. Kỹ thuật viên ghi lại chuồng đã làm vào nhật ký.', ['TECHNICIAN'])
-  await announce(manager, baVi, 'Nhập lô cám tinh mới', 'Đại lý Minh Phát giao 1,5 tấn cám tinh vào sáng mai. Khi nhận kiểm tra bao bì, hạn dùng và độ ẩm trước khi xếp kho.', ['TECHNICIAN'])
-  await announce(thu, luongSon, 'Cân định kỳ đàn vỗ béo', 'Anh Hùng sắp xếp cân toàn bộ 8 con vỗ béo trong tuần này và nhập số liệu lên hệ thống trước Chủ nhật.', ['MANAGER'])
-  await announce(long, trangBom, 'Theo dõi bò cái sắp động dục', 'Các con trong chuồng SS-01 đang vào chu kỳ. Kỹ thuật viên quan sát sáng và chiều, báo ngay khi thấy biểu hiện động dục.', ['TECHNICIAN'])
-}
+await announce(owner, baVi, 'Lịch tiêm LMLM đợt 2', 'Thứ Bảy tuần này tiêm vắc-xin Lở mồm long móng cho toàn bộ bò vỗ béo chuồng VB-A và VB-B. Anh em chuẩn bị gióng cố định từ 6 giờ sáng, cán bộ thú y xã đến lúc 7 giờ.', ['MANAGER', 'TECHNICIAN'])
+await announce(owner, baVi, 'Vệ sinh tiêu độc chuồng cuối tháng', 'Chiều thứ Sáu cuối tháng phun tiêu độc toàn bộ khu chuồng và rắc vôi lối đi. Kỹ thuật viên ghi lại chuồng đã làm vào nhật ký.', ['TECHNICIAN'])
+await announce(manager, baVi, 'Nhập lô cám tinh mới', 'Đại lý Minh Phát giao 1,5 tấn cám tinh vào sáng mai. Khi nhận kiểm tra bao bì, hạn dùng và độ ẩm trước khi xếp kho.', ['TECHNICIAN'])
+await announce(thu, luongSon, 'Cân định kỳ đàn vỗ béo', 'Anh Hùng sắp xếp cân toàn bộ 8 con vỗ béo trong tuần này và nhập số liệu lên hệ thống trước Chủ nhật.', ['MANAGER'])
+await announce(long, trangBom, 'Theo dõi bò cái sắp động dục', 'Các con trong chuồng SS-01 đang vào chu kỳ. Kỹ thuật viên quan sát sáng và chiều, báo ngay khi thấy biểu hiện động dục.', ['TECHNICIAN'])
 
 // FE-20 support: Owner tickets handled by Customer Support, with internal requests to the Platform Manager.
 const cs = await as(CS)
@@ -147,23 +155,39 @@ async function record(fields, post = true) {
   const created = await pm.call('/api/platform/finance/records', { method: 'POST', body: { fields: { sourceType: 'MANUAL', ...fields } } })
   if (post) await pm.call(`/api/platform/finance/records/${created.id}/post`, { method: 'POST', body: { version: created.version } })
 }
-const year = new Date().getFullYear(), today = new Date().toISOString().slice(0, 10)
+const now = new Date(), today = now.toISOString().slice(0, 10)
+const monthDate = (monthsAgo, day = 15) => {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1))
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
+  d.setUTCDate(Math.min(day, lastDay))
+  const iso = d.toISOString().slice(0, 10)
+  return iso > today ? today : iso
+}
 if (rows(await pm.call('/api/platform/finance/records')).length > 0) step('platform finance already recorded')
 else {
-const historicalRecords = [
-  { type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2200000, occurredOn: `${year}-03-31`, scope: 'GENERAL', documentNumber: `HD-${year}0301`, description: 'Thuê máy chủ và lưu trữ quý 1' },
-  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 2500000, occurredOn: `${year}-05-15`, scope: 'FARM', farmId: baVi, documentNumber: `PT-${year}-012`, description: 'Tập huấn nhập liệu và quản lý đàn cho trại Ba Vì' },
-  { type: 'EXPENSE', category: 'EMAIL_NOTIFICATIONS', amountVnd: 320000, occurredOn: `${year}-07-10`, scope: 'GENERAL', documentNumber: `INV-${year}0710`, description: 'Dịch vụ gửi email thông báo quý 2' },
-  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 2800000, occurredOn: `${year}-09-20`, scope: 'FARM', farmId: trangBom, documentNumber: `PT-${year}-024`, description: 'Tập huấn vận hành phần mềm cho trại Trảng Bom' },
-  { type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2450000, occurredOn: `${year}-10-31`, scope: 'GENERAL', documentNumber: 'HD-0010245', description: 'Thuê máy chủ và lưu trữ tháng 10' },
-  { type: 'EXPENSE', category: 'EMAIL_NOTIFICATIONS', amountVnd: 350000, occurredOn: `${year}-11-05`, scope: 'GENERAL', documentNumber: 'INV-118342', description: 'Dịch vụ gửi email thông báo tháng 11' },
-  { type: 'EXPENSE', category: 'DOMAIN_SOFTWARE', amountVnd: 790000, occurredOn: `${year}-11-12`, scope: 'GENERAL', documentNumber: 'HD-0011207', description: 'Gia hạn tên miền và chứng chỉ SSL' },
-  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 3000000, occurredOn: `${year}-11-18`, scope: 'FARM', farmId: luongSon, documentNumber: 'PT-2026-031', description: 'Tập huấn sử dụng phần mềm cho trại Lương Sơn' },
+// Full 12-month monthly history (M-12 through M-0) so FE-21 charts and reports have continuous data in every month.
+const monthlyRecords = [
+  { type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2100000, occurredOn: monthDate(12, 20), scope: 'GENERAL', documentNumber: 'HD-FIN-M12', description: 'Thuê máy chủ và lưu trữ cuối năm trước' },
+  { type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2150000, occurredOn: monthDate(11, 25), scope: 'GENERAL', documentNumber: 'HD-FIN-M11', description: 'Thuê máy chủ và lưu trữ tháng 1' },
+  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 2200000, occurredOn: monthDate(10, 18), scope: 'FARM', farmId: baVi, documentNumber: 'PT-FIN-M10', description: 'Hướng dẫn thiết lập danh mục ban đầu cho trại Ba Vì' },
+  { type: 'EXPENSE', category: 'EMAIL_NOTIFICATIONS', amountVnd: 310000, occurredOn: monthDate(10, 26), scope: 'GENERAL', documentNumber: 'INV-FIN-M10', description: 'Dịch vụ gửi email thông báo tháng 2' },
+  { type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2200000, occurredOn: monthDate(9, 28), scope: 'GENERAL', documentNumber: 'HD-FIN-M09', description: 'Thuê máy chủ và lưu trữ tháng 3' },
+  { type: 'EXPENSE', category: 'DOMAIN_SOFTWARE', amountVnd: 650000, occurredOn: monthDate(8, 15), scope: 'GENERAL', documentNumber: 'HD-FIN-M08', description: 'Gia hạn công cụ giám sát hạ tầng tháng 4' },
+  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 2500000, occurredOn: monthDate(7, 15), scope: 'FARM', farmId: baVi, documentNumber: 'PT-FIN-M07', description: 'Tập huấn nhập liệu và quản lý đàn cho trại Ba Vì' },
+  { type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2300000, occurredOn: monthDate(6, 25), scope: 'GENERAL', documentNumber: 'HD-FIN-M06', description: 'Thuê máy chủ và lưu trữ tháng 6' },
+  { type: 'EXPENSE', category: 'EMAIL_NOTIFICATIONS', amountVnd: 320000, occurredOn: monthDate(5, 10), scope: 'GENERAL', documentNumber: 'INV-FIN-M05', description: 'Dịch vụ gửi email thông báo tháng 7' },
+  { type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2350000, occurredOn: monthDate(4, 24), scope: 'GENERAL', documentNumber: 'HD-FIN-M04', description: 'Thuê máy chủ và lưu trữ tháng 8' },
+  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 2800000, occurredOn: monthDate(3, 20), scope: 'FARM', farmId: trangBom, documentNumber: 'PT-FIN-M03', description: 'Tập huấn vận hành phần mềm cho trại Trảng Bom' },
+  { type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2450000, occurredOn: monthDate(2, 28), scope: 'GENERAL', documentNumber: 'HD-0010245', description: 'Thuê máy chủ và lưu trữ tháng 10' },
+  { type: 'EXPENSE', category: 'EMAIL_NOTIFICATIONS', amountVnd: 350000, occurredOn: monthDate(1, 5), scope: 'GENERAL', documentNumber: 'INV-118342', description: 'Dịch vụ gửi email thông báo tháng 11' },
+  { type: 'EXPENSE', category: 'DOMAIN_SOFTWARE', amountVnd: 790000, occurredOn: monthDate(1, 12), scope: 'GENERAL', documentNumber: 'HD-0011207', description: 'Gia hạn tên miền và chứng chỉ SSL' },
+  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 3000000, occurredOn: monthDate(1, 18), scope: 'FARM', farmId: luongSon, documentNumber: 'PT-2026-031', description: 'Tập huấn sử dụng phần mềm cho trại Lương Sơn' },
+  { type: 'INCOME', category: 'USER_TRAINING', amountVnd: 1800000, occurredOn: monthDate(0, 5), scope: 'FARM', farmId: baVi, documentNumber: 'PT-2026-042', description: 'Hỗ trợ kiểm kê và đối chiếu báo cáo cuối năm trại Ba Vì' },
 ].filter((r) => r.occurredOn <= today)
-for (const entry of historicalRecords) await record(entry)
-await record({ type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2450000, occurredOn: today, scope: 'GENERAL', description: 'Thuê máy chủ và lưu trữ tháng 12 (chờ hóa đơn)' }, false)
-step(`platform finance: ${historicalRecords.length} posted records (full-year Q1-Q4), 1 draft`)
-await pm.call('/api/platform/finance/reports', { method: 'POST', body: { dateFrom: `${year}-01-01`, dateTo: today, farmId: null, sourceFilter: null } })
+for (const entry of monthlyRecords) await record(entry)
+await record({ type: 'EXPENSE', category: 'SERVER_STORAGE', amountVnd: 2450000, occurredOn: today, scope: 'GENERAL', description: 'Thuê máy chủ và lưu trữ tháng này (chờ hóa đơn)' }, false)
+step(`platform finance: ${monthlyRecords.length} posted records (full 12-month history), 1 draft`)
+await pm.call('/api/platform/finance/reports', { method: 'POST', body: { dateFrom: monthDate(12, 1), dateTo: today, farmId: null, sourceFilter: null } })
 step('platform finance: report snapshot')
 }
 console.log('Done.')
