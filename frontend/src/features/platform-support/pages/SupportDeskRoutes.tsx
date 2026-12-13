@@ -6,8 +6,8 @@ import TicketPage from './TicketPage'
 export default function SupportDeskRoutes() {
   return (
     <Routes>
-      <Route index element={<QueuePage />} />
-      <Route path="duoc-giao" element={<QueuePage initialTab="mine" />} />
+      <Route index element={<QueuePage initialTab="all" title="Hàng đợi hỗ trợ" />} />
+      <Route path="duoc-giao" element={<QueuePage initialTab="mine" title="Yêu cầu được giao" />} />
       <Route path="thong-bao" element={<NotificationsPage />} />
       <Route path=":id" element={<TicketPage />} />
     </Routes>

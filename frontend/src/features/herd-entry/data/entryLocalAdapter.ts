@@ -66,6 +66,9 @@ export const localView = async (filters: EntryListFilters = {}): Promise<EntryLi
       cattleFarmBorn: sum(posted.filter((row) => row.type === 'Bê sinh tại trại'), (row) => row.count) + older.calfCows,
       purchaseAmount: sum(purchases, (row) => row.total) + older.buyMoney,
       owedToSellers: sum(purchases, (row) => row.debt),
+      owedVouchers: purchases
+        .filter((row) => (row.debt ?? 0) > 0)
+        .map((row) => ({ id: row.id, code: row.id, outstanding: row.debt ?? 0 })),
     },
   }
 }

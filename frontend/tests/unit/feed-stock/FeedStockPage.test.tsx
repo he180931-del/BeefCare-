@@ -167,7 +167,9 @@ describe('SCR-77 Feed Stock page', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Đang tải tồn kho…')
     expect(screen.queryByRole('row', { name: /TA-01/i })).not.toBeInTheDocument()
     expect(screen.getByText('Giá trị tồn kho')).toBeInTheDocument()
-    expect(screen.getAllByText('Chưa tải được dữ liệu')).toHaveLength(2)
+    expect(screen.getAllByText('Đang tải…')).toHaveLength(4)
+    expect(screen.queryByText('Chưa tải được dữ liệu')).not.toBeInTheDocument()
+    expect(screen.queryByText('Chưa tải được danh mục')).not.toBeInTheDocument()
 
     resolveStock?.(FEED_STOCK_MOCK)
     expect(await screen.findByRole('row', { name: /TA-01/i })).toBeInTheDocument()
@@ -214,6 +216,7 @@ describe('SCR-77 Feed Stock page', () => {
     renderPage()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Không thể kết nối máy chủ.')
+    expect(screen.getAllByText('Chưa tải được dữ liệu')).toHaveLength(2)
     expect(screen.queryByRole('row', { name: /TA-01/i })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Thử tải lại' }))

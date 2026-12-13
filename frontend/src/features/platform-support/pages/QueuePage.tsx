@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
@@ -13,11 +13,14 @@ import { useSupportCommands, useSupportQueue, useSupportQueueTarget } from '../h
 const TITLE = 'Hàng đợi hỗ trợ'
 const PAGE_SIZE = 50
 
-export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTab }) {
+export default function QueuePage({ initialTab = 'all', title = TITLE }: { initialTab?: QueueTab; title?: string }) {
   const me = useActor()
   const navigate = useNavigate()
   const demo = useDemoState()
   const [filters, setFilters] = useState<QueueFilters>({ tab: initialTab, page: 1, size: PAGE_SIZE })
+  useEffect(() => {
+    setFilters({ tab: initialTab, page: 1, size: PAGE_SIZE })
+  }, [initialTab])
   const [m, , closeModal] = useModalParam()
   const [params] = useSearchParams()
   const claimCode = params.get('t')
@@ -29,9 +32,9 @@ export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTa
   const { claim: claimCommand } = useSupportCommands()
   const patch = (next: Partial<QueueFilters>) => setFilters((f) => ({ ...f, page: 1, ...next }))
 
-  if (demo === 'load-error') return <Layout title={TITLE}><ErrorBlock variant="panel" message="Không tải được hàng đợi hỗ trợ." onRetry={refetch} /></Layout>
-  if (loading && !data) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
-  if (error || !data) return <Layout title={TITLE}><ErrorBlock variant="panel" message={errText(error, 'Không tải được hàng đợi hỗ trợ.')} onRetry={refetch} /></Layout>
+  if (demo === 'load-error') return <Layout title={title}><ErrorBlock variant="panel" message="Không tải được hàng đợi hỗ trợ." onRetry={refetch} /></Layout>
+  if (loading && !data) return <Layout title={title}><LoadingBlock variant="panel" /></Layout>
+  if (error || !data) return <Layout title={title}><ErrorBlock variant="panel" message={errText(error, 'Không tải được hàng đợi hỗ trợ.')} onRetry={refetch} /></Layout>
 
   const claim = async (code: string, expectedVersion: number, reason?: string) => {
     try {
@@ -52,9 +55,9 @@ export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTa
   ]
 
   return (
-    <Layout title={TITLE}>
+    <Layout title={title}>
       <div className="flex flex-col gap-4">
-        <PageHeader title={TITLE} />
+        <PageHeader title={title} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric surface="panel" tone={counts.unassigned > 0 ? 'warn' : 'default'} label="Chưa có người nhận" value={counts.unassigned} note={`${counts.unassignedHigh} ưu tiên cao`} warn={counts.unassigned > 0} />
           <Metric surface="panel" label="Yêu cầu của tôi" value={counts.mine} note={`${me.name} đang phụ trách`} />

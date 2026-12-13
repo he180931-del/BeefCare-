@@ -14,7 +14,9 @@ function hasUnavailableConsumption(row: Pick<FeedStockRow, 'averageDailyUseKg' |
   return row.averageDailyUseKg === 0 && row.daysOfCover === null
 }
 
-export function FeedStockSummary({ rows, headCount }: { rows: readonly FeedStockRow[] | null; headCount?: number | null }) {
+export function FeedStockSummary({ rows, headCount, loading = false }: { rows: readonly FeedStockRow[] | null; headCount?: number | null; loading?: boolean }) {
+  const missingCatalogueSub = loading ? 'Đang tải…' : 'Chưa tải được danh mục'
+  const missingDataSub = loading ? 'Đang tải…' : 'Chưa tải được dữ liệu'
   const stockValue = rows?.reduce((total, row) => total + row.stockValue, 0)
   const averageDailyUse = rows?.reduce((total, row) => total + row.averageDailyUseKg, 0)
   const consumptionUnavailable = Boolean(rows?.length && averageDailyUse === 0 && rows.some(hasUnavailableConsumption))
@@ -41,11 +43,11 @@ export function FeedStockSummary({ rows, headCount }: { rows: readonly FeedStock
         tone={lowTone}
         label="Sắp hết / hết"
         value={lowRows === undefined ? '—' : <span className={lowRows.length ? 'text-err-fg' : undefined}>{lowRows.length}</span>}
-        sub={lowRows === undefined ? 'Chưa tải được danh mục' : lowRows.length ? lowRows.map((row) => row.name).join(' · ') : 'Không có thức ăn sắp hết'}
+        sub={lowRows === undefined ? missingCatalogueSub : lowRows.length ? lowRows.map((row) => row.name).join(' · ') : 'Không có thức ăn sắp hết'}
       />
-      <Metric compact surface="panel" label="Thức ăn đang dùng" value={activeRows === undefined ? '—' : activeRows.length} sub={activeRows === undefined ? 'Chưa tải được danh mục' : groupNote} />
-      <Metric compact surface="panel" label="Giá trị tồn kho" value={stockValue === undefined ? '—' : formatVnd(stockValue)} sub={stockValue === undefined ? 'Chưa tải được dữ liệu' : 'Theo giá nhập bình quân'} />
-      <Metric compact surface="panel" label="Tiêu thụ TB 7 ngày" value={consumptionValue} sub={averageDailyUse === undefined ? 'Chưa tải được dữ liệu' : perHead} />
+      <Metric compact surface="panel" label="Thức ăn đang dùng" value={activeRows === undefined ? '—' : activeRows.length} sub={activeRows === undefined ? missingCatalogueSub : groupNote} />
+      <Metric compact surface="panel" label="Giá trị tồn kho" value={stockValue === undefined ? '—' : formatVnd(stockValue)} sub={stockValue === undefined ? missingDataSub : 'Theo giá nhập bình quân'} />
+      <Metric compact surface="panel" label="Tiêu thụ TB 7 ngày" value={consumptionValue} sub={averageDailyUse === undefined ? missingDataSub : perHead} />
     </section>
   )
 }

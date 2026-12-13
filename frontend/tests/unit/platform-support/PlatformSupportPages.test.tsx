@@ -45,6 +45,24 @@ describe('hàng đợi hỗ trợ', () => {
     renderAt('/nen-tang/ho-tro?demo=load-error')
     expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được hàng đợi hỗ trợ.')
   })
+
+  it('chuyển qua lại giữa Hàng đợi hỗ trợ và Yêu cầu được giao sẽ đổi đúng tiêu đề và tab lọc', async () => {
+    const user = userEvent.setup()
+    renderAt('/nen-tang/ho-tro', 'CS', 1, 'Phạm Thu Hà')
+
+    expect(await screen.findByRole('heading', { name: 'Hàng đợi hỗ trợ' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Tất cả / })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^Của tôi / })).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(screen.getByRole('link', { name: 'Yêu cầu được giao' }))
+    expect(await screen.findByRole('heading', { name: 'Yêu cầu được giao' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Của tôi / })).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.queryByText('Chưa nhận')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Hàng đợi hỗ trợ' }))
+    expect(await screen.findByRole('heading', { name: 'Hàng đợi hỗ trợ' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Tất cả / })).toHaveAttribute('aria-pressed', 'true'))
+  })
 })
 
 describe('yêu cầu nội bộ trong phiên mock', () => {

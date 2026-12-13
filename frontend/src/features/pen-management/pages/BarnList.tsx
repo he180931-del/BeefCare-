@@ -111,7 +111,8 @@ export default function BarnList() {
     navigate(`/cattle?pen=${encodeURIComponent(pen)}`)
   }
 
-  const summary = `${header.penCount} chuồng · ${header.used}/${header.total} chỗ`
+  const initialLoading = loading && !data
+  const summary = initialLoading ? 'Đang tải…' : `${header.penCount} chuồng · ${header.used}/${header.total} chỗ`
   const content = (
     <>
       {!useMobileShell && (
@@ -149,6 +150,11 @@ export default function BarnList() {
           />
         </div>
         <div ref={detailRef} className="min-w-0">
+          {!selected && initialLoading && (
+            <div role="status" className="rounded-2xl border border-field bg-white p-6 text-sm text-muted">
+              Đang tải chi tiết chuồng…
+            </div>
+          )}
           {selected && (
             <BarnPanel
               key={selected.code}

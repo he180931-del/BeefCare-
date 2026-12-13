@@ -468,14 +468,14 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                   <thead>
                     <tr>
                       <Th className={`${TH} w-[20px]`} />
-                      <Th className={`${TH} w-[90px]`}>Bê · thẻ tai</Th>
-                      <Th className={`${TH} w-[170px]`}>Mẹ</Th>
-                      <Th className={`${TH} w-[210px]`}>Bố / nguồn tinh</Th>
-                      <Th className={`${TH} w-[78px]`}>Ngày sinh</Th>
-                      <Th className={`${TH} w-[56px]`}>Giới tính</Th>
-                      <Th className={`${TH} w-[72px]`}>Cân sơ sinh</Th>
-                      <Th className={`${TH} w-[110px]`}>Chuồng nhận</Th>
-                      <Th className={`${TH} w-[92px]`}>Mục đích nuôi</Th>
+                      <Th className={`${TH} w-[88px]`}>Bê · thẻ tai</Th>
+                      <Th className={`${TH} w-[130px]`}>Mẹ</Th>
+                      <Th className={`${TH} w-[150px]`}>Bố / nguồn tinh</Th>
+                      <Th className={`${TH} w-[76px]`}>Ngày sinh</Th>
+                      <Th className={`${TH} w-[52px]`}>Giới tính</Th>
+                      <Th className={`${TH} w-[68px]`}>Cân sơ sinh</Th>
+                      <Th className={`${TH} w-[96px]`}>Chuồng nhận</Th>
+                      <Th className={`${TH} w-[86px]`}>Mục đích nuôi</Th>
                       <Th className={TH} />
                     </tr>
                   </thead>
@@ -490,9 +490,9 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                           />
                         </Td>
                         <Td className={TH}><span className="whitespace-nowrap">{c.tag || 'Chưa gắn thẻ'}</span><br />{c.name}</Td>
-                        <Td className={TH}><span className="whitespace-nowrap">{c.mother || 'Không rõ'}</span></Td>
-                        <Td className={TH}><span className="whitespace-nowrap">{c.sireSource === 'AI' || c.semenBatch
-                          ? `TTNT · ${c.semenBatch || c.externalSireName || c.father || 'Không rõ'}` : c.father || 'Không rõ'}</span></Td>
+                        <Td className={TH}>{c.mother || 'Không rõ'}</Td>
+                        <Td className={TH}>{c.sireSource === 'AI' || c.semenBatch
+                          ? `TTNT · ${c.semenBatch || c.externalSireName || c.father || 'Không rõ'}` : c.father || 'Không rõ'}</Td>
                         <Td className={`${TH} whitespace-nowrap`}>{dmy(c.born)}</Td>
                         <Td className={TH}>{c.sex}</Td>
                         <Td className={`${TH} whitespace-nowrap`}>{`${money(c.weight)} kg${c.estimated ? ' UT' : ''}`}</Td>

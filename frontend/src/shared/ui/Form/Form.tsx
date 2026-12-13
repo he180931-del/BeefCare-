@@ -29,7 +29,7 @@ export function Field({ label, id, hint, children }: { label: ReactNode; id?: st
 export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <div className={cx('relative', className)}>
-      <select className={cx(fieldCls, 'cursor-pointer appearance-none pr-8')} {...p}>{children}</select>
+      <select className={cx(fieldCls, 'cursor-pointer appearance-none [-webkit-appearance:none] overflow-hidden text-ellipsis whitespace-nowrap pl-2.5 pr-8')} {...p}>{children}</select>
       <Icon name="chevron-down" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />
     </div>
   )
@@ -42,7 +42,7 @@ export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLS
 export function FilterSelect({ className, children, size, ...p }: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { size?: 'lg' }) {
   return (
     <div className={cx('relative inline-block max-w-full', className)}>
-      <select className={cx('w-full cursor-pointer appearance-none border border-edge bg-white pl-[15px] pr-8 text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25', size === 'lg' ? 'h-[46px] rounded-xl text-sm' : 'h-[38px] rounded-md text-xs')} {...p}>{children}</select>
+      <select className={cx('w-full cursor-pointer appearance-none [-webkit-appearance:none] overflow-hidden text-ellipsis whitespace-nowrap border border-edge bg-white pl-[15px] pr-8 text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25', size === 'lg' ? 'h-[46px] rounded-xl py-2.5 text-sm leading-6' : 'h-[38px] rounded-md py-2 text-xs leading-5')} {...p}>{children}</select>
       <Icon name="chevron-down" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" />
     </div>
   )

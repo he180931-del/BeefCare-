@@ -110,7 +110,7 @@ export default function FeedStockPage() {
         {routeMessage && <Note tone="ok">{routeMessage}</Note>}
 
         <section role="tabpanel" aria-label="Tồn kho thức ăn" className="flex flex-col gap-4">
-          <FeedStockSummary rows={stockQuery.data} headCount={sideQuery?.headCount} />
+          <FeedStockSummary rows={stockQuery.data} headCount={sideQuery?.headCount} loading={stockQuery.loading && !stockQuery.data} />
 
           {!stockQuery.loading && !errorMessage && lowRows.length > 0 && (
             <aside role="alert" aria-label="Cảnh báo tồn kho thấp" className="rounded-2xl border border-warn-bg bg-warn-bg/35 p-4 text-sm text-ink">

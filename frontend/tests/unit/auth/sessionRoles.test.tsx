@@ -289,6 +289,22 @@ describe('role navigation', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Bạn không có quyền thực hiện thao tác này.')
   })
 
+  it('redirects a platform role to its own home without MSG-COM-01 right after sign-in from a previous session URL', () => {
+    render(
+      <SessionContext.Provider value={sessionFor('PM')}>
+        <MemoryRouter initialEntries={[{ pathname: '/nen-tang/ho-tro/TK-1029', state: { fromSignIn: true } }]}>
+          <Routes>
+            <Route path="/nen-tang/ho-tro/:id" element={<RoleGate allow={['CS']}><div>Ticket CS</div></RoleGate>} />
+            <Route path="/nen-tang/dich-vu" element={<Layout title="Dịch vụ trang trại"><div>Trang PM</div></Layout>} />
+          </Routes>
+        </MemoryRouter>
+      </SessionContext.Provider>,
+    )
+    expect(screen.queryByText('Ticket CS')).not.toBeInTheDocument()
+    expect(screen.getByText('Trang PM')).toBeInTheDocument()
+    expect(screen.queryByText('Bạn không có quyền thực hiện thao tác này.')).not.toBeInTheDocument()
+  })
+
   it('keeps the plain redirect, without MSG-COM-01, for a farm role', () => {
     withSession('TECHNICIAN', '/tong-quan', <RoleGate allow={['OWNER', 'MANAGER']}><div>Bí mật</div></RoleGate>)
     expect(screen.getByText('Trang kỹ thuật viên')).toBeInTheDocument()
@@ -350,6 +366,16 @@ describe('shell menu by role', () => {
 describe('mock sign-in', () => {
   it('has one demo account for each role', () => {
     expect(DEMO_USERS.map((user) => user.role).sort()).toEqual(['CS', 'MANAGER', 'OWNER', 'PM', 'SA', 'TECHNICIAN'])
+  })
+
+  it.each([
+    ['cs@beefcare.local', '/nen-tang/ho-tro'],
+    ['pm@beefcare.local', '/nen-tang/dich-vu'],
+    ['sa@beefcare.local', '/nen-tang/tai-khoan'],
+  ] as const)('never sends platform demo account %s to owner registration', (email, homePath) => {
+    const user = demoUserFor(email)
+    expect(needsOwnerRegistration(user)).toBe(false)
+    expect(homePathForSession(user)).toBe(homePath)
   })
 
   it('keeps the chosen account across a reload and forgets it on sign-out', async () => {
