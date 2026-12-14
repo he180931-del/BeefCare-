@@ -52,7 +52,14 @@ export default function TicketPage() {
   const [reply, setReply] = useState('')
   const [replyError, setReplyError] = useState<string | null>(null)
   const [replySending, setReplySending] = useState(false)
+  const [classifying, setClassifying] = useState(false)
   const replySendingRef = useRef(false)
+  useEffect(() => {
+    setTab('public')
+    setHistoryPage(1)
+    setReply('')
+    setReplyError(null)
+  }, [id])
   const { data: t, loading, error, refetch, setData: setTicket } = useSupportTicket(me, id)
   const { claim: claimCommand, classify: classifyCommand, reply: replyCommand, getMessages, manageInternal: manageInternalCommand, close: closeCommand } = useSupportCommands()
   const [loadedMessages, setLoadedMessages] = useState<TicketMessage[]>([])
@@ -122,7 +129,18 @@ export default function TicketPage() {
     try { await claimCommand(me, t.code, { expectedVersion: t.version }); await refetch(); showFlash(`Bạn đang phụ trách ${t.code}.`) } catch (e) { showFlash(errText(e), 'err'); void refetch() }
   }
   const classify = async (patch: { category?: TicketCategory; priority?: TicketPriority }) => {
-    try { await classifyCommand(me, t.code, { ...patch, expectedVersion: t.version }); await refetch(); showFlash('Đã lưu thay đổi.') } catch (e) { showFlash(errText(e), 'err') }
+    if (classifying) return
+    setClassifying(true)
+    try {
+      await classifyCommand(me, t.code, { ...patch, expectedVersion: t.version })
+      await refetch()
+      showFlash('Đã lưu thay đổi.')
+    } catch (e) {
+      showFlash(errText(e), 'err')
+      void refetch()
+    } finally {
+      setClassifying(false)
+    }
   }
   const sendReply = async () => {
     if (replySendingRef.current) return
@@ -303,14 +321,19 @@ export default function TicketPage() {
       <TicketDialogsHost
         ticket={t} modal={m} targetIr={targetIr} internalRequests={t.internalRequests} me={me} closeModal={closeModal} act={act} reload={() => { void refetch(); closeModal() }}
         closeTicket={closeTicket} cancelOpenInternalRequests={cancelOpenInternalRequests}
-        onViewExisting={() => { selectConversationTab('public'); closeModal() }}
+        onViewExisting={() => {
+          const existing = openIrOf(t)
+          if (existing) go('xem-yeu-cau-noi-bo', { ir: existing.code })
+          else closeModal()
+        }}
+        onSelectIr={(ir) => go('xem-yeu-cau-noi-bo', { ir: ir.code })}
       />
       {flash}
     </Layout>
   )
 }
 
-function TicketDialogsHost({ ticket: t, modal, targetIr, internalRequests, me, closeModal, act, reload, closeTicket, cancelOpenInternalRequests, onViewExisting }: {
+function TicketDialogsHost({ ticket: t, modal, targetIr, internalRequests, me, closeModal, act, reload, closeTicket, cancelOpenInternalRequests, onViewExisting, onSelectIr }: {
   ticket: Ticket
   modal: string | null
   targetIr: InternalView | undefined
@@ -322,6 +345,7 @@ function TicketDialogsHost({ ticket: t, modal, targetIr, internalRequests, me, c
   closeTicket: (reviewed: boolean, note: string) => Promise<void>
   cancelOpenInternalRequests: (ticket: Ticket) => Promise<Ticket>
   onViewExisting: () => void
+  onSelectIr: (ir: InternalView) => void
 }) {
   const v = t.version
   const commands = useSupportCommands()
@@ -349,7 +373,7 @@ function TicketDialogsHost({ ticket: t, modal, targetIr, internalRequests, me, c
           onSubmit={(reason) => act(() => commands.manageInternal(me, t.code, targetIr.code, { action: 'CANCEL', reason }), `Yêu cầu ${targetIr.code} đã được hủy.`)} />
       ) : null
     case 'xem-yeu-cau-noi-bo':
-      return targetIr ? <InternalRequestStatusDialog ir={targetIr} onClose={closeModal} /> : <InternalRequestListDialog requests={internalRequests} onClose={closeModal} />
+      return targetIr ? <InternalRequestStatusDialog ir={targetIr} onClose={closeModal} /> : <InternalRequestListDialog requests={internalRequests} onSelect={onSelectIr} onClose={closeModal} />
     case 'ghi-ket-qua': {
       const open = openIrOf(t)
       return (
@@ -408,10 +432,10 @@ function InternalRequestStatusDialog({ ir, onClose }: { ir: InternalView; onClos
   )
 }
 
-function InternalRequestListDialog({ requests, onClose }: { requests: InternalView[]; onClose: () => void }) {
+function InternalRequestListDialog({ requests, onSelect, onClose }: { requests: InternalView[]; onSelect: (ir: InternalView) => void; onClose: () => void }) {
   return (
     <Modal title="Yêu cầu nội bộ" sub="Chọn một yêu cầu để xem đầy đủ thông tin xử lý" width={960} onClose={onClose}>
-      {requests.length === 0 ? <EmptyBlock title="Chưa có yêu cầu nội bộ" sub="Ticket này chưa có yêu cầu gửi PM hoặc SA." /> : <InternalRequestTable requests={requests} onSelect={() => undefined} />}
+      {requests.length === 0 ? <EmptyBlock title="Chưa có yêu cầu nội bộ" sub="Ticket này chưa có yêu cầu gửi PM hoặc SA." /> : <InternalRequestTable requests={requests} onSelect={onSelect} />}
     </Modal>
   )
 }

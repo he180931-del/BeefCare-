@@ -53,6 +53,11 @@ function AccountsContent() {
 
   // Query orchestration belongs to the feature hook; this page only owns URL/filter presentation state.
   const { list, rows, detail, detailId, refresh } = useAccounts({ filters: { q: filters.q, status: filters.status, platformRole: filters.role, dir: filters.dir }, page, selectedId })
+  useEffect(() => {
+    if (!list.data) return
+    const maxPage = Math.max(1, list.data.totalPages)
+    if (page > maxPage) setPage(maxPage)
+  }, [list.data, page])
   // Không bao giờ hiện chi tiết của tài khoản khác trong lúc tài khoản mới đang tải.
   const account = detail.data && detail.data.id === detailId ? detail.data : null
   // Dưới xl khung chi tiết nằm dưới danh sách: khi SA chọn một dòng và tài khoản đã tải xong thì cuộn tới (như SCR-51).
@@ -80,12 +85,12 @@ function AccountsContent() {
         <div className="w-[300px] max-w-full">
           <SearchInput value={filters.q} maxLength={100} placeholder="Tên, email…" aria-label="Tìm tài khoản theo tên hoặc email" onChange={(e) => choose({ q: e.target.value })} />
         </div>
-        <FilterSelect size="lg" className="w-[210px] max-w-full" aria-label="Lọc theo trạng thái" value={filters.status} onChange={(e) => choose({ status: e.target.value as Filters['status'] })}>
+        <FilterSelect size="lg" className="w-[235px] max-w-full" aria-label="Lọc theo trạng thái" value={filters.status} onChange={(e) => choose({ status: e.target.value as Filters['status'] })}>
           <option value="">Trạng thái: Tất cả</option>
           <option value="ACTIVE">Trạng thái: Đang hoạt động</option>
           <option value="SUSPENDED">Trạng thái: Tạm ngưng</option>
         </FilterSelect>
-        <FilterSelect size="lg" className="w-[230px] max-w-full" aria-label="Lọc theo vai trò nền tảng" value={filters.role} onChange={(e) => choose({ role: e.target.value as Filters['role'] })}>
+        <FilterSelect size="lg" className="w-[310px] max-w-full" aria-label="Lọc theo vai trò nền tảng" value={filters.role} onChange={(e) => choose({ role: e.target.value as Filters['role'] })}>
           <option value="">Vai trò nền tảng: Tất cả</option>
           <option value="NONE">Vai trò nền tảng: Không có</option>
           <option value="CS">Vai trò nền tảng: Nhân viên hỗ trợ (CS)</option>
@@ -100,9 +105,9 @@ function AccountsContent() {
         <EmptyBlock variant="panel" title="Không có bản ghi phù hợp với bộ lọc." action={<Button size="bento" onClick={clearFilters}>Xóa bộ lọc</Button>} />
       )}
       {list.data && list.error == null && rows.length > 0 && (
-        <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_396px]">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_372px]">
           <Card variant="panel">
-            <Table>
+            <Table narrow>
               <thead>
                 <tr>
                   <Th aria-sort={filters.dir === 'asc' ? 'ascending' : 'descending'}>

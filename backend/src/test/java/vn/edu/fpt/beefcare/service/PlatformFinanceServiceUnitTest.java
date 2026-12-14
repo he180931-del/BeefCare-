@@ -25,9 +25,9 @@ import vn.edu.fpt.beefcare.repository.BankTransferEvidenceRepository;
 import vn.edu.fpt.beefcare.repository.CashReportSnapshotRepository;
 import vn.edu.fpt.beefcare.repository.FarmRepository;
 import vn.edu.fpt.beefcare.repository.ManualFinanceBankClaimRepository;
-import vn.edu.fpt.beefcare.repository.ManualFinanceHistoryRepository;
 import vn.edu.fpt.beefcare.repository.ManualFinanceRecordRepository;
 import vn.edu.fpt.beefcare.repository.PaymentRepository;
+import vn.edu.fpt.beefcare.repository.RecordRevisionRepository;
 import vn.edu.fpt.beefcare.service.PlatformFinanceService.ReportLine;
 
 class PlatformFinanceServiceUnitTest {
@@ -39,7 +39,7 @@ class PlatformFinanceServiceUnitTest {
         PlatformFinanceService service = new PlatformFinanceService(
             access,
             records,
-            mock(ManualFinanceHistoryRepository.class),
+            mock(RecordRevisionRepository.class),
             mock(ManualFinanceBankClaimRepository.class),
             mock(CashReportSnapshotRepository.class),
             mock(BankTransferEvidenceRepository.class),
@@ -91,7 +91,7 @@ class PlatformFinanceServiceUnitTest {
         PlatformFinanceService service = new PlatformFinanceService(
             null,
             mock(ManualFinanceRecordRepository.class),
-            mock(ManualFinanceHistoryRepository.class),
+            mock(RecordRevisionRepository.class),
             mock(ManualFinanceBankClaimRepository.class),
             mock(CashReportSnapshotRepository.class),
             evidence,

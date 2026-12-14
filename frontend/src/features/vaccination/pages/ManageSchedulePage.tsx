@@ -44,7 +44,7 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
   const finished = cards.filter((c) => c.schedule.completed)
   const started = detail?.hasDoneDoses === true
   const [name, setName] = useState(s?.name ?? '')
-  const [vaccineId, setVaccineId] = useState(String(s?.vaccineId ?? options.vaccines[0].id))
+  const [vaccineId, setVaccineId] = useState(String(s?.vaccineId ?? options.vaccines[0]?.id ?? ''))
   const [firstDue, setFirstDue] = useState(s?.firstDueDate ?? options.now.slice(0, 10))
   const [doseCount, setDoseCount] = useState(String(s?.doseCount ?? 1))
   const [interval, setInterval] = useState(s?.intervalDays ? String(s.intervalDays) : '')
@@ -54,6 +54,7 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
   const [saving, setSaving] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const [adding, setAdding] = useState<string | null>(null)
+  const [addBusy, setAddBusy] = useState(false)
   const [addError, setAddError] = useState('')
 
   const preview = useVaccinationTargetPreview(target)
@@ -68,12 +69,21 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
   const set = <K extends keyof ScheduleTarget>(key: K, value: ScheduleTarget[K]) => setTarget({ ...target, [key]: value })
   const remove = (code: string) => setTarget({ ...target, excluded: [...target.excluded, code], added: target.added.filter((c) => c !== code) })
   const add = async () => {
+    if (addBusy) return
     const code = (adding ?? '').trim().toUpperCase()
-    const found = (await commands.previewTarget({ ...EMPTY_TARGET, penCodes: ['__none'], added: [code] })).find((c) => c.code === code)
-    if (!found) return setAddError('Không tìm thấy bò đang nuôi có mã này.')
-    setTarget({ ...target, added: target.added.includes(code) ? target.added : [...target.added, code], excluded: target.excluded.filter((c) => c !== code) })
-    setAdding(null)
+    if (!code) return setAddError('Vui lòng nhập mã bò.')
+    setAddBusy(true)
     setAddError('')
+    try {
+      const found = (await commands.previewTarget({ ...EMPTY_TARGET, penCodes: ['__none'], added: [code] })).find((c) => c.code === code)
+      if (!found) return setAddError('Không tìm thấy bò đang nuôi có mã này.')
+      setTarget({ ...target, added: target.added.includes(code) ? target.added : [...target.added, code], excluded: target.excluded.filter((c) => c !== code) })
+      setAdding(null)
+    } catch (error) {
+      setAddError(userFacingError(error, 'Không tìm được bò. Vui lòng thử lại.'))
+    } finally {
+      setAddBusy(false)
+    }
   }
 
   const save = async () => {
@@ -170,7 +180,7 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
                   <input aria-label="Mã bò cần thêm" placeholder="VD: BC-000150" className={`${inputCls} !h-9 w-40`} value={adding} onChange={(e) => { setAdding(e.target.value); setAddError('') }} />
-                  <Button size="sm" onClick={() => void add()}>Thêm</Button>
+                  <Button size="sm" disabled={addBusy} onClick={() => void add()}>Thêm</Button>
                   <Button size="sm" variant="link" onClick={() => { setAdding(null); setAddError('') }}>Hủy</Button>
                   <FieldError>{addError}</FieldError>
                 </div>
@@ -195,37 +205,41 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
           </Card>
         </div>
       </div>
-      {modal === 'stop' && s && <StopModal name={s.name} version={s.version} onClose={closeModal} />}
+      {modal === 'stop' && s && <StopModal scheduleId={s.id} name={s.name} version={s.version} onClose={closeModal} />}
     </div>
   )
 }
 
-function StopModal({ name, version, onClose }: { name: string; version: number; onClose: () => void }) {
+function StopModal({ scheduleId, name, version, onClose }: { scheduleId: number; name: string; version: number; onClose: () => void }) {
   const navigate = useNavigate()
-  const [id] = useSearchParams()
   const [reason, setReason] = useState('')
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<FieldErrors>({})
   const { stopSchedule } = useVaccinationCommands()
-  const scheduleId = Number(id.get('id')) || 1
   const submit = async () => {
+    if (saving) return
+    setSaving(true)
+    setError({})
     try {
       const result = await stopSchedule(scheduleId, { reason, expectedVersion: version })
       navigate('/tiem-phong', { state: { notice: result.message } })
     } catch (e) {
       setError(e instanceof VaccinationValidationError ? e.fields : { form: userFacingError(e, 'Không dừng được lịch. Vui lòng thử lại.') })
+    } finally {
+      setSaving(false)
     }
   }
   return (
-    <Modal title="Dừng lịch tiêm" sub={name} width={560} onClose={onClose}>
+    <Modal title="Dừng lịch tiêm" sub={name} width={560} onClose={() => { if (!saving) onClose() }}>
       <Note tone="warn">Dừng lịch {name}? Các mũi chưa tiêm sẽ bị hủy. Các mũi đã tiêm vẫn được giữ.</Note>
       <Field label="Lý do *" id="st-reason" hint="Tối đa 500 ký tự">
-        <Textarea id="st-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Textarea id="st-reason" rows={2} maxLength={500} value={reason} disabled={saving} onChange={(e) => setReason(e.target.value)} />
         <FieldError>{error.reason}</FieldError>
       </Field>
       {error.form && <Note tone="err">{error.form}</Note>}
       <ModalFooter>
-        <ModalButton onClick={onClose}>Hủy</ModalButton>
-        <ModalButton variant="danger" onClick={() => void submit()}>Dừng lịch</ModalButton>
+        <ModalButton onClick={onClose} disabled={saving}>Hủy</ModalButton>
+        <ModalButton variant="danger" disabled={saving} onClick={() => void submit()}>{saving ? 'Đang dừng…' : 'Dừng lịch'}</ModalButton>
       </ModalFooter>
     </Modal>
   )

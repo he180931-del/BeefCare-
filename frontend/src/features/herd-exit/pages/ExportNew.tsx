@@ -2,7 +2,7 @@ import { MoneyInput } from '../../../shared/ui'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
-import { Badge, Button, Checkbox, DateInput, Field, Icon, inputCls, Modal, ModalButton, ModalFooter, Note, QrCamera, Radio, SearchSelect, Segmented, Select, Table, Td, Th } from '../../../shared/ui'
+import { Badge, Button, Checkbox, DateInput, ErrorBlock, Field, Icon, inputCls, Modal, ModalButton, ModalFooter, Note, QrCamera, Radio, SearchSelect, Segmented, Select, Table, Td, Th } from '../../../shared/ui'
 import { AttachmentList, FileDropzone } from '../../../shared/ui'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { PAY_METHODS } from '../constants/exitOptions'
@@ -50,15 +50,6 @@ const normalizeHerdCow = (cow: ExitDraftCow, source?: HerdCow): HerdCow => {
 // Tải danh sách phiếu trước, rồi mới dựng form (form lấy phiếu Nháp làm giá trị ban đầu).
 export default function ExportNew() {
   const isOwner = useIsOwner()
-  const [params] = useSearchParams()
-  const draftId = params.get('id')
-  const [reloadedDraft, setReloadedDraft] = useState<{ routeId: string | null; row: HerdExit } | null>(null)
-  const [reloadRevision, setReloadRevision] = useState(0)
-  const { data: exports } = useQuery<HerdExit[]>(() => herdExitApi.list(), [])
-  const { data: hydratedDraft } = useQuery<HerdExit | null>(() => draftId ? herdExitApi.get(draftId) : Promise.resolve(null), [draftId])
-  const { data: selectableCattle } = useQuery(() => listSelectableExitCattle(), [])
-  const { data: loadedBuyers } = useQuery(() => listExitBuyers(), [])
-  const [addedBuyers, setAddedBuyers] = useState<ExitBuyer[]>([])
   if (!isOwner) {
     return (
       <Layout title="Phiếu xuất mới">
@@ -66,6 +57,37 @@ export default function ExportNew() {
       </Layout>
     )
   }
+  return <ExportNewOwner />
+}
+
+function ExportNewOwner() {
+  const [params] = useSearchParams()
+  const draftId = params.get('id')
+  const [reloadedDraft, setReloadedDraft] = useState<{ routeId: string | null; row: HerdExit } | null>(null)
+  const [reloadRevision, setReloadRevision] = useState(0)
+  const exportsQuery = useQuery<HerdExit[]>(() => herdExitApi.list(), [])
+  const hydratedDraftQuery = useQuery<HerdExit | null>(() => draftId ? herdExitApi.get(draftId) : Promise.resolve(null), [draftId])
+  const selectableQuery = useQuery(() => listSelectableExitCattle(), [])
+  const buyersQuery = useQuery(() => listExitBuyers(), [])
+  const [addedBuyers, setAddedBuyers] = useState<ExitBuyer[]>([])
+  const loadError = exportsQuery.error ?? hydratedDraftQuery.error ?? selectableQuery.error ?? buyersQuery.error
+  if (loadError) {
+    const retryAll = () => {
+      void exportsQuery.refetch()
+      void hydratedDraftQuery.refetch()
+      void selectableQuery.refetch()
+      void buyersQuery.refetch()
+    }
+    return (
+      <Layout title="Phiếu xuất mới">
+        <ErrorBlock variant="panel" message={displayError(loadError, 'Không tải được dữ liệu lập phiếu xuất.')} onRetry={retryAll} />
+      </Layout>
+    )
+  }
+  const exports = exportsQuery.data
+  const hydratedDraft = hydratedDraftQuery.data
+  const selectableCattle = selectableQuery.data
+  const loadedBuyers = buyersQuery.data
   if (!exports || !selectableCattle || !loadedBuyers || (draftId && !hydratedDraft)) {
     return (
       <Layout title="Phiếu xuất mới">
@@ -81,8 +103,10 @@ export default function ExportNew() {
   }
   if (activeDraft && activeDraft.status !== 'Nháp') return <Layout title="Phiếu xuất"><Note>Phiếu {activeDraft.id} hiện ở trạng thái {activeDraft.status}. Vui lòng mở lại từ danh sách phiếu xuất.</Note></Layout>
   const rows = activeDraft ? [...exports.filter((row) => row.id !== activeDraft.id), activeDraft] : exports
-  const activeBuyers = loadedBuyers.filter((buyer) => buyer.active !== false)
-  const buyers = [...activeBuyers, ...addedBuyers.filter((buyer) => !activeBuyers.some((existing) => existing.id === buyer.id))]
+  const draftBuyerId = activeDraft?.draft?.buyerId
+  const draftBuyerName = activeDraft?.detail?.buyerName
+  const visibleBuyers = loadedBuyers.filter((buyer) => buyer.active !== false || (draftBuyerId && buyer.id === draftBuyerId) || (draftBuyerName && buyer.name === draftBuyerName))
+  const buyers = [...visibleBuyers, ...addedBuyers.filter((buyer) => !visibleBuyers.some((existing) => existing.id === buyer.id))]
   const addBuyer = async (input: { name: string; phone: string; area: string }, options?: { key?: string }) => {
     const buyer = await saveExitBuyer(input, options)
     setAddedBuyers((current) => current.some((row) => row.id === buyer.id) ? current : [...current, buyer])
@@ -203,21 +227,23 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
       setFormError('Ngày xuất không được ở tương lai.')
       return true
     }
-    if (deduction < 0 || deduction > cowsMoney) {
-      setFormError('Khấu trừ phải từ 0 đến tiền bò.')
-      return true
-    }
-    if (collected < 0 || collected > receivable) {
-      setFormError('Đã thu không được vượt tổng phải thu.')
-      return true
-    }
-    if (collected > 0 && !method) {
-      setFormError('Vui lòng chọn hình thức thu.')
-      return true
-    }
-    if (dueDate && dueDate < date) {
-      setFormError('Hạn thu không được trước ngày xuất.')
-      return true
+    if (hasPricing) {
+      if (deduction < 0 || deduction > cowsMoney) {
+        setFormError('Khấu trừ phải từ 0 đến tiền bò.')
+        return true
+      }
+      if (collected < 0 || collected > receivable) {
+        setFormError('Đã thu không được vượt tổng phải thu.')
+        return true
+      }
+      if (collected > 0 && !method) {
+        setFormError('Vui lòng chọn hình thức thu.')
+        return true
+      }
+      if (dueDate && dueDate < date) {
+        setFormError('Hạn thu không được trước ngày xuất.')
+        return true
+      }
     }
     setFormError(null)
     return false
@@ -253,7 +279,17 @@ function ExportForm({ onReload, onAddBuyer, exports, draftId, selectableCattle, 
         <p className="mb-0 mt-1 text-xs text-muted">Chỉ Chủ trại xác nhận · bò chuyển ĐÃ XUẤT sau khi xác nhận.</p>
       </div>
       <div>
-      <Segmented value={type} onChange={(value) => { if (!typeLocked) setType(value as ExitType) }} options={TYPES.map((t) => ({ value: t, label: t, disabled: typeLocked && t !== type }))} />
+      <Segmented value={type} onChange={(value) => {
+        if (typeLocked) return
+        const nextType = value as ExitType
+        setType(nextType)
+        if (nextType !== 'Bán' && nextType !== 'Loại thải') {
+          setDeduction(0)
+          setCollected(0)
+          setDueDate('')
+        }
+        setFormError(null)
+      }} options={TYPES.map((t) => ({ value: t, label: t, disabled: typeLocked && t !== type }))} />
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 @min-[880px]:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] @min-[1024px]:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] @min-[1024px]:gap-6">

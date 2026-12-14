@@ -11,6 +11,6 @@ export function useHealthProfile(cattleCode: string, caseId: string | null, demo
   )
 }
 
-export function useHealthFormOptions() {
-  return useQuery(() => healthApi.formOptions(), [])
+export function useHealthFormOptions(enabled = true) {
+  return useQuery(() => (enabled ? healthApi.formOptions() : Promise.resolve(null)), [enabled])
 }

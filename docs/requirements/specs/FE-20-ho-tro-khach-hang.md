@@ -76,6 +76,8 @@
 
 Lịch sử ticket ghi theo tên người thực hiện (`fullName`); role là metadata riêng, không thay tên. UI dịch các event kỹ thuật thành tiếng Việt: tạo ticket, nhận xử lý, chuyển giao, trả về hàng đợi, cập nhật danh mục/ưu tiên, gửi phản hồi, thêm ghi chú, tạo/hoàn thành IR, ghi kết quả, Owner xác nhận, mở lại và đóng.
 
+> **Cấu trúc lưu trữ hiện hành (D97, 13/12/2026):** xác nhận của Owner và review đóng ticket được lưu trực tiếp trên `ticket_resolution` theo quan hệ 1:0..1 (5 cột nội dung kết quả ban đầu bất biến, 6 cột xác nhận/review nullable; thay cho bảng `resolution_acknowledgment`). Lịch sử ticket và lịch sử yêu cầu nội bộ (IR) được lưu thống nhất trong bảng `support_history` (thay cho bảng `internal_request_history`): dòng lịch sử IR gắn `internal_request_id IS NOT NULL`, còn mọi truy vấn dòng thời gian ticket bắt buộc lọc `internal_request_id IS NULL` để giữ nguyên ranh giới hiển thị giữa Owner / CS / PM / SA. Không thay đổi API/DTO.
+
 ### 0.7 Điều kiện không được suy diễn
 
 - Không coi file đã chọn trong UI là attachment đã lưu/gửi; chưa có round-trip API/database cho file FE-20.

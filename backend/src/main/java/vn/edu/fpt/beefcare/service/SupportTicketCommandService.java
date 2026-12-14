@@ -23,16 +23,15 @@ public class SupportTicketCommandService {
     private final PlatformAccessService platform;
     private final FarmClock clock;
     private final AuditService audit;
-    private final OutboxService outbox;
     private final NotificationService notifications;
     private final MailService mail;
     private final SupportTicketNotificationRecipientResolver notificationRecipients;
 
     public SupportTicketCommandService(EntityManager em, FarmAccessService accounts, PlatformAccessService platform,
-        FarmClock clock, AuditService audit, OutboxService outbox, NotificationService notifications, MailService mail,
+        FarmClock clock, AuditService audit, NotificationService notifications, MailService mail,
         SupportTicketNotificationRecipientResolver notificationRecipients) {
         this.em = em; this.accounts = accounts; this.platform = platform; this.clock = clock;
-        this.audit = audit; this.outbox = outbox; this.notifications = notifications; this.mail = mail; this.notificationRecipients = notificationRecipients;
+        this.audit = audit; this.notifications = notifications; this.mail = mail; this.notificationRecipients = notificationRecipients;
     }
 
     public SupportDtos.Ticket create(SupportDtos.Create r) {
@@ -169,14 +168,15 @@ public class SupportTicketCommandService {
         if (!Objects.equals(t.getLatestResolutionVersion(), r.resolutionVersion())) throw DomainException.conflict("MSG-FE20-05");
         if (!"RESOLVED".equals(t.getStatus())) throw DomainException.conflict(MessageCodes.COM_05);
         TicketResolution resolution = latestResolution(t);
-        ResolutionAcknowledgment existing = acknowledgment(resolution);
         // A repeated confirmation is a successful no-op, including when the displayed ticket version is now old.
-        if (existing != null && "EFFECTIVE".equals(existing.status)) return view(t, false, actor);
+        if ("EFFECTIVE".equals(resolution.ackStatus)) return view(t, false, actor);
         VersionGuard.requireExpected(t.getVersion(), r.expectedVersion());
-        ResolutionAcknowledgment ack = new ResolutionAcknowledgment(); ack.resolution = resolution;
-        ack.requester = actor; ack.confirmedAt = clock.now(); ack.comment = optionalText(r.comment(), 1000, "comment"); em.persist(ack);
+        resolution.acknowledgedBy = actor;
+        resolution.confirmedAt = clock.now();
+        resolution.ackComment = optionalText(r.comment(), 1000, "comment");
+        resolution.ackStatus = "EFFECTIVE";
         message(t, actor, "OWNER", "ACKNOWLEDGMENT", "PUBLIC", "Đã xác nhận kết quả giải quyết phiên bản " + resolution.versionNo +
-            (ack.comment == null ? "." : ": " + ack.comment));
+            (resolution.ackComment == null ? "." : ": " + resolution.ackComment));
         history(t, actor, "ACKNOWLEDGED", t.getStatus(), null, Map.of("resolutionVersion", resolution.versionNo));
         changed(t, actor, "SUPPORT_ACKNOWLEDGE", t.getStatus()); notifyCs(t, "acknowledged"); return view(t, false, actor);
     }
@@ -196,13 +196,13 @@ public class SupportTicketCommandService {
         SupportTicket t = find(id, true); AppUser actor = assigned(t); writable(t);
         VersionGuard.requireExpected(t.getVersion(), r.expectedVersion());
         if (!"RESOLVED".equals(t.getStatus())) throw DomainException.conflict(MessageCodes.COM_05);
-        ResolutionAcknowledgment ack = acknowledgment(latestResolution(t));
-        if (ack == null || !"EFFECTIVE".equals(ack.status)) throw DomainException.unprocessable("MSG-FE20-13");
+        TicketResolution resolution = latestResolution(t);
+        if (!"EFFECTIVE".equals(resolution.ackStatus)) throw DomainException.unprocessable("MSG-FE20-13");
         if (!r.reviewedAcknowledgment()) throw DomainException.unprocessable(MessageCodes.COM_16);
         cancelOpenInternalRequestsForClose(t, actor);
-        ack.reviewedBy = actor; ack.reviewedAt = clock.now(); t.setStatus("CLOSED");
+        resolution.reviewedBy = actor; resolution.reviewedAt = clock.now(); t.setStatus("CLOSED");
         history(t, actor, "CLOSED", "RESOLVED", optionalText(r.note(), 500, "note"),
-            Map.of("resolutionVersion", t.getLatestResolutionVersion(), "acknowledgmentId", ack.id));
+            Map.of("resolutionVersion", t.getLatestResolutionVersion(), "acknowledgmentId", resolution.id));
         changed(t, actor, "SUPPORT_CLOSE", "RESOLVED"); notifyOwner(t, "closed"); return view(t, true, actor);
     }
 
@@ -232,7 +232,6 @@ public class SupportTicketCommandService {
     private void requeue(SupportTicket t, Map<String, ?> details) {
         t.setAssignedCs(null); t.setUpdatedAt(clock.now());
         history(t, null, "AUTO_REQUEUE", t.getStatus(), null, details);
-        outbox.enqueue(t.getFarm() == null ? null : t.getFarm().getId(), "SUPPORT_REQUEUED", "SupportTicket", t.getId(), Map.of());
         em.flush(); notifyCs(t, "requeued");
     }
 
@@ -297,7 +296,8 @@ public class SupportTicketCommandService {
             request.setState("CANCELLED");
             request.setCompletedAt(clock.now());
             em.flush();
-            InternalRequestHistory history = new InternalRequestHistory();
+            SupportHistory history = new SupportHistory();
+            history.setTicket(t);
             history.setInternalRequest(request);
             history.setActor(actor);
             history.setActorRole("CS");
@@ -305,7 +305,8 @@ public class SupportTicketCommandService {
             history.setNote(INTERNAL_CANCEL_ON_TICKET_CLOSE_REASON);
             history.setOccurredAt(clock.now());
             history.setRequestVersion(request.getVersion());
-            history.setState("CANCELLED");
+            history.setPriorState(prior);
+            history.setNewState("CANCELLED");
             history.setOutcome(request.getOutcome());
             em.persist(history);
             changed(t, actor, "SUPPORT_INTERNAL_MANAGE", request, prior);
@@ -323,14 +324,12 @@ public class SupportTicketCommandService {
     void changed(SupportTicket t, AppUser actor, String action, String priorStatus) {
         touch(t);
         audit.log(t.getFarm(), actor, action, "SupportTicket", t.getId(), statusAudit(priorStatus, t.getStatus(), t.getAssignedCs()));
-        outbox.enqueue(t.getFarm() == null ? null : t.getFarm().getId(), "SUPPORT_UPDATED", "SupportTicket", t.getId(), Map.of("action", action));
     }
 
     /** Internal request commands advance the ticket; the audit targets the request itself (SCR-51 "Internal request", D34). */
     void changed(SupportTicket t, AppUser actor, String action, InternalRequest request, String priorState) {
         touch(t);
         audit.log(t.getFarm(), actor, action, "InternalRequest", request.getId(), statusAudit(priorState, request.getState(), request.getRecipient()));
-        outbox.enqueue(t.getFarm() == null ? null : t.getFarm().getId(), "SUPPORT_UPDATED", "SupportTicket", t.getId(), Map.of("action", action));
     }
 
     private void touch(SupportTicket t) {
@@ -351,17 +350,13 @@ public class SupportTicketCommandService {
         m.setType(type); m.setAudience(audience); m.setContent(content); m.setCreatedAt(clock.now()); em.persist(m);
     }
     private void supersedeAcknowledgments(SupportTicket t) {
-        em.createQuery("select a from ResolutionAcknowledgment a where a.resolution.ticket.id=:t and a.status='EFFECTIVE'", ResolutionAcknowledgment.class)
-            .setParameter("t", t.getId()).getResultList().forEach(a -> a.status = "SUPERSEDED");
+        em.createQuery("select r from TicketResolution r where r.ticket.id=:t and r.ackStatus='EFFECTIVE'", TicketResolution.class)
+            .setParameter("t", t.getId()).getResultList().forEach(r -> r.ackStatus = "SUPERSEDED");
     }
     private TicketResolution latestResolution(SupportTicket t) {
         return em.createQuery("select r from TicketResolution r where r.ticket.id=:t and r.versionNo=:v", TicketResolution.class)
             .setParameter("t", t.getId()).setParameter("v", t.getLatestResolutionVersion()).getResultStream().findFirst()
             .orElseThrow(() -> DomainException.conflict(MessageCodes.COM_05));
-    }
-    private ResolutionAcknowledgment acknowledgment(TicketResolution r) {
-        return em.createQuery("select a from ResolutionAcknowledgment a where a.resolution.id=:r", ResolutionAcknowledgment.class)
-            .setParameter("r", r.id).getResultStream().findFirst().orElse(null);
     }
     private void notifyOwner(SupportTicket t, String event) {
         notice(t.getRequester(), t, event); mail.queueSupportTicketUpdate(t.getId());
@@ -402,6 +397,7 @@ public class SupportTicketCommandService {
         Map<String, Long> counts = new LinkedHashMap<>();
         for (String key : List.of("ALL", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED", "UNASSIGNED", "MINE"))
             counts.put(key, base.stream().filter(t -> tabMatches(t, key, actor)).count());
+        counts.put("UNASSIGNED_HIGH", base.stream().filter(t -> tabMatches(t, "UNASSIGNED", actor) && "HIGH".equals(t.getPriority())).count());
         List<SupportTicket> filtered = new ArrayList<>(base.stream().filter(t -> tabMatches(t, tab == null ? "ALL" : tab, actor)).toList());
         // Keep actionable work visible first: unassigned or unavailable tickets must not be buried below tickets already being handled.
         filtered.sort(Comparator.comparingInt((SupportTicket t) -> t.getAssignedCs() == null || !available(t.getAssignedCs(), PlatformRole.CS) ? 0 : 1)
@@ -435,13 +431,12 @@ public class SupportTicketCommandService {
         var resolutionQuery = em.createQuery("select r from TicketResolution r where r.ticket.id=:t order by r.versionNo desc", TicketResolution.class)
             .setParameter("t", t.getId());
         if (!detail) resolutionQuery.setMaxResults(1);
-        List<SupportDtos.ResolutionView> resolutions = withResolutions ? resolutionQuery.getResultList().stream().map(r -> {
-                ResolutionAcknowledgment a = acknowledgment(r);
-                return new SupportDtos.ResolutionView(r.id, r.versionNo, r.content, r.resolvedBy.getFullName(), r.resolvedAt,
-                    a != null && "EFFECTIVE".equals(a.status), a == null ? null : a.confirmedAt, a == null ? null : a.comment, a != null && a.reviewedAt != null);
-            }).toList() : List.of();
+        List<SupportDtos.ResolutionView> resolutions = withResolutions ? resolutionQuery.getResultList().stream().map(r ->
+                new SupportDtos.ResolutionView(r.id, r.versionNo, r.content, r.resolvedBy.getFullName(), r.resolvedAt,
+                    "EFFECTIVE".equals(r.ackStatus), r.confirmedAt, r.ackComment, r.reviewedAt != null)
+            ).toList() : List.of();
         List<Map<String, Object>> history = new ArrayList<>();
-        if (detail) for (SupportHistory h : em.createQuery("select h from SupportHistory h where h.ticket.id=:t order by h.occurredAt,h.id", SupportHistory.class)
+        if (detail) for (SupportHistory h : em.createQuery("select h from SupportHistory h where h.ticket.id=:t and h.internalRequest is null order by h.occurredAt,h.id", SupportHistory.class)
             .setParameter("t", t.getId()).getResultList()) {
             if (h.getEventType().startsWith("IR_") && !assignee || !cs && "INTERNAL_NOTE".equals(h.getEventType())) continue;
             Map<String, Object> row = new LinkedHashMap<>(); row.put("time", h.getOccurredAt()); row.put("status", h.getNewState());
@@ -480,9 +475,7 @@ public class SupportTicketCommandService {
     }
     private boolean waitingForOwnerAcknowledgment(SupportTicket t) {
         if (!"RESOLVED".equals(t.getStatus())) return false;
-        TicketResolution resolution = latestResolution(t);
-        ResolutionAcknowledgment ack = acknowledgment(resolution);
-        return ack == null || !"EFFECTIVE".equals(ack.status);
+        return !"EFFECTIVE".equals(latestResolution(t).ackStatus);
     }
     private List<SupportDtos.ContextReference> pmContextOptions(SupportTicket t) {
         if (t.getFarm() == null) return List.of();
@@ -528,8 +521,8 @@ public class SupportTicketCommandService {
 
     private List<SupportDtos.InternalHistory> internalHistory(InternalRequest r) {
         return em.createQuery(
-                "select h from InternalRequestHistory h where h.internalRequest.id=:request order by h.occurredAt,h.id",
-                InternalRequestHistory.class
+                "select h from SupportHistory h where h.internalRequest.id=:request order by h.occurredAt,h.id",
+                SupportHistory.class
             )
             .setParameter("request", r.getId())
             .getResultList()
@@ -537,7 +530,7 @@ public class SupportTicketCommandService {
             .map(h -> new SupportDtos.InternalHistory(
                 h.getId(), h.getEventType(), h.getNote(), h.getActor() == null ? null : h.getActor().getId(),
                 h.getActor() == null ? "SYSTEM" : h.getActor().getFullName(), h.getActorRole(), h.getOccurredAt(),
-                h.getRequestVersion(), h.getState(), h.getOutcome()
+                h.getRequestVersion(), h.getNewState(), h.getOutcome()
             ))
             .toList();
     }

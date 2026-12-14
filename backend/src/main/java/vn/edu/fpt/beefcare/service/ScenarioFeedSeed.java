@@ -34,19 +34,24 @@ final class ScenarioFeedSeed {
         FeedItem concentrate = item(farm, ScenarioNames.FEED_CONCENTRATE, "Cám tinh hỗn hợp", "CONCENTRATE", new BigDecimal("20000"));
         em.flush();
 
-        // Twelve months of receipts at changing prices.  One old receipt is
-        // voided with a compensating movement, preserving the source history.
+        // Twelve months of receipts at changing prices covering every month over the past year (M-11 .. M-0).
+        // One old receipt is voided with a compensating movement, preserving the source history.
         for (int month = 0; month < 12; month++) {
-            LocalDate date = today.minusDays(360L - month * 30L);
-            receipt(farm, owner, supplier, hay, date, 2200, 5200 + month * 80L, month == 1, asOf);
-            receipt(farm, owner, supplier, silage, date, 1100, 3200 + month * 40L, false, asOf);
-            receipt(farm, owner, supplier, concentrate, date, 1500, 11800 + month * 120L, false, asOf);
+            int monthsAgo = 11 - month;
+            LocalDate baseMonth = today.minusMonths(monthsAgo);
+            LocalDate date = monthsAgo == 0
+                ? today.minusDays(3)
+                : baseMonth.withDayOfMonth(Math.min(8, baseMonth.lengthOfMonth()));
+            if (date.isAfter(today)) date = today.minusDays(1);
+            receipt(farm, owner, supplier, hay, date, 2800, 5200 + month * 80L, month == 1, asOf);
+            receipt(farm, owner, supplier, silage, date, 1200, 3200 + month * 40L, false, asOf);
+            receipt(farm, owner, supplier, concentrate, date, 1650, 11800 + month * 120L, false, asOf);
         }
 
         List<Pen> pens = em.createQuery("select p from Pen p where p.farm=:farm and p.code in :codes and p.status=:status order by p.code", Pen.class).setParameter("codes", ScenarioNames.PENS)
             .setParameter("farm", farm).setParameter("status", ActiveStatus.ACTIVE).getResultList();
         if (pens.isEmpty()) throw new IllegalStateException("Scenario feed stage requires the active scenario pens");
-        FeedRationVersion old = ration(farm, owner, ScenarioNames.RATION, 1, "Khẩu phần nền", today.minusDays(120), today.minusDays(61), asOf);
+        FeedRationVersion old = ration(farm, owner, ScenarioNames.RATION, 1, "Khẩu phần nền", today.minusMonths(12), today.minusDays(61), asOf);
         FeedRationVersion current = ration(farm, owner, ScenarioNames.RATION, 2, "Khẩu phần tăng trưởng", today.minusDays(60), null, asOf);
         component(old, hay, new BigDecimal("0.900"), new BigDecimal("0"));
         component(old, concentrate, new BigDecimal("0.600"), new BigDecimal("0"));
@@ -55,14 +60,37 @@ final class ScenarioFeedSeed {
         for (Pen pen : pens) { link(old, pen); link(current, pen); }
         em.flush();
 
-        // One session per pen/day for 75 days gives a useful historical log;
+        // Preload pen assignments once to avoid hundreds of Hibernate auto-flushes during the 12-month feeding loops.
+        java.util.Map<Long, List<PenAssignment>> assignmentsByPen = new java.util.HashMap<>();
+        em.createQuery("select a from PenAssignment a where a.farm=:farm", PenAssignment.class)
+            .setParameter("farm", farm).getResultList()
+            .forEach(a -> assignmentsByPen.computeIfAbsent(a.getPen().getId(), k -> new ArrayList<>()).add(a));
+
+        // Monthly historical feeding sessions for the earlier 10 months (before the 75-day daily log),
+        // so full-year 12-month feed consumption and cost reports have data in every month.
+        LocalDate dailyStart = today.minusDays(74);
+        for (int monthsAgo = 11; monthsAgo >= 2; monthsAgo--) {
+            LocalDate baseMonth = today.minusMonths(monthsAgo);
+            for (int dayOfMonth : new int[] {12, 24}) {
+                LocalDate date = baseMonth.withDayOfMonth(Math.min(dayOfMonth, baseMonth.lengthOfMonth()));
+                if (!date.isBefore(dailyStart)) continue;
+                for (Pen pen : pens) {
+                    int heads = headCountOn(assignmentsByPen, pen.getId(), date);
+                    if (heads <= 0) continue;
+                    FeedingRecord record = feeding(farm, owner, pen, old, date, heads, asOf);
+                    line(record, hay, new BigDecimal("0.900"), heads, hay.getAvgUnitCost(), new BigDecimal("0.98"));
+                    line(record, concentrate, new BigDecimal("0.600"), heads, concentrate.getAvgUnitCost(), new BigDecimal("0.98"));
+                }
+            }
+        }
+
+        // One session per pen/day for the most recent 75 days gives a dense daily log;
         // session two intentionally remains unrecorded for the reminder case.
         List<FeedingRecord> records = new ArrayList<>();
         for (int days = 74; days >= 0; days--) {
             LocalDate date = today.minusDays(days);
             for (Pen pen : pens) {
-                int heads = Math.toIntExact(em.createQuery("select count(a) from PenAssignment a where a.pen=:pen and a.fromDate<=:day and (a.toDate is null or a.toDate>=:day)", Long.class)
-                    .setParameter("pen", pen).setParameter("day", date).getSingleResult());
+                int heads = headCountOn(assignmentsByPen, pen.getId(), date);
                 if (heads <= 0) continue; // closed pens/exited cattle never contribute
                 FeedRationVersion ration = date.isBefore(today.minusDays(60)) ? old : current;
                 FeedingRecord record = feeding(farm, owner, pen, ration, date, heads, asOf);
@@ -111,7 +139,6 @@ final class ScenarioFeedSeed {
     private void receipt(Farm farm, AppUser owner, TradingPartner supplier, FeedItem feed, LocalDate date, long kg, long price, boolean voided, Instant asOf) {
         FeedReceipt r = new FeedReceipt(); r.setFarm(farm); r.setSupplier(supplier); r.setCode(ScenarioNames.feedReceiptCode(codes, farm, date)); r.setReceiptDate(date); r.setStatus("POSTED"); r.setCreatedBy(owner); r.setPostedBy(owner); r.setCreatedAt(asOf); r.setPostedAt(asOf); r.setTransportFee(0L); r.setInitialPaymentAmount(0L); r.setTotalPayable(Math.multiplyExact(kg, price)); em.persist(r); em.flush();
         FeedReceiptLine l = new FeedReceiptLine(); l.setReceipt(r); l.setFeedItem(feed); l.setFeedCodeSnapshot(feed.getCode()); l.setFeedNameSnapshot(feed.getName()); l.setQuantityPurchase(BigDecimal.valueOf(kg)); l.setPurchaseUnit("kg"); l.setKgReceived(BigDecimal.valueOf(kg).setScale(3)); l.setUnitPrice(price); l.setLineAmount(Math.multiplyExact(kg, price)); l.setUnitCostKg(BigDecimal.valueOf(price).setScale(2)); em.persist(l); em.flush();
-        FeedInventoryLot lot = new FeedInventoryLot(); lot.setFarm(farm); lot.setFeedItem(feed); lot.setReceiptLine(l); lot.setSourceType("FEED_RECEIPT"); lot.setSourceId(String.valueOf(r.getId())); lot.setReceivedKg(l.getKgReceived()); lot.setRemainingKg(l.getKgReceived()); lot.setUnitCost(l.getUnitCostKg()); lot.setCreatedAt(asOf); em.persist(lot);
         BigDecimal before = feed.getOnHandKg(); BigDecimal after = before.add(l.getKgReceived()).setScale(3); feed.setOnHandKg(after); feed.setAvgUnitCost(before.signum()==0 ? l.getUnitCostKg() : before.multiply(feed.getAvgUnitCost()).add(BigDecimal.valueOf(l.getLineAmount())).divide(after,2,RoundingMode.HALF_UP)); em.persist(feed);
         movement(farm, owner, feed, "RECEIPT", l.getKgReceived(), l.getUnitCostKg(), r.getId(), after, date.atStartOfDay().toInstant(java.time.ZoneOffset.UTC));
         if (voided) { r.setStatus("VOIDED"); r.setVoidReason("Nhập trùng phiếu giao hàng, hủy để ghi lại"); r.setVoidedBy(owner); r.setVoidedAt(asOf); BigDecimal reversed = feed.getOnHandKg().subtract(l.getKgReceived()).setScale(3); feed.setOnHandKg(reversed); em.persist(feed); movement(farm, owner, feed, "RECEIPT_VOID", l.getKgReceived().negate(), l.getUnitCostKg(), r.getId(), reversed, date.plusDays(1).atStartOfDay().toInstant(java.time.ZoneOffset.UTC)); }
@@ -119,7 +146,14 @@ final class ScenarioFeedSeed {
     private FeedRationVersion ration(Farm farm, AppUser owner, String code, int version, String name, LocalDate from, LocalDate to, Instant at) { FeedRationVersion r = new FeedRationVersion(); r.setFarm(farm); r.setRationCode(code); r.setVersionNo(version); r.setName(name); r.setHerdGroup("FATTENING"); r.setBasis("Khẩu phần theo khuyến cáo của đại lý, điều chỉnh theo tăng trọng"); r.setEffectiveFrom(from); r.setEffectiveTo(to); r.setStatus("EFFECTIVE"); r.setSessionsPerDay(2); r.setSessionTimes("06:30,15:30"); r.setCreatedBy(owner); r.setCreatedAt(at); r.setEffectiveToManuallySet(false); em.persist(r); return r; }
     private void component(FeedRationVersion ration, FeedItem feed, BigDecimal first, BigDecimal second) { FeedRationComponent c = new FeedRationComponent(); c.setRationVersion(ration); c.setFeedItem(feed); c.setFeedCodeSnapshot(feed.getCode()); c.setFeedNameSnapshot(feed.getName()); c.setSession1(first); c.setSession2(second); c.setSession3(BigDecimal.ZERO); em.persist(c); }
     private void link(FeedRationVersion ration, Pen pen) { FeedRationPen p = new FeedRationPen(); p.setRationVersion(ration); p.setPen(pen); p.setPredecessorSnapshotCaptured(true); p.setPredecessorEffectiveToManuallySet(false); em.persist(p); }
-    private FeedingRecord feeding(Farm farm, AppUser owner, Pen pen, FeedRationVersion ration, LocalDate date, int heads, Instant asOf) { FeedingRecord r = new FeedingRecord(); r.setFarm(farm); r.setPen(pen); r.setRationVersion(ration); r.setFeedingDate(date); r.setSessionNo(1); r.setHeadCount(heads); r.setFeedingTime(LocalTime.of(6,30)); r.setFedBy(owner.getFullName()); r.setStatus("VALID"); r.setRecordedBy(owner); r.setRecordedAt(asOf); em.persist(r); em.flush(); return r; }
+    private static int headCountOn(java.util.Map<Long, List<PenAssignment>> byPen, Long penId, LocalDate day) {
+        int count = 0;
+        for (PenAssignment a : byPen.getOrDefault(penId, List.of())) {
+            if (!a.getFromDate().isAfter(day) && (a.getToDate() == null || !a.getToDate().isBefore(day))) count++;
+        }
+        return count;
+    }
+    private FeedingRecord feeding(Farm farm, AppUser owner, Pen pen, FeedRationVersion ration, LocalDate date, int heads, Instant asOf) { FeedingRecord r = new FeedingRecord(); r.setFarm(farm); r.setPen(pen); r.setRationVersion(ration); r.setFeedingDate(date); r.setSessionNo(1); r.setHeadCount(heads); r.setFeedingTime(LocalTime.of(6,30)); r.setFedBy(owner.getFullName()); r.setStatus("VALID"); r.setRecordedBy(owner); r.setRecordedAt(asOf); em.persist(r); return r; }
     private void line(FeedingRecord record, FeedItem feed, BigDecimal perHead, int heads, BigDecimal cost, BigDecimal factor) { BigDecimal planned = perHead.multiply(BigDecimal.valueOf(heads)).setScale(3); BigDecimal actual = planned.multiply(factor).setScale(3,RoundingMode.HALF_UP); BigDecimal before=feed.getOnHandKg(); BigDecimal after=before.subtract(actual).setScale(3); if(after.signum()<0) throw new IllegalStateException("Feed stock exhausted"); feed.setOnHandKg(after); em.persist(feed); FeedingRecordLine l = new FeedingRecordLine(); l.setFeedingRecord(record); l.setFeedItem(feed); l.setFeedCodeSnapshot(feed.getCode()); l.setFeedNameSnapshot(feed.getName()); l.setPlannedKg(planned); l.setActualKg(actual); l.setCostPerKg(cost); l.setTotalCost(actual.multiply(cost).setScale(0,RoundingMode.HALF_UP).longValue()); em.persist(l); movement(record.getFarm(), record.getRecordedBy(), feed, "FEEDING", actual.negate(), cost, record.getId(), after, record.getFeedingDate().atTime(record.getFeedingTime()).toInstant(java.time.ZoneOffset.UTC)); }
     private void correct(FeedingRecord r, FeedItem feed, AppUser owner, Instant at, BigDecimal reduction) { FeedingRecordLine l = em.createQuery("select l from FeedingRecordLine l where l.feedingRecord=:r and l.feedItem=:f", FeedingRecordLine.class).setParameter("r",r).setParameter("f",feed).getSingleResult(); BigDecimal old=l.getActualKg(); BigDecimal now=old.subtract(reduction).max(BigDecimal.ZERO).setScale(3); feed.setOnHandKg(feed.getOnHandKg().add(reduction)); em.persist(feed); l.setActualKg(now); l.setTotalCost(now.multiply(l.getCostPerKg()).setScale(0,RoundingMode.HALF_UP).longValue()); em.persist(l); movement(r.getFarm(),owner,feed,"FEEDING_CORRECTION",reduction,l.getCostPerKg(),r.getId(),feed.getOnHandKg(),at); revision(r.getFarm(),owner,r.getId(),"CORRECT","Ghi nhầm lượng cỏ, sửa theo phiếu xuất kho",at); }
     private void voidRecord(FeedingRecord r, FeedItem feed, AppUser owner, Instant at) { List<FeedingRecordLine> ls=em.createQuery("select l from FeedingRecordLine l where l.feedingRecord=:r",FeedingRecordLine.class).setParameter("r",r).getResultList(); for(FeedingRecordLine l:ls){ FeedItem f=l.getFeedItem(); f.setOnHandKg(f.getOnHandKg().add(l.getActualKg())); em.persist(f); movement(r.getFarm(),owner,f,"FEEDING_VOID",l.getActualKg(),l.getCostPerKg(),r.getId(),f.getOnHandKg(),at); } r.setStatus("VOIDED");r.setVoidReason("Ghi trùng cữ sáng");r.setVoidedBy(owner);r.setVoidedAt(at);em.persist(r);revision(r.getFarm(),owner,r.getId(),"VOID","Ghi trùng cữ sáng",at); }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
@@ -13,15 +13,20 @@ import { useSupportCommands, useSupportQueue, useSupportQueueTarget } from '../h
 const TITLE = 'Hàng đợi hỗ trợ'
 const PAGE_SIZE = 50
 
-export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTab }) {
+export default function QueuePage({ initialTab = 'all', title = TITLE }: { initialTab?: QueueTab; title?: string }) {
   const me = useActor()
   const navigate = useNavigate()
   const demo = useDemoState()
-  const [filters, setFilters] = useState<QueueFilters>({ tab: initialTab, page: 1, size: PAGE_SIZE })
   const [m, , closeModal] = useModalParam()
   const [params] = useSearchParams()
+  const urlQuery = params.get('q') ?? ''
+  const [filters, setFilters] = useState<QueueFilters>({ tab: initialTab, q: urlQuery || undefined, page: 1, size: PAGE_SIZE })
+  useEffect(() => {
+    setFilters({ tab: initialTab, q: urlQuery || undefined, page: 1, size: PAGE_SIZE })
+  }, [initialTab, urlQuery])
   const claimCode = params.get('t')
   const [flash, showFlash] = useFlash()
+  const [claimingCode, setClaimingCode] = useState<string | null>(null)
   const { queue, farms: farmsQuery } = useSupportQueue(me, filters, demo)
   const { data, loading, error, refetch } = queue
   const { data: farms } = farmsQuery
@@ -29,17 +34,21 @@ export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTa
   const { claim: claimCommand } = useSupportCommands()
   const patch = (next: Partial<QueueFilters>) => setFilters((f) => ({ ...f, page: 1, ...next }))
 
-  if (demo === 'load-error') return <Layout title={TITLE}><ErrorBlock variant="panel" message="Không tải được hàng đợi hỗ trợ." onRetry={refetch} /></Layout>
-  if (loading && !data) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
-  if (error || !data) return <Layout title={TITLE}><ErrorBlock variant="panel" message={errText(error, 'Không tải được hàng đợi hỗ trợ.')} onRetry={refetch} /></Layout>
+  if (demo === 'load-error') return <Layout title={title}><ErrorBlock variant="panel" message="Không tải được hàng đợi hỗ trợ." onRetry={refetch} /></Layout>
+  if (loading && !data) return <Layout title={title}><LoadingBlock variant="panel" /></Layout>
+  if (error || !data) return <Layout title={title}><ErrorBlock variant="panel" message={errText(error, 'Không tải được hàng đợi hỗ trợ.')} onRetry={refetch} /></Layout>
 
   const claim = async (code: string, expectedVersion: number, reason?: string) => {
+    if (claimingCode) return
+    setClaimingCode(code)
     try {
       await claimCommand(me, code, { reason, expectedVersion })
       navigate(`/nen-tang/ho-tro/${code}`, { state: { flash: `Bạn đang phụ trách ${code}.` } })
     } catch (e) {
       showFlash(errText(e), 'err')
       void refetch()
+    } finally {
+      setClaimingCode(null)
     }
   }
   const { counts } = data
@@ -52,9 +61,9 @@ export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTa
   ]
 
   return (
-    <Layout title={TITLE}>
+    <Layout title={title}>
       <div className="flex flex-col gap-4">
-        <PageHeader title={TITLE} />
+        <PageHeader title={title} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric surface="panel" tone={counts.unassigned > 0 ? 'warn' : 'default'} label="Chưa có người nhận" value={counts.unassigned} note={`${counts.unassignedHigh} ưu tiên cao`} warn={counts.unassigned > 0} />
           <Metric surface="panel" label="Yêu cầu của tôi" value={counts.mine} note={`${me.name} đang phụ trách`} />
@@ -64,7 +73,7 @@ export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTa
         <div role="region" aria-label="Bộ lọc hàng đợi" className="flex flex-nowrap items-end gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor="queue-search" className="text-[11px] font-medium text-ink">Tìm kiếm</label>
-            <SearchInput id="queue-search" className="w-full [&>input]:placeholder:text-[11px]" aria-label="Tìm kiếm" placeholder="Tên khách, mã yêu cầu…" value={filters.q ?? ''} onChange={(e) => patch({ q: e.target.value })} />
+            <SearchInput id="queue-search" className="w-full [&>input]:!h-[38px] [&>input]:!rounded-md [&>input]:!py-0 [&>input]:!text-xs [&>input]:placeholder:text-[11px]" aria-label="Tìm kiếm" placeholder="Tên khách, mã yêu cầu…" value={filters.q ?? ''} onChange={(e) => patch({ q: e.target.value })} />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor="queue-farm" className="text-[11px] font-medium text-ink">Trang trại</label>
@@ -125,7 +134,7 @@ export default function QueuePage({ initialTab = 'all' }: { initialTab?: QueueTa
                         )}
                       </Td>
                       <Td>
-                        {t.assignedCsId === null && <Button variant="primary" size="sm" onClick={() => void claim(t.code, t.version)}>Nhận</Button>}
+                        {t.assignedCsId === null && <Button variant="primary" size="sm" disabled={claimingCode === t.code} onClick={() => void claim(t.code, t.version)}>Nhận</Button>}
                         {lost && <Button size="sm" onClick={() => navigate(`?m=nhan-lai&t=${t.code}`)}>Nhận lại</Button>}
                         {t.assignedCsId !== null && !lost && <Button size="sm" onClick={() => navigate(`/nen-tang/ho-tro/${t.code}`)}>Mở</Button>}
                       </Td>

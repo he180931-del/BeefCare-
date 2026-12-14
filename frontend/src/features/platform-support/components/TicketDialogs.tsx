@@ -179,7 +179,7 @@ export function ClosedDialog({ ticket, onClose }: { ticket: Ticket; onClose: () 
     <Modal title={`Yêu cầu ${ticket.code} đã đóng`} width={640} onClose={onClose}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Trạng thái" id="cd-s"><input id="cd-s" readOnly className={inputCls} value="Đã đóng · Chỉ đọc" /></Field>
-        <Field label="Người đóng / thời điểm" id="cd-w"><input id="cd-w" readOnly className={inputCls} value={`${last?.actor} · ${formatStamp(last?.at ?? '', true)}`} /></Field>
+        <Field label="Người đóng / thời điểm" id="cd-w"><input id="cd-w" readOnly className={inputCls} value={last ? `${last.actor} · ${formatStamp(last.at, true)}` : '—'} /></Field>
       </div>
       <Field label="Kết quả / xác nhận đã xem" id="cd-r"><input id="cd-r" readOnly className={inputCls} value={res ? `kết quả v${res.version} · Xác nhận-${ticket.id}-v${res.version}` : '—'} /></Field>
       <Note tone="info">Không còn khung soạn hoặc thao tác thay đổi. Lịch sử công khai, trạng thái, IR và việc đóng được giữ theo quyền.</Note>

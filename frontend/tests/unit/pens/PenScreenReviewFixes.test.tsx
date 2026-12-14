@@ -163,6 +163,20 @@ describe('pen members (popup Chuyển chuồng #5)', () => {
 })
 
 describe('SCR-17 pen screen', () => {
+  it('avoids flashing 0 pens and empty detail column during initial load', async () => {
+    let resolvePens!: (res: Response) => void
+    stubBackend((path) => {
+      if (path === '/api/farms/9/pens') return new Promise<Response>((resolve) => { resolvePens = resolve }) as unknown as Response
+      if (path === '/api/farms/9/pens/11') return json({ ...pen(11, 'A'), cattle: [] })
+      return undefined
+    })
+    await renderBarnList()
+    expect(screen.queryByText('0 chuồng · 0/0 chỗ')).not.toBeInTheDocument()
+    expect(screen.getByText('Đang tải chi tiết chuồng…')).toBeInTheDocument()
+    resolvePens(json([pen(11, 'A')]))
+    expect(await screen.findByText('1 chuồng · 2/10 chỗ')).toBeInTheDocument()
+  })
+
   it('shows a load error with retry instead of "Chuồng chưa có bò"', async () => {
     let detailCalls = 0
     stubBackend((path) => {

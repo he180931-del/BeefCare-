@@ -315,6 +315,11 @@ text columns widened to the 65,536-byte body bound, no 400/502 for length); a
 redelivery is counted without changing the evidence `version`; API-03/simulator
 jobs are leased to the request at storage; a rejected call still answers 401 when
 its metadata cannot be stored, and JOB-08 purges that metadata after 30 days.
+Per D97 (13/12/2026), JOB-08 also applies the same 30-day batched retention to
+published `outbox_event`, `idempotency_record`, terminal `email_delivery_job`
+without a dedup `event_key`, and terminal `bank_evidence_job` rows
+(`bank_transfer_evidence` and dedup keys stay intact), without changing any REST
+route or OpenAPI schema.
 
 FE-19 integrated tree (feature branch with `main` merged, `4d83ab1`): Surefire
 138/138, Failsafe 128/128 (120 PostgreSQL 16.15, 8 H2), frontend 158/158, typecheck,

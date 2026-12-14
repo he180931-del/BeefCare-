@@ -21,12 +21,11 @@ public class FarmWorkspaceService {
     private final FarmRepository farms;
     private final StarterCatalogueService starters;
     private final AuditService audit;
-    private final OutboxService outbox;
     private final FarmServiceFacts facts;
     private final FarmClock clock;
     public FarmWorkspaceService(EntityManager em,FarmAccessService access,FarmRepository farms,
-        StarterCatalogueService starters,AuditService audit,OutboxService outbox,FarmServiceFacts facts,FarmClock clock) {
-        this.em=em;this.access=access;this.farms=farms;this.starters=starters;this.audit=audit;this.outbox=outbox;this.facts=facts;this.clock=clock;
+        StarterCatalogueService starters,AuditService audit,FarmServiceFacts facts,FarmClock clock) {
+        this.em=em;this.access=access;this.farms=farms;this.starters=starters;this.audit=audit;this.facts=facts;this.clock=clock;
     }
     /**
      * UC-FE02-02 step 2: every farm where the caller has an ACTIVE membership, whatever its service status. A Manager or
@@ -61,7 +60,6 @@ public class FarmWorkspaceService {
         membership.setRole("OWNER");membership.setStatus("ACTIVE");membership.setJoinedAt(clock.now());em.persist(membership); // SCR-13 Joined (D29)
         starters.create(farm,owner,request.mainBreedCodes());
         audit.log(farm,owner,"FARM_REGISTER","Farm",farm.getId(),Map.of("name",farm.getName()));
-        outbox.enqueue(farm.getId(),"FARM_REGISTERED","Farm",farm.getId(),Map.of("farmId",farm.getId(),"ownerId",owner.getId()));
         em.flush();return details(farm);
     }
     @Transactional(readOnly=true)
@@ -98,7 +96,6 @@ public class FarmWorkspaceService {
             f.setMainBreeds(selected);
         }
         audit.log(ctx,"FARM_UPDATE","Farm",f.getId(),Map.of("name",f.getName()));
-        outbox.enqueue(farmId,"FARM_UPDATED","Farm",farmId,Map.of("farmId",farmId));
         em.flush();return details(f);
     }
     @Transactional(readOnly=true)

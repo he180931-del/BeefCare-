@@ -87,7 +87,7 @@ export default function FeedRationPage() {
       <section role="tabpanel" aria-label="Danh sách khẩu phần" className="@container flex flex-col gap-4">
         {/* Bento (Figma Tab 21 ②b): khối nổi bật là số khẩu phần đang áp dụng; chuồng chưa có khẩu phần tô vàng khi có. */}
         <div className="grid grid-cols-1 gap-4 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-          <Metric surface="panel" tone="emphasis" label="Khẩu phần đang áp dụng" value={query.data ? summary.effectiveRations : '—'} sub={query.data ? `cho ${summary.pensCovered} chuồng · ${summary.headCovered} con` : 'Chưa tải dữ liệu'} />
+          <Metric surface="panel" tone="emphasis" label="Khẩu phần đang áp dụng" value={query.data ? summary.effectiveRations : '—'} sub={query.data ? `cho ${summary.pensCovered} chuồng · ${summary.headCovered} con` : query.loading ? 'Đang tải…' : 'Chưa tải dữ liệu'} />
           <Metric compact surface="panel" label="Lượng kế hoạch / ngày" value={query.data ? `${formatNumber(summary.plannedDailyKg, 0)} kg` : '—'} sub={summary.plannedKgPerHead === null ? 'bình quân — kg/con/ngày' : `bình quân ${formatNumber(summary.plannedKgPerHead)} kg/con/ngày`} />
           <Metric compact surface="panel" label="Chi phí kế hoạch / ngày" value={summary.plannedDailyCost === null ? '—' : formatVnd(summary.plannedDailyCost)} sub={summary.plannedCostPerHead === null ? 'bình quân — đ/con/ngày' : `bình quân ${formatNumber(summary.plannedCostPerHead, 0)} đ/con/ngày`} />
           <Metric
@@ -97,7 +97,7 @@ export default function FeedRationPage() {
             label="Chuồng chưa có khẩu phần"
             warn={summary.pensWithoutRation > 0}
             value={query.data ? summary.pensWithoutRation : '—'}
-            sub={summary.pensWithoutRation > 0 ? summary.pensWithoutRationNames.join(' · ') : 'Mọi chuồng đã có khẩu phần'}
+            sub={query.data ? (summary.pensWithoutRation > 0 ? summary.pensWithoutRationNames.join(' · ') : 'Mọi chuồng đã có khẩu phần') : query.loading ? 'Đang tải…' : 'Chưa tải dữ liệu'}
           />
         </div>
 

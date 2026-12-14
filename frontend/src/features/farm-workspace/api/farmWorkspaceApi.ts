@@ -178,13 +178,24 @@ export function createFarmWorkspaceApi({ mode, transport, demoStore = lazyObject
     updateProfile: async (input: UpdateProfileInput) => mode === 'backend'
       ? profile(await command('/api/account/profile', { fullName: input.fullName, contactPhone: compactPhone(input.phone) }, 'POST'))
       : demoStore.updateProfile(input),
-    listFarms: async () => mode === 'backend'
-      ? asRows(await transport.get('/api/farms')).map(farmSummary)
-      : (await demoStore.listFarms()).map(({ id, name, role, serviceStatus, version, province, commune, detailedAddress, activeCattleCount, serviceUntil, renewalOpensAt, ownerEmail }) => ({ id, name, role, serviceStatus, version, province, commune, detailedAddress, activeCattleCount, serviceUntil, renewalOpensAt, ownerEmail })),
+    listFarms: async () => {
+      if (mode === 'backend') return asRows(await transport.get('/api/farms')).map(farmSummary)
+      const mockEmail = demo.demoUsers.readMockUserEmail()
+      const mockRole = mockEmail ? demo.demoUsers.demoUserFor(mockEmail).role : null
+      const overrideRole = mockRole === 'TECHNICIAN' || mockRole === 'MANAGER' ? mockRole : null
+      return (await demoStore.listFarms()).map(({ id, name, role, serviceStatus, version, province, commune, detailedAddress, activeCattleCount, serviceUntil, renewalOpensAt, ownerEmail }) => ({
+        id, name, role: overrideRole ?? role, serviceStatus, version, province, commune, detailedAddress, activeCattleCount, serviceUntil, renewalOpensAt, ownerEmail,
+      }))
+    },
     // UC-FE02-02 step 4: rechecks membership, role and service status right before the farm becomes current (GBR-09).
-    selectFarm: async (id: number) => mode === 'backend'
-      ? farmSummary(await transport.get(path(id, '/context')))
-      : demoStore.selectFarm(id),
+    selectFarm: async (id: number) => {
+      if (mode === 'backend') return farmSummary(await transport.get(path(id, '/context')))
+      const selected = await demoStore.selectFarm(id)
+      const mockEmail = demo.demoUsers.readMockUserEmail()
+      if (!mockEmail) return selected
+      const mockRole = demo.demoUsers.demoUserFor(mockEmail).role
+      return mockRole === 'TECHNICIAN' || mockRole === 'MANAGER' ? { ...selected, role: mockRole } : selected
+    },
     getFarm: async (id: number) => {
       if (mode !== 'backend') return demoStore.getFarm(id)
       const [details, context] = await Promise.all([transport.get(path(id, '')), transport.get(path(id, '/context'))])

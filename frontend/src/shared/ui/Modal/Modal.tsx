@@ -5,6 +5,9 @@ import { useTopbarTitle } from './topbarTitle'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+let openModalCount = 0
+let savedRootOverflow = ''
+
 const WIDTH: Record<number, string> = { 560: 'w-[560px]', 600: 'w-[600px]', 620: 'w-[620px]', 640: 'w-[640px]', 700: 'w-[700px]', 720: 'w-[720px]', 760: 'w-[760px]', 820: 'w-[820px]', 840: 'w-[840px]', 1040: 'w-[1040px]', 1100: 'w-[1100px]', 1180: 'w-[1180px]', 1200: 'w-[1200px]' }
 
 /**
@@ -22,6 +25,11 @@ export default function Modal({ title, sub, topTitle, width = 600, maxHeight, on
 
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    if (openModalCount === 0) {
+      savedRootOverflow = document.documentElement.style.overflow
+      document.documentElement.style.overflow = 'hidden'
+    }
+    openModalCount += 1
     const dialog = dialogRef.current
     if (dialog && !dialog.contains(document.activeElement)) {
       dialog.focus({ preventScroll: true })
@@ -54,6 +62,10 @@ export default function Modal({ title, sub, topTitle, width = 600, maxHeight, on
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
+      openModalCount = Math.max(0, openModalCount - 1)
+      if (openModalCount === 0) {
+        document.documentElement.style.overflow = savedRootOverflow
+      }
       if (previous?.isConnected) previous.focus({ preventScroll: true })
     }
   }, [])

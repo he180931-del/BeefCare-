@@ -47,14 +47,14 @@ export default function ExportList() {
         <div className="flex-1" />
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <FilterSelect className="w-[170px]" value={preset} onChange={(e) => choosePreset(e.target.value)} aria-label="Kỳ nhanh">
+            <FilterSelect className="w-[230px]" value={preset} onChange={(e) => choosePreset(e.target.value)} aria-label="Kỳ nhanh">
               {preset === 'custom' && <option value="custom">Tùy chọn</option>}
               <option value="default">Mặc định (từ đầu quý trước)</option>
               {presets.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </FilterSelect>
-            <DateInput className="w-[150px]" label="Từ ngày" value={period.from} onChange={(from) => setPeriod({ ...period, from, all: !from && period.all })} />
+            <DateInput compact className="w-[140px]" label="Từ ngày" value={period.from} onChange={(from) => setPeriod({ ...period, from, all: !from && period.all })} />
             <span className="text-xs text-muted">–</span>
-            <DateInput className="w-[150px]" label="Đến ngày" value={period.to} onChange={(to) => setPeriod({ ...period, to })} />
+            <DateInput compact className="w-[140px]" label="Đến ngày" value={period.to} onChange={(to) => setPeriod({ ...period, to })} />
           </div>
           {periodError && <span role="alert" className="text-[11px] text-err-fg">{periodError}</span>}
         </div>
@@ -66,9 +66,9 @@ export default function ExportList() {
 
       {/* Bento (Figma Tab 16 ④b): số liệu do máy chủ tính theo kỳ và loại đang chọn (SCR-41 #5–#8). */}
       <div className="grid grid-cols-1 gap-4 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-        <Metric surface="panel" tone="emphasis" label={!(period.all && !period.from) ? `Con đã xuất (${dm(period.from)} – ${dm(period.to)})` : 'Con đã xuất (tất cả thời gian)'} value={tiles?.cattleExited ?? '—'} note={byType || 'Chưa có con nào xuất trong kỳ'} />
-        <Metric compact surface="panel" tone={(tiles?.salesRevenue ?? 0) > 0 ? 'ok' : 'default'} label="Doanh thu bán bò" value={`${money(tiles?.salesRevenue)} đ`} note="Phiếu Bán, Loại thải đã xuất" />
-        <Metric compact surface="panel" tone={(tiles?.toCollect ?? 0) > 0 ? 'warn' : 'default'} warn={(tiles?.toCollect ?? 0) > 0} label="Còn phải thu" value={`${money(tiles?.toCollect)} đ`} note={tiles?.vouchersToCollect ? `${tiles.vouchersToCollect} phiếu` : 'Không còn nợ'} />
+        <Metric surface="panel" tone="emphasis" label={!(period.all && !period.from) ? `Con đã xuất (${dm(period.from)} – ${dm(period.to)})` : 'Con đã xuất (tất cả thời gian)'} value={tiles?.cattleExited ?? '—'} note={tiles ? (byType || 'Chưa có con nào xuất trong kỳ') : loading ? 'Đang tải…' : '—'} />
+        <Metric compact surface="panel" tone={(tiles?.salesRevenue ?? 0) > 0 ? 'ok' : 'default'} label="Doanh thu bán bò" value={tiles ? `${money(tiles.salesRevenue)} đ` : '—'} note="Phiếu Bán, Loại thải đã xuất" />
+        <Metric compact surface="panel" tone={(tiles?.toCollect ?? 0) > 0 ? 'warn' : 'default'} warn={(tiles?.toCollect ?? 0) > 0} label="Còn phải thu" value={tiles ? `${money(tiles.toCollect)} đ` : '—'} note={tiles ? (tiles.vouchersToCollect ? `${tiles.vouchersToCollect} phiếu` : 'Không còn nợ') : loading ? 'Đang tải…' : '—'} />
         <Metric compact surface="panel" tone={(tiles?.awaitingOwner ?? 0) > 0 ? 'err' : 'default'} label="Chờ chủ trại xác nhận" value={tiles?.awaitingOwner ?? '—'} note="Đề xuất từ ca sức khỏe" />
       </div>
 
@@ -76,16 +76,16 @@ export default function ExportList() {
         <Table scroll>
           <thead>
             <tr>
-              <SortHeader label="Mã phiếu" sortKey="id" sort={sort} onSort={toggleSort} className="min-w-[108px]" />
-              <SortHeader label="Ngày xuất" sortKey="date" sort={sort} onSort={toggleSort} className="min-w-[88px]" />
-              <Th className={cx(TH, 'min-w-[64px]')}>Loại xuất</Th>
-              <Th className={cx(TH, 'min-w-[150px]')}>Người mua / lý do</Th>
-              <Th className={cx(TH, 'min-w-[48px]')}>Số con</Th>
-              <Th className={cx(TH, 'min-w-[64px]')}>Tổng cân</Th>
-              <Th className={cx(TH, 'min-w-[80px]')}>Tổng tiền (đ)</Th>
-              <Th className={cx(TH, 'min-w-[80px]')}>Còn phải thu (đ)</Th>
-              <Th className={cx(TH, 'min-w-[112px]')}>Trạng thái</Th>
-              <Th className={cx(TH, STICKY)}><span className="sr-only">Thao tác</span></Th>
+              <SortHeader label="Mã phiếu" sortKey="id" sort={sort} onSort={toggleSort} className="min-w-[86px]" />
+              <SortHeader label="Ngày xuất" sortKey="date" sort={sort} onSort={toggleSort} className="min-w-[76px]" />
+              <Th className={cx(TH, 'min-w-[52px]')}>Loại xuất</Th>
+              <Th className={cx(TH, 'min-w-[104px]')}>Người mua / lý do</Th>
+              <Th className={cx(TH, 'min-w-[38px]')}>Số con</Th>
+              <Th className={cx(TH, 'min-w-[56px]')}>Tổng cân</Th>
+              <Th className={cx(TH, 'min-w-[70px]')}>Tổng tiền (đ)</Th>
+              <Th className={cx(TH, 'min-w-[70px]')}>Còn phải thu (đ)</Th>
+              <Th className={cx(TH, 'min-w-[82px]')}>Trạng thái</Th>
+              <Th className={cx(TH, STICKY, 'w-[72px] xl:w-auto')}><span className="sr-only">Thao tác</span></Th>
             </tr>
           </thead>
           <tbody>
@@ -97,7 +97,7 @@ export default function ExportList() {
                 <tr key={r.id}>
                   <Td className={cx(TH, 'whitespace-nowrap font-medium')}><Link to={to} className="text-brand hover:underline">{r.id}</Link></Td>
                   <Td className={cx(TH, 'whitespace-nowrap')}>{dmy(r.date)}</Td>
-                  <Td className={cx(TH, 'whitespace-nowrap')}>{r.type}</Td>
+                  <Td className={TH}>{r.type}</Td>
                   <Td className={TH}>
                     <div>{r.who || '—'}</div>
                     {r.sub && <div className="text-[11px] text-muted">{r.sub}</div>}
@@ -111,7 +111,7 @@ export default function ExportList() {
                     <ExitStatusBadge status={r.status} />
                     {closed && closeReason && <div className="mt-1 max-w-[160px] truncate text-[11px] text-muted" title={closeReason}>{closeReason}</div>}
                   </Td>
-                  <Td className={cx(TH, STICKY)}><Button variant="link" small onClick={() => nav(to)}>{label}</Button></Td>
+                  <Td className={cx(TH, STICKY, 'w-[72px] xl:w-auto')}><Button variant="link" small className="max-w-[64px] !whitespace-normal text-left leading-tight xl:max-w-none xl:!whitespace-nowrap" onClick={() => nav(to)}>{label}</Button></Td>
                 </tr>
               )
             })}

@@ -17,7 +17,7 @@ export function seedFarms(): FarmDetails[] {
       ...base, id: 1, name: YEN_BAI, role: 'OWNER', serviceStatus: 'ACTIVE', province: 'Hà Nội', commune: 'Xã Yên Bài, Ba Vì', detailedAddress: 'Thôn Muỗi, xã Yên Bài',
       contactPerson: 'Nguyễn Văn Hùng', contactPhone: '0912 345 678', registrationCertificateInfo: 'GCN trang trại số 12/GCN-TT · cấp 03/2024',
       morningShiftStart: '05:30', operatingNotes: 'Cho ăn 2 bữa 06:00 & 16:00 · kiểm tra động dục sáng/chiều',
-      serviceUntil: '2026-11-14', renewalOpensAt: '2026-08-16', activeCattleCount: 248, ownerName: 'Nguyễn Văn Hùng', ownerEmail: 'owner@beefcare.local',
+      serviceUntil: '2026-11-14', daysRemaining: 27, renewalOpensAt: '2026-08-16', activeCattleCount: 248, ownerName: 'Nguyễn Văn Hùng', ownerEmail: 'owner@beefcare.local',
     },
     {
       ...base, id: 2, name: 'Trại Tản Lĩnh', role: 'OWNER', serviceStatus: 'PENDING_PAYMENT', province: 'Hà Nội', commune: 'Tản Lĩnh, Ba Vì', detailedAddress: 'Thôn Bơn, xã Tản Lĩnh',

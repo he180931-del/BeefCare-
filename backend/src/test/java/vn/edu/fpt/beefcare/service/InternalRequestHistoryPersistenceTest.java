@@ -71,7 +71,7 @@ class InternalRequestHistoryPersistenceTest extends DomainTestSupport {
 
         @SuppressWarnings("unchecked")
         List<Object[]> history = entityManager.createNativeQuery(
-            "select event_type, note, actor_id, actor_role, occurred_at from internal_request_history where internal_request_id = :request order by occurred_at, id"
+            "select event_type, note, actor_id, actor_role, occurred_at from support_history where internal_request_id = :request order by occurred_at, id"
         ).setParameter("request", request.id()).getResultList();
 
         assertThat(history).hasSize(3);
@@ -82,6 +82,16 @@ class InternalRequestHistoryPersistenceTest extends DomainTestSupport {
         assertThat(history).extracting(row -> row[2]).containsExactly(cs.getId(), pm.getId(), cs.getId());
         assertThat(history).extracting(row -> row[3]).containsExactly("CS", "PM", "CS");
         assertThat(history).allSatisfy(row -> assertThat(row[4]).isNotNull());
+
+        // Audience isolation: internal request history rows in unified support_history must not leak into the ticket timeline.
+        actAs(owner);
+        SupportDtos.Ticket ownerView = tickets.get(ticket.id(), false);
+        assertThat(objectMapper.writeValueAsString(ownerView.history()))
+            .doesNotContain("PM cần mã giao dịch để đối chiếu.", "CS bổ sung mã giao dịch từ khách.");
+        actAs(cs);
+        SupportDtos.Ticket csView = tickets.get(ticket.id(), true);
+        assertThat(csView.history()).extracting(row -> row.get("event"))
+            .doesNotContain("NEED_MORE_INFO", "CLARIFICATION");
 
         actAs(pm);
         JsonNode projection = objectMapper.valueToTree(requests.get(request.id()));

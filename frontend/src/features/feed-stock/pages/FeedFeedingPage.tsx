@@ -43,6 +43,17 @@ function daysBetween(from: string, to: string, until: string) {
   return days
 }
 
+export function formatLowFeedSummary(feeds: Pick<FeedStockRow, 'name' | 'status' | 'onHandKg'>[]): string {
+  const parts = feeds.map((feed) => (
+    feed.status === 'OUT_OF_STOCK'
+      ? `${feed.name} đã hết`
+      : `${feed.name} còn ${formatNumber(feed.onHandKg)} kg (< 1 ngày)`
+  ))
+  if (parts.length <= 1) return parts[0] ?? ''
+  if (parts.length === 2) return `${parts[0]} và ${parts[1]}`
+  return `${parts.slice(0, -1).join(', ')} và ${parts[parts.length - 1]}`
+}
+
 /** Whole kilograms from 10 kg up, one decimal below ("158 → 155 kg", "7,5 → 6 kg"). */
 const kgCell = (value: number) => formatNumber(value, value >= 10 ? 0 : 1)
 
@@ -99,7 +110,7 @@ export default function FeedFeedingPage() {
   const expectedDays = daysBetween(range.from, range.to, today())
 
   // Expected sessions and their plan over the viewed days; a pen without an effective ration expects nothing.
-  const expected = { sessions: 0, plannedKg: 0, missing: [] as Array<{ pen: FeedRationPenOption; sessionNo: number }> }
+  const expected = { sessions: 0, plannedKg: 0, missing: [] as Array<{ date: string; pen: FeedRationPenOption; sessionNo: number }> }
   for (const date of expectedDays) {
     for (const pen of activePens) {
       const ration = effectiveRationForPen(rations, pen.id, date)
@@ -107,7 +118,7 @@ export default function FeedFeedingPage() {
       for (const sessionNo of sessionNos.filter((value) => value <= ration.sessionsPerDay)) {
         expected.sessions += 1
         expected.plannedKg += planForSession(ration, pen, sessionNo).reduce((sum, line) => sum + line.plannedKg, 0)
-        if (!validRecords.some((record) => record.penId === pen.id && record.feedingDate === date && record.sessionNo === sessionNo)) expected.missing.push({ pen, sessionNo })
+        if (!validRecords.some((record) => record.penId === pen.id && record.feedingDate === date && record.sessionNo === sessionNo)) expected.missing.push({ date, pen, sessionNo })
       }
     }
   }
@@ -192,10 +203,10 @@ export default function FeedFeedingPage() {
 
         {/* Bento (Figma Tab 21 ③b): khối nổi bật là lượng thực tế đã cho ăn; màu cảnh báo chỉ khi còn cữ chưa ghi. */}
         <div className="grid grid-cols-1 gap-4 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-          <Metric surface="panel" tone="emphasis" label={`Thực tế ${periodWord}`} value={formatKg(actualKg)} sub={`Kế hoạch ${view === 'WEEK' ? 'cả tuần' : 'cả ngày'} ${formatKg(expected.plannedKg, 0)}`} />
-          <Metric compact surface="panel" tone={expected.missing.length > 0 ? 'warn' : 'default'} warn={expected.missing.length > 0} label="Cữ đã ghi" value={`${validRecords.length} / ${expected.sessions}`} sub={missingText.length ? missingText.map(({ sessionNo, codes }) => `${codes.join(', ')} chưa ghi cữ ${SESSION_NAMES[sessionNo]}`).join(' · ') : 'Đã ghi đủ các cữ'} />
-          <Metric compact surface="panel" label="Chênh lệch các cữ đã ghi" value={variance === null ? '—' : `${variance > 0 ? '+' : variance < 0 ? '−' : ''}${formatNumber(Math.abs(variance))}%`} sub={`${formatNumber(actualKg)} / ${formatNumber(recordedPlanned)} kg kế hoạch`} />
-          <Metric compact surface="panel" tone={actualKg > 0 ? 'ok' : 'default'} label={`Đã trừ kho ${periodWord}`} value={formatKg(actualKg)} sub={costKnown ? `≈ ${formatNumber(deductedValue / 1_000_000)} triệu đ theo giá bình quân` : 'Chưa đủ giá để tính giá trị'} />
+          <Metric surface="panel" tone="emphasis" label={`Thực tế ${periodWord}`} value={data ? formatKg(actualKg) : '—'} sub={data ? `Kế hoạch ${view === 'WEEK' ? 'cả tuần' : 'cả ngày'} ${formatKg(expected.plannedKg, 0)}` : query.loading ? 'Đang tải…' : '—'} />
+          <Metric compact surface="panel" tone={data && expected.missing.length > 0 ? 'warn' : 'default'} warn={Boolean(data && expected.missing.length > 0)} label="Cữ đã ghi" value={data ? `${validRecords.length} / ${expected.sessions}` : '—'} sub={data ? (missingText.length ? missingText.map(({ sessionNo, codes }) => `${codes.join(', ')} chưa ghi cữ ${SESSION_NAMES[sessionNo]}`).join(' · ') : 'Đã ghi đủ các cữ') : query.loading ? 'Đang tải…' : '—'} />
+          <Metric compact surface="panel" label="Chênh lệch các cữ đã ghi" value={!data || variance === null ? '—' : `${variance > 0 ? '+' : variance < 0 ? '−' : ''}${formatNumber(Math.abs(variance))}%`} sub={data ? `${formatNumber(actualKg)} / ${formatNumber(recordedPlanned)} kg kế hoạch` : query.loading ? 'Đang tải…' : '—'} />
+          <Metric compact surface="panel" tone={data && actualKg > 0 ? 'ok' : 'default'} label={`Đã trừ kho ${periodWord}`} value={data ? formatKg(actualKg) : '—'} sub={data ? (costKnown ? `≈ ${formatNumber(deductedValue / 1_000_000)} triệu đ theo giá bình quân` : 'Chưa đủ giá để tính giá trị') : query.loading ? 'Đang tải…' : '—'} />
         </div>
 
         {query.loading && !data && <div role="status" className="rounded-2xl border border-field bg-white p-8 text-center text-sm text-muted">Đang tải nhật ký…</div>}
@@ -227,7 +238,7 @@ export default function FeedFeedingPage() {
           <div className="grid items-start gap-4 @min-[1024px]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] @min-[1024px]:gap-6">
             <Card variant="panel" title={`Tiêu thụ theo thức ăn ${periodWord}`} sub="Đã trừ kho theo các cữ đã ghi">
               {!usageByFeed.length ? <p className="m-0 text-xs text-muted">Chưa có lượng tiêu thụ trong khoảng này.</p> : (
-                <Table scroll stack={false}>
+                <Table stack={false}>
                   <thead><tr><Th>Thức ăn</Th><Th>Thực tế</Th><Th>Tồn còn lại</Th><Th aria-label="Cảnh báo" /></tr></thead>
                   <tbody>
                     {usageByFeed.map(({ feed, usedKg }) => (
@@ -246,7 +257,7 @@ export default function FeedFeedingPage() {
             <div className="flex flex-col gap-3">
               {lowFeeds.length > 0 && (
                 <Note tone="err">
-                  {lowFeeds.map((feed) => feed.status === 'OUT_OF_STOCK' ? `${feed.name} đã hết` : `${feed.name} còn ${formatNumber(feed.onHandKg)} kg (< 1 ngày)`).join(' và ')} – {draftReceipt ? `lưu phiếu nhập kho ${draftReceipt.code} hoặc ` : ''}nhập thêm trước cữ sáng mai.
+                  {formatLowFeedSummary(lowFeeds)} – {draftReceipt ? `lưu phiếu nhập kho ${draftReceipt.code} hoặc ` : ''}nhập thêm trước cữ sáng mai.
                 </Note>
               )}
               {canViewStock && lowFeeds.length > 0 && (

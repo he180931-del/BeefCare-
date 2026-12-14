@@ -65,7 +65,6 @@ class FarmWorkspaceServiceUnitTest {
     @Mock FarmRepository farms;
     @Mock StarterCatalogueService starters;
     @Mock AuditService audit;
-    @Mock OutboxService outbox;
     @Mock FarmServiceFacts facts;
 
     private FarmWorkspaceService service;
@@ -84,7 +83,7 @@ class FarmWorkspaceServiceUnitTest {
 
     @BeforeEach
     void setUp() {
-        service = new FarmWorkspaceService(em, access, farms, starters, audit, outbox, facts, new FarmClock(Clock.fixed(NOW, ZoneOffset.UTC)));
+        service = new FarmWorkspaceService(em, access, farms, starters, audit, facts, new FarmClock(Clock.fixed(NOW, ZoneOffset.UTC)));
         owner = new AppUser();
         owner.setId(11L);
         owner.setFullName("Nguyen Van Duc");
@@ -135,7 +134,6 @@ class FarmWorkspaceServiceUnitTest {
         assertThat(membership.getJoinedAt()).isEqualTo(NOW);
         verify(starters).create(farm, owner, Set.of("BRAHMAN"));
         verify(audit).log(farm, owner, "FARM_REGISTER", "Farm", FARM_ID, Map.of("name", "Trai Ba Vi"));
-        verify(outbox).enqueue(eq(FARM_ID), eq("FARM_REGISTERED"), eq("Farm"), eq(FARM_ID), any());
         assertThat(details.id()).isEqualTo(FARM_ID);
         assertThat(details.serviceStatus()).isEqualTo("PENDING_PAYMENT");
         assertThat(details.timeZone()).isEqualTo("Asia/Ho_Chi_Minh");
@@ -180,7 +178,7 @@ class FarmWorkspaceServiceUnitTest {
                 assertThat(error.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
             });
         verify(em, never()).persist(any());
-        verifyNoInteractions(starters, audit, outbox);
+        verifyNoInteractions(starters, audit);
     }
 
     @Test
@@ -194,7 +192,7 @@ class FarmWorkspaceServiceUnitTest {
                 assertThat(error.getParams()).containsEntry("field", "province");
             });
         verify(em, never()).persist(any());
-        verifyNoInteractions(starters, audit, outbox);
+        verifyNoInteractions(starters, audit);
     }
 
     @Test
@@ -206,7 +204,7 @@ class FarmWorkspaceServiceUnitTest {
                 assertThat(error.getCode()).isEqualTo(MessageCodes.FE01_03);
                 assertThat(error.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
             });
-        verifyNoInteractions(em, starters, audit, outbox);
+        verifyNoInteractions(em, starters, audit);
     }
 
     @Test
@@ -216,7 +214,7 @@ class FarmWorkspaceServiceUnitTest {
         doThrow(new IllegalStateException("starter catalogue failed")).when(starters).create(any(), any(), any());
 
         assertThatThrownBy(() -> service.register(validRegistration())).isInstanceOf(IllegalStateException.class);
-        verifyNoInteractions(audit, outbox);
+        verifyNoInteractions(audit);
         verify(em, never()).flush();
     }
 
@@ -377,7 +375,7 @@ class FarmWorkspaceServiceUnitTest {
 
     private void assertNothingSaved() {
         assertThat(stored.getName()).isEqualTo("Trai Cu");
-        verifyNoInteractions(audit, outbox);
+        verifyNoInteractions(audit);
     }
 
     @Test
@@ -396,7 +394,6 @@ class FarmWorkspaceServiceUnitTest {
         assertThat(stored.getMorningShiftStart()).isEqualTo(LocalTime.of(5, 30));
         assertThat(details.timeZone()).isEqualTo("Asia/Ho_Chi_Minh");
         verify(audit).log(any(FarmContext.class), eq("FARM_UPDATE"), eq("Farm"), eq(FARM_ID), eq(Map.of("name", "Trai Moi")));
-        verify(outbox).enqueue(FARM_ID, "FARM_UPDATED", "Farm", FARM_ID, Map.of("farmId", FARM_ID));
     }
 
     @Test
@@ -442,7 +439,7 @@ class FarmWorkspaceServiceUnitTest {
                 assertThat(error.getCode()).isEqualTo(MessageCodes.COM_01);
                 assertThat(error.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
             });
-        verifyNoInteractions(farms, audit, outbox);
+        verifyNoInteractions(farms, audit);
     }
 
     @Test
@@ -455,7 +452,7 @@ class FarmWorkspaceServiceUnitTest {
                 assertThat(error.getCode()).isEqualTo(MessageCodes.COM_08);
                 assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
             });
-        verifyNoInteractions(audit, outbox);
+        verifyNoInteractions(audit);
     }
 
     @Test
@@ -517,7 +514,7 @@ class FarmWorkspaceServiceUnitTest {
                 assertThat(error.getCode()).isEqualTo(MessageCodes.COM_10);
                 assertThat(error.getParams()).containsEntry("field", "mainBreedIds");
             });
-        verifyNoInteractions(audit, outbox);
+        verifyNoInteractions(audit);
     }
 
     @Test
@@ -527,7 +524,7 @@ class FarmWorkspaceServiceUnitTest {
 
         assertThatThrownBy(() -> service.update(FARM_ID, update("Lâm Đồng", null, Set.of(3L), 3)))
             .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getParams()).containsEntry("field", "mainBreedIds"));
-        verifyNoInteractions(audit, outbox);
+        verifyNoInteractions(audit);
     }
 
     @Test
@@ -540,7 +537,7 @@ class FarmWorkspaceServiceUnitTest {
                 assertThat(error.getCode()).isEqualTo(MessageCodes.COM_10);
                 assertThat(error.getParams()).containsEntry("field", "mainBreedIds");
             });
-        verifyNoInteractions(audit, outbox);
+        verifyNoInteractions(audit);
     }
 
     @Test
@@ -570,7 +567,7 @@ class FarmWorkspaceServiceUnitTest {
                 assertThat(error.getParams()).containsEntry("field", "mainBreedIds");
             });
         verify(em, never()).find(eq(Breed.class), any());
-        verifyNoInteractions(audit, outbox);
+        verifyNoInteractions(audit);
     }
 
     @Test

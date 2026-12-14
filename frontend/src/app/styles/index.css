@@ -38,6 +38,7 @@
 
 html {
   line-height: normal;
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -52,6 +53,9 @@ body {
 
 /* In phiếu / báo cáo: nút thao tác không có nghĩa trên giấy hay PDF. */
 @media print {
+  html {
+    scrollbar-gutter: auto;
+  }
   html:has(.print-layout-root),
   body:has(.print-layout-root),
   #root:has(.print-layout-root) {

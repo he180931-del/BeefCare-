@@ -25,6 +25,10 @@ const mapError = (error: unknown): never => {
   if (error.status === 404) throw new SupportError('NOT_FOUND', 'Không tìm thấy dữ liệu yêu cầu.')
   if (error.status === 403) throw new SupportError('FORBIDDEN', 'Bạn không có quyền thực hiện thao tác này.')
   if (error.code === 'MSG-FE20-06') throw new SupportError('CONFLICT', 'Yêu cầu đã đóng và chỉ đọc.')
+  if (error.code === 'MSG-FE20-09') throw new SupportError('CONFLICT', 'Chưa thể thực hiện thao tác này ở trạng thái hiện tại của yêu cầu.')
+  if (error.code === 'MSG-FE20-12') throw new SupportError('CONFLICT', 'Còn yêu cầu nội bộ đang mở. Hãy hoàn tất hoặc hủy yêu cầu nội bộ trước khi ghi kết quả.')
+  if (error.code === 'MSG-FE20-13') throw new SupportError('CONFLICT', 'Chỉ có thể đóng yêu cầu sau khi Chủ trại xác nhận kết quả hoặc nhân viên hỗ trợ ghi nhận lý do xem xét.')
+  if (error.code === 'MSG-FE20-16') throw new SupportError('CONFLICT', 'Yêu cầu này đã có yêu cầu nội bộ đang mở cho vai trò đã chọn.')
   if (error.status === 409) throw new SupportError('CONFLICT', 'Yêu cầu đã thay đổi. Vui lòng tải lại.')
   throw new SupportError('CONFLICT', error.message || 'Không lưu được dữ liệu. Vui lòng thử lại.')
 }
@@ -147,12 +151,23 @@ const mapTicket = (value: unknown): Ticket => {
 
 function createBackendApi(transport: BackendTransport) {
   const run = async <T>(operation: () => Promise<T>): Promise<T> => { try { return await operation() } catch (error) { return mapError(error) } }
+  const idByCode = new Map<string, number>()
+  const rememberTicket = (t: Ticket): Ticket => { idByCode.set(t.code, t.id); return t }
   const resolveId = async (code: string): Promise<number> => {
     if (/^\d+$/.test(code)) return requiredId(Number(code), 'ticket id')
+    const cached = idByCode.get(code)
+    if (cached != null) return cached
     const page = asRecord(await transport.get(`/api/platform/support/tickets?q=${encodeURIComponent(code)}&page=0&size=100`))
     const row = asRows(page.items).find((item) => textValue(item.code) === code)
-    if (!row) throw new BackendError(404, { message: `Không tìm thấy ticket ${code}` })
-    return requiredId(row.id, 'ticket id')
+    if (row) {
+      const id = requiredId(row.id, 'ticket id')
+      idByCode.set(code, id)
+      return id
+    }
+    // Hàng đợi CS lọc bỏ phiếu CLOSED, nên phiếu đã đóng (TK-xxxx) cần tra thẳng theo id số để đọc lại / mở ClosedDialog.
+    const fromCode = /^TK-0*(\d+)$/.exec(code)
+    if (fromCode) return requiredId(Number(fromCode[1]), 'ticket id')
+    throw new BackendError(404, { message: `Không tìm thấy ticket ${code}` })
   }
   const resolveInternalId = async (code: string): Promise<number> => {
     if (/^\d+$/.test(code)) return requiredId(Number(code), 'internal request id')
@@ -166,13 +181,13 @@ function createBackendApi(transport: BackendTransport) {
     return requiredId(row.id, 'internal request id')
   }
   const ticket = (code: string) => resolveId(code).then((id) => `/api/platform/support/tickets/${id}`)
-  const get = async (code: string) => mapTicket(await transport.get(await ticket(code)))
-  const command = async (code: string, body: Record<string, unknown>) => mapTicket(await transport.command(`${await ticket(code)}/processing`, body))
+  const get = async (code: string) => rememberTicket(mapTicket(await transport.get(await ticket(code))))
+  const command = async (code: string, body: Record<string, unknown>) => rememberTicket(mapTicket(await transport.command(`${await ticket(code)}/processing`, body)))
   return {
     listQueue: (actor: Actor, filters: QueueFilters = {}) => run(async () => {
       void actor; const p = new URLSearchParams(); if (filters.q) p.set('q', filters.q); if (filters.category && filters.category !== 'all') p.set('category', filters.category); if (filters.priority && filters.priority !== 'all') p.set('priority', filters.priority); if (filters.farm && filters.farm !== 'all' && /^\d+$/.test(filters.farm)) p.set('farmId', filters.farm); if (filters.assignment === 'unassigned' || filters.assignment === 'unavailable') p.set('assignment', filters.assignment === 'unassigned' ? 'UNASSIGNED' : 'UNAVAILABLE'); if (filters.tab) p.set('tab', filters.tab.toUpperCase()); p.set('page', String(Math.max(0, (filters.page ?? 1) - 1))); p.set('size', String(filters.size ?? 50));
-      const page = asRecord(await transport.get(`/api/platform/support/tickets?${p}`)); const counts = asRecord(page.counts); const items = asRows(page.items).map(mapTicket).map((t): TicketRow => ({ id: t.id, version: t.version, code: t.code, subject: t.subject, category: t.category, priority: t.priority, status: t.status, farmName: t.farmName, requester: t.requester, assignedCsId: t.assignedCsId, assignedCs: t.assignedCs, assignedAvailable: t.assignedAvailable, createdAt: t.createdAt, updatedAt: t.updatedAt }));
-      const result: QueuePage = { items, total: numberValue(page.total), page: numberValue(page.page) + 1, size: numberValue(page.size, filters.size ?? 50), counts: { all: numberValue(counts.ALL), unassigned: numberValue(counts.UNASSIGNED), mine: numberValue(counts.MINE), waiting: numberValue(counts.WAITING), resolved: numberValue(counts.RESOLVED), unassignedHigh: 0 } }; return result
+      const page = asRecord(await transport.get(`/api/platform/support/tickets?${p}`)); const counts = asRecord(page.counts); const items = asRows(page.items).map(mapTicket).map((t): TicketRow => { idByCode.set(t.code, t.id); return { id: t.id, version: t.version, code: t.code, subject: t.subject, category: t.category, priority: t.priority, status: t.status, farmName: t.farmName, requester: t.requester, assignedCsId: t.assignedCsId, assignedCs: t.assignedCs, assignedAvailable: t.assignedAvailable, createdAt: t.createdAt, updatedAt: t.updatedAt } });
+      const result: QueuePage = { items, total: numberValue(page.total), page: numberValue(page.page) + 1, size: numberValue(page.size, filters.size ?? 50), counts: { all: numberValue(counts.ALL), unassigned: numberValue(counts.UNASSIGNED), mine: numberValue(counts.MINE), waiting: numberValue(counts.WAITING), resolved: numberValue(counts.RESOLVED), unassignedHigh: numberValue(counts.UNASSIGNED_HIGH) } }; return result
     }),
     listFarms: () => run(async () => { const p = asRecord(await transport.get('/api/platform/support/tickets?page=0&size=100')); return [...new Map(asRows(p.items).filter((item) => item.farmId != null).map((item) => { const id = requiredId(item.farmId, 'farm id'); return [id, { id, name: textValue(item.farmName) }] })).values()].sort((a, b) => a.name.localeCompare(b.name)) as FarmOption[] }),
     listCs: () => run(async () => asRows(await transport.get('/api/platform/support/recipients?role=CS')).map((row): StaffMember => ({ id: requiredId(row.id, 'recipient id'), name: textValue(row.name), role: 'CS', available: true }))),

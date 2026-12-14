@@ -84,8 +84,8 @@ const fileDigest = async (file: File): Promise<string> => {
 
 export function createHerdExitBackendApi({ transport, farmId }: { transport: BackendTransport; farmId: string | number | null }) {
   const root = transport.farmPath(farmId, '/exit-vouchers')
-  const list = async (): Promise<HerdExit[]> => {
-    const body = asRecord(await transport.get(root))
+  const list = async (all = false): Promise<HerdExit[]> => {
+    const body = asRecord(await transport.get(all ? `${root}?all=true` : root))
     return asRows(body.vouchers).map((row) => mapVoucher(row))
   }
   /** SCR-41: rows, tiles and status counts of the period; missing dates let the server apply its default period. */
@@ -100,7 +100,8 @@ export function createHerdExitBackendApi({ transport, farmId }: { transport: Bac
   }
   const resolve = async (code: string, backendId?: number): Promise<{ backendId: number }> => {
     if (backendId != null) return { backendId }
-    const row = (await list()).find((item) => item.id === code)
+    const match = (items: HerdExit[]) => items.find((item) => item.id === code || String(item.backendId) === code)
+    const row = match(await list()) ?? match(await list(true))
     if (!row) throw new Error(`Không tìm thấy phiếu xuất ${code}`)
     return { backendId: numberValue(row.backendId) }
   }

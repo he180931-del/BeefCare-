@@ -12,6 +12,7 @@ export default function NotificationsPage() {
   const navigate = useNavigate()
   const [tab, setTab] = useState('all')
   const [page, setPage] = useState(1)
+  const [markingAll, setMarkingAll] = useState(false)
   const { data, loading, error, refetch } = useSupportNotifications()
   const { markNotificationRead, markAllNotificationsRead } = useSupportCommands()
   if (loading && !data) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
@@ -22,14 +23,26 @@ export default function NotificationsPage() {
   const safePage = Math.min(page, pageCount)
   const pageItems = items.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
   const open = async (id: number, ticketCode: string, targetType?: string, targetId?: number) => {
-    await markNotificationRead(id)
+    try { await markNotificationRead(id) } catch { /* Điều hướng tới mục đích ngay cả khi đánh dấu đã đọc gặp lỗi tạm thời. */ }
     navigate(targetType === 'INTERNAL_REQUEST' ? `/nen-tang/yeu-cau/${targetId ?? ticketCode}` : `/nen-tang/ho-tro/${ticketCode}`) // màn đích kiểm tra lại quyền khi mở
+  }
+  const markAll = async () => {
+    if (markingAll || unread === 0) return
+    setMarkingAll(true)
+    try {
+      await markAllNotificationsRead()
+      await refetch()
+    } catch {
+      void refetch()
+    } finally {
+      setMarkingAll(false)
+    }
   }
   return (
     <Layout title={TITLE}>
       <div className="flex flex-col gap-4">
         <PageHeader title={TITLE}>
-          <Button disabled={unread === 0} onClick={async () => { await markAllNotificationsRead(); await refetch() }}><Icon name="checks" size={16} /> Đánh dấu đã đọc tất cả</Button>
+          <Button disabled={unread === 0 || markingAll} onClick={() => void markAll()}><Icon name="checks" size={16} /> Đánh dấu đã đọc tất cả</Button>
         </PageHeader>
         <div><Segmented options={[{ value: 'all', label: 'Tất cả' }, { value: 'unread', label: `Chưa đọc ${unread}` }]} value={tab} onChange={(value) => { setTab(value); setPage(1) }} /></div>
         <Card variant="panel">

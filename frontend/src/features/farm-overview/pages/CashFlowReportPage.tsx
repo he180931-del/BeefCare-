@@ -137,7 +137,7 @@ export default function CashFlowReportPage() {
         <PageHeader title="Báo cáo thu chi" sub={`Dòng tiền của ${session?.farmName ?? 'trại đang chọn'}. Kỳ nghiệp vụ theo giờ Việt Nam.`} />
 
         <Panel title="Kỳ và bộ lọc" sub="Bộ lọc chỉ áp dụng khi bạn bấm Xem báo cáo.">
-          <div className="grid gap-3 @min-[760px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] @min-[1024px]:items-end">
+          <div className="grid gap-3 @min-[760px]:grid-cols-2 @min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)_auto] @min-[1024px]:items-end">
             <Field label="Từ ngày" id="cash-flow-from"><DateInput id="cash-flow-from" label="Từ ngày" value={draft.from} onChange={(from) => updateDraft({ from })} /></Field>
             <Field label="Đến ngày" id="cash-flow-to"><DateInput id="cash-flow-to" label="Đến ngày" value={draft.to} onChange={(to) => updateDraft({ to })} /></Field>
             <Field label="Nguồn" id="cash-flow-source">
@@ -161,7 +161,7 @@ export default function CashFlowReportPage() {
             <Badge>{applied.from} – {applied.to}</Badge>
             <Badge>{applied.source ? SOURCE_OPTIONS.find(([source]) => source === applied.source)?.[1] : 'Tất cả nguồn'}</Badge>
             <Badge>{applied.direction === 'IN' ? 'Thu' : applied.direction === 'OUT' ? 'Chi' : 'Tất cả chiều'}</Badge>
-            {JSON.stringify(draft) !== JSON.stringify(applied) && <span className="text-warn-fg">Bộ lọc đang soạn chưa áp dụng.</span>}
+            {(draft.from !== applied.from || draft.to !== applied.to || draft.source !== applied.source || draft.direction !== applied.direction) && <span className="text-warn-fg">Bộ lọc đang soạn chưa áp dụng.</span>}
           </div>
         </Panel>
 

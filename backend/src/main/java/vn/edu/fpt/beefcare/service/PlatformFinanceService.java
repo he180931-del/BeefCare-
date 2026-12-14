@@ -29,17 +29,18 @@ import vn.edu.fpt.beefcare.domain.BankTransferEvidence;
 import vn.edu.fpt.beefcare.domain.CashReportSnapshot;
 import vn.edu.fpt.beefcare.domain.Farm;
 import vn.edu.fpt.beefcare.domain.ManualFinanceBankClaim;
-import vn.edu.fpt.beefcare.domain.ManualFinanceHistory;
 import vn.edu.fpt.beefcare.domain.ManualFinanceRecord;
 import vn.edu.fpt.beefcare.domain.Payment;
+import vn.edu.fpt.beefcare.domain.RecordRevision;
+import vn.edu.fpt.beefcare.domain.enumeration.CodeType;
 import vn.edu.fpt.beefcare.domain.enumeration.PlatformRole;
 import vn.edu.fpt.beefcare.repository.BankTransferEvidenceRepository;
 import vn.edu.fpt.beefcare.repository.CashReportSnapshotRepository;
 import vn.edu.fpt.beefcare.repository.FarmRepository;
 import vn.edu.fpt.beefcare.repository.ManualFinanceBankClaimRepository;
-import vn.edu.fpt.beefcare.repository.ManualFinanceHistoryRepository;
 import vn.edu.fpt.beefcare.repository.ManualFinanceRecordRepository;
 import vn.edu.fpt.beefcare.repository.PaymentRepository;
+import vn.edu.fpt.beefcare.repository.RecordRevisionRepository;
 import vn.edu.fpt.beefcare.service.payment.SePayWebhookService.EvidenceDTO;
 
 /** PM-only finance records and cash snapshots; all state changes are audited and version checked. */
@@ -49,12 +50,13 @@ public class PlatformFinanceService {
     private static final BigDecimal ZERO = BigDecimal.ZERO;
     /** SRS scheduled cleanup (daily 02:00, step 2): cash report snapshots are available for 30 days. */
     private static final long SNAPSHOT_RETENTION_SECONDS = 30L * 24 * 3600;
+    public static final String HISTORY_SOURCE_TYPE = "ManualFinanceRecord";
     private static final String MSG_FE21_09 = "MSG-FE21-09";
     private static final String MSG_FE21_12 = "MSG-FE21-12";
     private static final String MSG_FE21_10 = "MSG-FE21-10";
     private final PlatformAccessService access;
     private final ManualFinanceRecordRepository records;
-    private final ManualFinanceHistoryRepository history;
+    private final RecordRevisionRepository history;
     private final ManualFinanceBankClaimRepository claims;
     private final CashReportSnapshotRepository snapshots;
     private final BankTransferEvidenceRepository evidence;
@@ -70,7 +72,7 @@ public class PlatformFinanceService {
     public PlatformFinanceService(
         PlatformAccessService access,
         ManualFinanceRecordRepository records,
-        ManualFinanceHistoryRepository history,
+        RecordRevisionRepository history,
         ManualFinanceBankClaimRepository claims,
         CashReportSnapshotRepository snapshots,
         BankTransferEvidenceRepository evidence,
@@ -131,7 +133,7 @@ public class PlatformFinanceService {
     public RecordDetail detail(Long id) {
         access.requireRole(PlatformRole.PM);
         ManualFinanceRecord record = records.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        return new RecordDetail(dto(record), history.findAllByRecord_IdOrderByChangedAtAscIdAsc(id).stream().map(HistoryDTO::from).toList());
+        return new RecordDetail(dto(record), history.findAllBySourceTypeAndSourceIdOrderByChangedAtAscIdAsc(HISTORY_SOURCE_TYPE, id).stream().map(HistoryDTO::from).toList());
     }
 
     @Transactional(readOnly = true)
@@ -493,8 +495,17 @@ public class PlatformFinanceService {
     }
 
     private void writeHistory(ManualFinanceRecord record, vn.edu.fpt.beefcare.domain.AppUser actor, String action, RecordDTO before, RecordDTO after, String reason) {
-        ManualFinanceHistory row = new ManualFinanceHistory(); row.setRecord(record); row.setActor(actor); row.setAction(action); row.setChangedAt(clock.now());
-        row.setReason(reason); row.setBeforeJson(before == null ? null : json(before)); row.setAfterJson(json(after)); history.save(row);
+        RecordRevision row = new RecordRevision();
+        row.setFarm(record.getFarm());
+        row.setSourceType(HISTORY_SOURCE_TYPE);
+        row.setSourceId(record.getId());
+        row.setActor(actor);
+        row.setAction(action);
+        row.setChangedAt(clock.now());
+        row.setReason(reason);
+        row.setBeforeSnapshot(before == null ? null : json(before));
+        row.setAfterSnapshot(json(after));
+        history.save(row);
     }
 
     private void audit(vn.edu.fpt.beefcare.domain.AppUser actor, String action, ManualFinanceRecord record, String before, String after) {
@@ -506,8 +517,18 @@ public class PlatformFinanceService {
     }
 
     private String nextCode() {
-        jdbc.update("UPDATE manual_finance_code_counter SET last_value=last_value+1 WHERE id=1");
-        Long value = jdbc.queryForObject("SELECT last_value FROM manual_finance_code_counter WHERE id=1", Long.class);
+        int updated = jdbc.update(
+            "UPDATE code_sequence SET last_value=last_value+1 WHERE farm_id=0 AND code_type=? AND period_year=0",
+            CodeType.MANUAL_FINANCE.name()
+        );
+        if (updated == 0) {
+            throw new IllegalStateException("Missing platform MANUAL_FINANCE sequence row in code_sequence");
+        }
+        Long value = jdbc.queryForObject(
+            "SELECT last_value FROM code_sequence WHERE farm_id=0 AND code_type=? AND period_year=0",
+            Long.class,
+            CodeType.MANUAL_FINANCE.name()
+        );
         return String.format(Locale.ROOT, "FR-%04d", value);
     }
 
@@ -562,7 +583,17 @@ public class PlatformFinanceService {
             r.getVoidedAt(), r.getVoidedBy() == null ? null : r.getVoidedBy().getFullName(), r.getVoidReason(), r.getReplacementRecord() == null ? null : r.getReplacementRecord().getId()); }
     }
     public record HistoryDTO(Long id, String action, Instant changedAt, String actor, String reason, String beforeJson, String afterJson) {
-        static HistoryDTO from(ManualFinanceHistory h) { return new HistoryDTO(h.getId(), h.getAction(), h.getChangedAt(), h.getActor().getFullName(), h.getReason(), h.getBeforeJson(), h.getAfterJson()); }
+        static HistoryDTO from(RecordRevision h) {
+            return new HistoryDTO(
+                h.getId(),
+                h.getAction(),
+                h.getChangedAt(),
+                h.getActor() == null ? null : h.getActor().getFullName(),
+                h.getReason(),
+                h.getBeforeSnapshot(),
+                h.getAfterSnapshot()
+            );
+        }
     }
     public record RecordDetail(RecordDTO record, List<HistoryDTO> history) {}
     public record BankTransactionChoice(String sourceReference, Long transactionId, Long evidenceId, BigDecimal amount, Instant bankPaidAt, String direction, String bank, String paymentReference) {}

@@ -58,7 +58,8 @@ export type BackendProfile = {
 export type BackendList = { items?: BackendProfile[]; total?: number; page?: number; size?: number; counts?: Record<string, number> }
 export type BackendQrTag = { id?: number; tagCode?: string; status?: string; displayCode?: string; issuedAt?: string; endedAt?: string | null; reason?: string | null; version?: number; issuedByName?: string | null; note?: string | null }
 export type BackendPurpose = { id?: number; code?: string; name?: string; purposeType?: string; available?: boolean }
-export type BackendPen = { id?: number; code?: string; name?: string; capacity?: number; headcount?: number; status?: string; freePlaces?: number; acceptsSummary?: string; currentCriteria?: { purposeTypes?: string[]; lifeStages?: string[]; sex?: string; minAgeMonths?: number; minWeightKg?: number } | null }
+type BackendPenCriteria = { purposeTypes?: string[]; lifeStages?: string[]; sex?: string; minAgeMonths?: number; minWeightKg?: number }
+export type BackendPen = { id?: number; code?: string; name?: string; capacity?: number; headcount?: number; status?: string; freePlaces?: number; acceptsSummary?: string; currentCriteria?: (BackendPenCriteria & { criteria?: BackendPenCriteria | null }) | null }
 export type BackendPenHistory = {
   current?: { penId?: number; penCode?: string; penName?: string; since?: string; headcount?: number; capacity?: number; acceptsSummary?: string } | null
   history?: Array<{ id?: number; penId?: number; penCode?: string; penName?: string; fromDate?: string; toDate?: string | null; source?: string; reason?: string | null; warningReason?: string | null; recordedByName?: string | null }>

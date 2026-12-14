@@ -47,6 +47,8 @@ export default function InternalRequestsPage() {
   const [tabState, setTab] = useState<InternalStatus>('OPEN')
   const [listPage, setListPage] = useState(1)
   const [pending, setPending] = useState<CompleteCommand | null>(null)
+  const [retrying, setRetrying] = useState(false)
+  const [retryError, setRetryError] = useState<string | null>(null)
   const { requests, access: accessQuery } = useSupportAssigned(me, code)
   const { data: all, loading, error, refetch } = requests
   const { data: access } = accessQuery
@@ -55,7 +57,7 @@ export default function InternalRequestsPage() {
   if (loading && !all) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
   if (error || !all) return <Layout title={TITLE}><ErrorBlock variant="panel" message={errText(error, 'Không tải được danh sách yêu cầu.')} onRetry={refetch} /></Layout>
 
-  const selectedFromUrl = code ? all.find((r) => r.code === code) : undefined
+  const selectedFromUrl = code ? all.find((r) => r.code === code || String(r.id) === code) : undefined
   const tab = selectedFromUrl ? selectedFromUrl.status : tabState
   const items = all.filter((r) => r.status === tab)
   const selected = selectedFromUrl
@@ -73,10 +75,18 @@ export default function InternalRequestsPage() {
     setPending(null)
     navigate(`${BASE}/${updated.code}?m=${updated.status === 'WAITING_CS' ? 'cho-cs' : 'hoan-thanh'}`)
   }
-  const saveFailed = (cmd: CompleteCommand) => { setPending(cmd); openModal('thu-lai') }
+  const saveFailed = (cmd: CompleteCommand) => { setPending(cmd); setRetryError(null); openModal('thu-lai') }
   const retry = async () => {
-    if (!selected || !pending) return
-    done(await completeInternal(me, selected.code, { ...pending, simulateSaveFailure: false }))
+    if (!selected || !pending || retrying) return
+    setRetrying(true)
+    setRetryError(null)
+    try {
+      await done(await completeInternal(me, selected.code, { ...pending, simulateSaveFailure: false }))
+    } catch (e) {
+      setRetryError(errText(e, 'Không lưu được kết quả. Vui lòng thử lại.'))
+    } finally {
+      setRetrying(false)
+    }
   }
 
   return (
@@ -104,7 +114,7 @@ export default function InternalRequestsPage() {
           {code && !selected && access === 'NOT_FOUND' ? (
             <EmptyBlock variant="panel" title={`Không tìm thấy yêu cầu ${code}`} sub="Mã yêu cầu không tồn tại. Hãy chọn một yêu cầu trong danh sách." action={<Button size="bento" onClick={() => navigate(BASE)}>Về danh sách được giao</Button>} />
           ) : selected ? (
-            <Detail ir={selected} simulateFailure={demo === 'luu-loi'} onDone={done} onSaveFailed={saveFailed} />
+            <Detail key={selected.code} ir={selected} simulateFailure={demo === 'luu-loi'} onDone={done} onSaveFailed={saveFailed} />
           ) : (
             !code && <EmptyBlock variant="panel" title="Chưa chọn yêu cầu" sub="Chọn một yêu cầu bên trái để xem chi tiết." />
           )}
@@ -120,16 +130,17 @@ export default function InternalRequestsPage() {
       {selected && (m === 'hoan-thanh' || m === 'ket-thuc' || m === 'cho-cs') && <SummaryDialog ir={selected} finished={m === 'ket-thuc'} onClose={back} />}
       {selected && (m === 'gui-ket-qua' || m === 'khong-the') && (
         <Modal title={m === 'khong-the' ? 'Không thể thực hiện / Ngoài phạm vi' : `Gửi kết quả xử lý ${selected.code}`} width={640} onClose={closeModal}>
-          <ResultForm ir={selected} me={me} simulateFailure={demo === 'luu-loi'} onlyReasons={m === 'khong-the'} initialOutcome={m === 'khong-the' ? 'NOT_CONFIRMED' : undefined} onDone={done} onSaveFailed={saveFailed} />
+          <ResultForm key={`${selected.code}-${m}`} ir={selected} me={me} simulateFailure={demo === 'luu-loi'} onlyReasons={m === 'khong-the'} initialOutcome={m === 'khong-the' ? 'NOT_CONFIRMED' : undefined} onDone={done} onSaveFailed={saveFailed} />
         </Modal>
       )}
       {selected && m === 'thu-lai' && (
-        <Modal title="Kết quả miền đã lưu, chưa lưu Hoàn thành" width={640} onClose={closeModal}>
+        <Modal title="Kết quả miền đã lưu, chưa lưu Hoàn thành" width={640} onClose={() => { if (!retrying) closeModal() }}>
           <Field label="IR hiện tại" id="rt-ir"><input id="rt-ir" readOnly className={inputCls} value={`${selected.code} · ${IR_STATUS_LABEL[selected.status]} · người nhận ${selected.recipient}`} /></Field>
           <Note tone="info">Chỉ thử lại bước lưu kết quả IR với tham chiếu cũ. Không thực hiện Chấp nhận, gia hạn hoặc thao tác tài khoản lần nữa.</Note>
+          {retryError && <Note tone="err">{retryError}</Note>}
           <ModalFooter>
-            <ModalButton onClick={closeModal}><Icon name="arrow-left" size={16} /> Quay lại</ModalButton>
-            <ModalButton variant="primary" disabled={!pending} onClick={() => void retry()}><Icon name="refresh" size={16} /> Thử lại lưu Hoàn thành</ModalButton>
+            <ModalButton disabled={retrying} onClick={closeModal}><Icon name="arrow-left" size={16} /> Quay lại</ModalButton>
+            <ModalButton variant="primary" disabled={!pending || retrying} onClick={() => void retry()}><Icon name="refresh" size={16} /> {retrying ? 'Đang thử lại…' : 'Thử lại lưu Hoàn thành'}</ModalButton>
           </ModalFooter>
         </Modal>
       )}
@@ -158,7 +169,7 @@ function Detail({ ir, simulateFailure, onDone, onSaveFailed }: { ir: RecipientIn
       <h3 className="m-0 text-sm font-semibold text-ink">Kết quả nội bộ</h3>
       {ir.status === 'OPEN' ? (
         <>
-          <ResultForm ir={ir} me={me} simulateFailure={simulateFailure} onDone={onDone} onSaveFailed={onSaveFailed} />
+          <ResultForm key={ir.code} ir={ir} me={me} simulateFailure={simulateFailure} onDone={onDone} onSaveFailed={onSaveFailed} />
         </>
       ) : ir.status === 'WAITING_CS' ? (
         <>

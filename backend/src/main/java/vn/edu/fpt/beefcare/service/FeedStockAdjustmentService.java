@@ -58,7 +58,6 @@ public class FeedStockAdjustmentService {
         a.setCreatedBy(ctx.user());a.setCreatedAt(clock.now());a=adjustments.saveAndFlush(a);
         writeLines(a,request.lines(),farmId);
         if(request.postNow()) post(a,ctx);
-        else outbox.enqueue(farmId,"FEED_STOCK_ADJUSTMENT_DRAFT_SAVED","FeedStockAdjustment",a.getId(),Map.of("adjustmentId",a.getId()));
         adjustments.saveAndFlush(a);
         return view(a);
     }
@@ -73,7 +72,6 @@ public class FeedStockAdjustmentService {
         a.setCountDate(request.countDate());a.setAdjustmentType(request.adjustmentType());a.setCountedBy(trim(request.countedBy()));
         lines.deleteAll(lines.findByAdjustment_IdOrderByIdAsc(adjustmentId));lines.flush();
         writeLines(a,request.lines(),farmId);adjustments.saveAndFlush(a);
-        outbox.enqueue(ctx.farmId(),"FEED_STOCK_ADJUSTMENT_DRAFT_SAVED","FeedStockAdjustment",a.getId(),Map.of("adjustmentId",a.getId()));
         return view(a);
     }
 

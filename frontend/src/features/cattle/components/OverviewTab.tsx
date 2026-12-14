@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useSession } from '../../../app/session/sessionContext'
 import { Button, Icon, type IconName, Table } from '../../../shared/ui'
 import { Chip, Collapsible, Fields, Panel, Td, Th } from './parts'
 import { PURPOSE_TYPE_LABELS, isFemale } from '../domain/profileRules'
@@ -78,6 +79,7 @@ export default function OverviewTab({ cow, barns = {}, canWrite, onOpenModal, re
   onTab?: (tab: string) => void
 }) {
   const nav = useNavigate()
+  const canOpenEntry = useSession()?.role !== 'TECHNICIAN'
   const [moreInfo, setMoreInfo] = useState(false)
   const sectionRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -122,10 +124,12 @@ export default function OverviewTab({ cow, barns = {}, canWrite, onOpenModal, re
     ['Mã hiển thị', cow.code],
     ['Số thẻ tai', cow.tag || 'Gắn tai sau'],
     ['Giới tính', cow.sex],
-    // FE-05 SCR-22 #10 (DEF-ST-03): the entry voucher code opens the voucher detail (SCR-75).
+    // FE-05 SCR-22 #10 (DEF-ST-03): the entry voucher code opens the voucher detail (SCR-75); Technician has no access to /herd-entry.
     ['Nguồn nhập đàn', entryCode ? <span key="src">
       {entrySourceText && entrySourceText !== '—' && entrySourceText !== entryCode ? `${entrySourceText} · ` : ''}
-      <Button variant="link" small className="leading-[normal]" onClick={() => nav(`/herd-entry/${encodeURIComponent(entryCode)}`)}>{entryCode}</Button>
+      {canOpenEntry
+        ? <Button variant="link" small className="leading-[normal]" onClick={() => nav(`/herd-entry/${encodeURIComponent(entryCode)}`)}>{entryCode}</Button>
+        : entryCode}
     </span> : cow.source],
     ['Mẹ', cow.damCode ? <Button key="dam" variant="link" small className="leading-[normal]" onClick={() => nav(`/cattle/${encodeURIComponent(String(cow.damCode))}`)}>{String(cow.damCode)}</Button> : cow.mother],
     ['Bố', cow.sireCode ? <Button key="sire" variant="link" small className="leading-[normal]" onClick={() => nav(`/cattle/${encodeURIComponent(String(cow.sireCode))}`)}>{String(cow.sireCode)}</Button> : cow.father],
@@ -139,9 +143,9 @@ export default function OverviewTab({ cow, barns = {}, canWrite, onOpenModal, re
     <div className="@container flex min-w-0 flex-col gap-4 @min-[1024px]:gap-6">
       {canWrite && (
         <div className="grid grid-cols-1 gap-4 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-4 @min-[1024px]:gap-6">
-          <QuickAction icon="scale" label="Ghi cân & BCS" note={weighDue ? `Lần cân tới ${weighDue}` : 'Cân và chấm thể trạng'} to={`/can-nang/ghi-nhan?cattle=${code}`} />
+          <QuickAction icon="scale" label="Ghi cân & BCS" note={weighDue ? `Lần cân tới ${weighDue}` : 'Cân và chấm thể trạng'} to={`/cattle/${code}?tab=growth&m=record`} />
           <QuickAction icon="vaccine" label="Ghi tiêm" note={cow.care.vaccine.label === '—' ? 'Mũi theo lịch, mũi lẻ' : cow.care.vaccine.label} to={`/tiem-phong/ghi-nhan?cattle=${code}`} />
-          <QuickAction icon="stethoscope" label="Ghi bất thường" note="Mở ca, điều trị" to={`/suc-khoe/mo-ca?cattle=${code}`} />
+          <QuickAction icon="stethoscope" label="Ghi bất thường" note="Mở ca, điều trị" to={`/cattle/${code}?tab=health&m=open-case`} />
           {cow.sex === 'Cái' && <QuickAction icon="heartbeat" label="Ghi khám thai" note={cow.care.repro} to={`/cattle/${code}?tab=repro`} />}
         </div>
       )}

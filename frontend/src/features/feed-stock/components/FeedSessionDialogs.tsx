@@ -233,9 +233,17 @@ export function FeedCorrectDialog({ data, record, initialAction, onClose, onSave
     if (saving) return
     if (reason.trim().length < 5) return setError(action === 'void' ? 'Nhập lý do hủy, tối thiểu 5 ký tự.' : 'Nhập lý do sửa, tối thiểu 5 ký tự.')
     if (reason.trim().length > 500) return setError('Lý do tối đa 500 ký tự.')
-    for (const [index, line] of record.lines.entries()) {
-      const feed = data.feeds.find((row) => row.feedItemId === line.feedItemId)
-      if (action === 'correct' && feed && diffs[index] > feed.onHandKg) return setError(`${feed.name}: chỉ còn ${formatNumber(feed.onHandKg)} kg trong kho.`)
+    if (action === 'correct') {
+      for (const [index, line] of record.lines.entries()) {
+        const raw = values[index]?.trim() ?? ''
+        const parsed = Number(raw)
+        if (raw === '' || !Number.isFinite(parsed) || parsed < 0) {
+          return setError(`${line.feedName ?? line.feedCode}: số lượng phải là số không âm.`)
+        }
+        const feed = data.feeds.find((row) => row.feedItemId === line.feedItemId)
+        if (feed && diffs[index] > feed.onHandKg) return setError(`${feed.name}: chỉ còn ${formatNumber(feed.onHandKg)} kg trong kho.`)
+      }
+      if (!changed) return setError('Vui lòng thay đổi ít nhất một số lượng trước khi lưu.')
     }
     setSaving(true)
     setError('')
@@ -321,21 +329,24 @@ export function FeedCorrectDialog({ data, record, initialAction, onClose, onSave
 export function FeedQuickFillDialog({ data, date, missing, onClose, onSaved }: {
   data: FeedingData
   date: string
-  missing: Array<{ pen: FeedRationPenOption; sessionNo: number }>
+  missing: Array<{ date?: string; pen: FeedRationPenOption; sessionNo: number }>
   onClose: () => void
   onSaved: (message: string) => void
 }) {
-  const key = (item: { pen: FeedRationPenOption; sessionNo: number }) => `${item.pen.id}:${item.sessionNo}`
+  const rowDate = (item: { date?: string }) => item.date ?? date
+  const key = (item: { date?: string; pen: FeedRationPenOption; sessionNo: number }) => `${rowDate(item)}:${item.pen.id}:${item.sessionNo}`
   const [selected, setSelected] = useState(() => new Set(missing.map(key)))
   const [error, setError] = useState('')
-  const [queue, setQueue] = useState<Array<{ pen: FeedRationPenOption; sessionNo: number }>>([])
+  const [queue, setQueue] = useState<Array<{ date: string; pen: FeedRationPenOption; sessionNo: number }>>([])
   const [activeIndex, setActiveIndex] = useState(0)
   const [completed, setCompleted] = useState(0)
   const rows = missing.map((item) => {
-    const ration = effectiveRationForPen(data.rations, item.pen.id, date)
+    const itemDate = rowDate(item)
+    const ration = effectiveRationForPen(data.rations, item.pen.id, itemDate)
     const plan = planForSession(ration, item.pen, item.sessionNo)
-    return { ...item, ration, plan, total: Math.round(plan.reduce((sum, line) => sum + line.plannedKg, 0) * 10) / 10 }
+    return { ...item, date: itemDate, ration, plan, total: Math.round(plan.reduce((sum, line) => sum + line.plannedKg, 0) * 10) / 10 }
   })
+  const multiDay = new Set(rows.map((row) => row.date)).size > 1
 
   const review = () => {
     const chosen = rows.filter((row) => selected.has(key(row)))
@@ -350,7 +361,7 @@ export function FeedQuickFillDialog({ data, date, missing, onClose, onSaved }: {
   if (active) return <FeedRecordDialog
     key={key(active)}
     data={data}
-    date={date}
+    date={active.date}
     penId={active.pen.id}
     sessionNo={active.sessionNo}
     prefillFromPlan
@@ -364,15 +375,16 @@ export function FeedQuickFillDialog({ data, date, missing, onClose, onSaved }: {
   />
 
   return (
-    <Modal title="Ghi nhanh theo khẩu phần" sub={`Ngày ${formatDate(date)} · chọn các cữ sẽ mở lần lượt từng biểu mẫu để kiểm tra và xác nhận`} topTitle="Thức ăn › Nhật ký cho ăn" width={700} onClose={onClose}>
+    <Modal title="Ghi nhanh theo khẩu phần" sub={`${multiDay ? 'Các ngày chưa ghi' : `Ngày ${formatDate(date)}`} · chọn các cữ sẽ mở lần lượt từng biểu mẫu để kiểm tra và xác nhận`} topTitle="Thức ăn › Nhật ký cho ăn" width={700} onClose={onClose}>
       {error && <div role="alert" className="rounded-md bg-err-bg px-3 py-2.5 text-xs text-err-fg">{error}</div>}
       {rows.length === 0 ? <Note tone="info">Mọi cữ hôm nay đã được ghi.</Note> : (
         <Table scroll stack={false}>
-          <thead><tr><Th aria-label="Chọn" /><Th>Chuồng</Th><Th>Cữ</Th><Th>Thức ăn theo kế hoạch</Th><Th>Tổng</Th></tr></thead>
+          <thead><tr><Th aria-label="Chọn" />{multiDay && <Th>Ngày</Th>}<Th>Chuồng</Th><Th>Cữ</Th><Th>Thức ăn theo kế hoạch</Th><Th>Tổng</Th></tr></thead>
           <tbody>
             {rows.map((row) => (
               <tr key={key(row)}>
-                <Td><Checkbox aria-label={`Chọn ${row.pen.code} ${sessionLabel(row.sessionNo)}`} checked={selected.has(key(row))} onChange={() => setSelected((current) => { const next = new Set(current); if (next.has(key(row))) next.delete(key(row)); else next.add(key(row)); return next })} /></Td>
+                <Td><Checkbox aria-label={`Chọn ${multiDay ? `${formatDate(row.date)} ` : ''}${row.pen.code} ${sessionLabel(row.sessionNo)}`} checked={selected.has(key(row))} onChange={() => setSelected((current) => { const next = new Set(current); if (next.has(key(row))) next.delete(key(row)); else next.add(key(row)); return next })} /></Td>
+                {multiDay && <Td className="whitespace-nowrap">{formatDate(row.date)}</Td>}
                 <Td className="whitespace-nowrap font-medium">{row.pen.name}<div className="text-[11px] font-normal text-muted">{row.pen.headcount} con · {row.ration?.rationCode}</div></Td>
                 <Td className="whitespace-nowrap">{sessionLabel(row.sessionNo)}</Td>
                 <Td>{row.plan.map((line) => `${data.feeds.find((feed) => feed.feedItemId === line.feedItemId)?.name ?? line.feedItemId} ${formatNumber(line.plannedKg)}`).join(' · ')}</Td>

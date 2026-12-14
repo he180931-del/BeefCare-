@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useQuery } from '../../../shared/hooks/useQuery'
+import { useCanRecordCare } from '../../authorization'
 import { vaccinationApi } from '../api/vaccinationApi'
 import type {
   CorrectVaccinationCommand,
@@ -18,7 +19,8 @@ import type {
  * stays here so they do not couple themselves to the adapter implementation.
  */
 export function useVaccinationOptions() {
-  return useQuery(() => vaccinationApi.options(), [])
+  const canRecord = useCanRecordCare()
+  return useQuery(() => vaccinationApi.options({ includeMembers: canRecord }), [canRecord])
 }
 
 export function useVaccinationSchedules(reload = 0, demoMode?: string | null) {

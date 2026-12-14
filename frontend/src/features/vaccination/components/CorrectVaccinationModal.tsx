@@ -78,7 +78,7 @@ function Form({ record, options, onClose, onSaved }: Props & { options: Vaccinat
         <tbody>
           <tr>
             <Td className="font-medium">Vắc-xin</Td><Td>{record.vaccineLabel}</Td>
-            <Td><Select aria-label="Vắc-xin mới" value={vaccineId} onChange={(e) => setVaccineId(e.target.value)}>{freeText && <option value="">{`Giữ: ${record.vaccineLabel}`}</option>}{options.vaccines.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</Select><FieldError>{errors.vaccineId}</FieldError></Td>
+            <Td><Select aria-label="Vắc-xin mới" value={vaccineId} onChange={(e) => setVaccineId(e.target.value)}>{freeText && <option value="">{`Giữ: ${record.vaccineLabel}`}</option>}{!freeText && record.vaccineId != null && !options.vaccines.some((v) => v.id === record.vaccineId) && <option value={String(record.vaccineId)}>{record.vaccineLabel}</option>}{options.vaccines.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</Select><FieldError>{errors.vaccineId}</FieldError></Td>
           </tr>
           <tr>
             <Td className="font-medium">Thời điểm tiêm</Td><Td>{when}</Td>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
-import { activateTableRow, activateTableRowByKey, Button, Card, DateInput, EmptyBlock, ErrorBlock, FilterSelect, Icon, interactiveRowClass, LoadingBlock, PageHeader, Pagination, Segmented, Table, Td, Th } from '../../../shared/ui'
+import { activateTableRow, activateTableRowByKey, Button, Card, DateInput, EmptyBlock, ErrorBlock, FilterSelect, Icon, interactiveRowClass, LoadingBlock, Note, PageHeader, Pagination, Segmented, Table, Td, Th } from '../../../shared/ui'
 import { financeError } from '../api/financeError'
 import { useFinanceCategories, useFinanceFarms, useFinanceRecords } from '../hooks/usePlatformFinanceUseCases'
 import { FINANCE_BASE, FilterField, FlashNote, StateBadge, useFlash } from '../components/common'
@@ -20,7 +20,9 @@ export default function RecordListPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const farms = useFinanceFarms()
   const cats = useFinanceCategories()
-  const { data, loading, error, refetch } = useFinanceRecords(filters, reloadKey)
+  const invalidRange = Boolean(filters.from && filters.to && filters.from > filters.to)
+  const queryFilters = invalidRange ? { ...filters, from: undefined, to: undefined } : filters
+  const { data, loading, error, refetch } = useFinanceRecords(queryFilters, reloadKey)
   const patch = (p: RecordFilters) => setFilters((f) => ({ ...f, ...p, page: 1 }))
 
   useEffect(() => {
@@ -31,14 +33,14 @@ export default function RecordListPage() {
     setFilters((current) => current.page === filters.page ? { ...current, page: data.pageCount } : current)
   }, [data, filters.page])
 
-  if (error) {
+  if (loading && !data && !error) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
+  if (error && !data) {
     return (
       <Layout title={TITLE}>
         <ErrorBlock variant="panel" message={financeError(error, 'Chưa tải được dữ liệu.')} onRetry={refetch} />
       </Layout>
     )
   }
-  if (loading && !data) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
   if (!data) return null
 
   const openRow = (code: string, state: RecordState) => {
@@ -65,6 +67,8 @@ export default function RecordListPage() {
           <FilterField label="Loại" width={160}><FilterSelect aria-label="Loại" value={filters.type ?? ''} onChange={(e) => patch({ type: e.target.value as RecordFilters['type'] })}><option value="">Thu &amp; chi</option><option value="INCOME">Thu</option><option value="EXPENSE">Chi</option></FilterSelect></FilterField>
           <FilterField label="Phạm vi" width={200}><FilterSelect aria-label="Phạm vi" value={filters.scope ?? ''} onChange={(e) => patch({ scope: e.target.value })}><option value="">Tất cả</option><option value="GENERAL">Chung nền tảng</option>{(farms.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</FilterSelect></FilterField>
         </div>
+        {invalidRange && <Note tone="err">Từ ngày không được sau Đến ngày. Hãy điều chỉnh lại khoảng thời gian.</Note>}
+        {error != null && !invalidRange && <ErrorBlock variant="panel" message={financeError(error, 'Chưa tải được dữ liệu.')} onRetry={refetch} />}
         <div>
           <Segmented value={filters.state || 'ALL'} onChange={(v) => setFilters((f) => ({ ...f, state: v === 'ALL' ? '' : (v as RecordState), page: 1 }))} options={[
             { value: 'ALL', label: `Tất cả ${c.ALL}` }, { value: 'DRAFT', label: `Nháp ${c.DRAFT}` }, { value: 'POSTED', label: `Đã ghi sổ ${c.POSTED}` }, { value: 'VOID', label: `Đã hủy bỏ ${c.VOID}` },

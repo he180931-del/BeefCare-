@@ -17,11 +17,11 @@ export const purchaseTotals = (cows: EntryCow[], pricing: 'kg' | 'con', freight:
   }
 }
 
-export const receivingPenAfter = (pens: Pen[], cows: EntryCow[]) => pens
+export const receivingPenAfter = (pens: Pen[], cows: ReadonlyArray<{ barn?: string }>) => pens
   .map((pen) => ({ ...pen, after: pen.count + cows.filter((cow) => cow.barn === pen.code).length }))
   .filter((pen) => pen.after !== pen.count)
 
-export const receivingPenOverflow = (pens: Pen[], cows: EntryCow[]) => receivingPenAfter(pens, cows)
+export const receivingPenOverflow = (pens: Pen[], cows: ReadonlyArray<{ barn?: string }>) => receivingPenAfter(pens, cows)
   .filter((pen) => pen.after > pen.capacity)
 
 export const calfTotals = (calves: EntryCalf[], pens: Pen[], fallbackPenCode?: string) => {

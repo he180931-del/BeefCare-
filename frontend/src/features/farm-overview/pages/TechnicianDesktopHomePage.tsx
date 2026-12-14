@@ -101,7 +101,7 @@ export default function TechnicianDesktopHomePage() {
                 <label htmlFor="desktop-open-cattle" className="sr-only">Mở hồ sơ bò</label>
                 <input
                   id="desktop-open-cattle"
-                  className={`${inputCls} min-w-0 flex-1`}
+                  className={`${inputCls} min-w-[205px] flex-1`}
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
                   placeholder="Nhập mã bò hoặc số thẻ tai"

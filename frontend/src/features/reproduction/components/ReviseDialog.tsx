@@ -268,8 +268,8 @@ export default function ReviseDialog({ target, profile, onClose, onCorrectEvent,
       {confirm && (
         <Note tone="warn">
           <div className="flex flex-wrap items-center gap-2"><span className="flex-1">{confirm.text}</span>
-            <ModalButton variant={action === 'void' ? 'danger' : 'primary'} onClick={() => void submit(true)}>{confirm.yes}</ModalButton>
-            <ModalButton onClick={() => setConfirm(null)}>Không</ModalButton>
+            <ModalButton variant={action === 'void' ? 'danger' : 'primary'} disabled={busy} onClick={() => void submit(true)}>{confirm.yes}</ModalButton>
+            <ModalButton disabled={busy} onClick={() => setConfirm(null)}>Không</ModalButton>
           </div>
         </Note>
       )}
@@ -317,7 +317,7 @@ export default function ReviseDialog({ target, profile, onClose, onCorrectEvent,
       </div>
       <ModalFooter>
         <ModalButton disabled={busy} onClick={onClose}>{blocked ? 'Đóng' : 'Hủy'}</ModalButton>
-        {!blocked && <ModalButton variant={correcting ? 'primary' : 'danger'} disabled={busy || !current || !!confirm} onClick={() => void submit()}>{busy ? 'Đang lưu…' : correcting ? 'Lưu chỉnh sửa' : 'Xóa'}</ModalButton>}
+        {!blocked && <ModalButton variant={correcting ? 'primary' : 'danger'} disabled={busy || !current || !!confirm || (current.kind === 'calf' && current.calf.registrationStatus === 'REGISTERED')} onClick={() => void submit()}>{busy ? 'Đang lưu…' : correcting ? 'Lưu chỉnh sửa' : 'Xóa'}</ModalButton>}
       </ModalFooter>
     </Modal>
   )

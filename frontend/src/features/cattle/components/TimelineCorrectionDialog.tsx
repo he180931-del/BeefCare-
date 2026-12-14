@@ -8,6 +8,7 @@ import type { CattleEvent } from '../types'
 type Options = ReadonlyArray<readonly [string, string]>
 type FieldDefinition = {
   key: string
+  payloadKey?: string
   label: string
   kind?: 'date' | 'datetime-local' | 'vaccine' | 'boolean' | 'number'
   options?: Options
@@ -22,26 +23,26 @@ const sourceFields: Record<string, { path: string; fields: FieldDefinition[] }> 
     { key: 'vaccinator', label: 'Người tiêm', max: 255 },
   ] },
   ESTRUS: { path: '/reproduction-events', fields: [
-    occurredAt, { key: 'description', label: 'Biểu hiện', max: 500 }, { key: 'observer', label: 'Người quan sát', max: 255 },
+    occurredAt, { key: 'description', label: 'Biểu hiện', max: 500 }, { key: 'observer', payloadKey: 'observerName', label: 'Người quan sát', max: 255 },
   ] },
   BREEDING: { path: '/reproduction-events', fields: [
     occurredAt, { key: 'method', label: 'Phương pháp', options: [['AI', 'Thụ tinh nhân tạo'], ['NATURAL', 'Phối tự nhiên']] },
-    { key: 'performedBy', label: 'Người thực hiện', max: 255 },
+    { key: 'performedBy', payloadKey: 'performerName', label: 'Người thực hiện', max: 255 },
   ] },
   PREGNANCY_CHECK: { path: '/reproduction-events', fields: [
     // D95: như popup Ghi khám thai – có "Quan sát lên giống", kết quả chỉ Có thai / Không có thai.
     occurredAt, { key: 'method', label: 'Phương pháp', options: [['ULTRASOUND', 'Siêu âm'], ['RECTAL', 'Khám trực tràng'], ['OBSERVATION', 'Quan sát lên giống'], ['OTHER', 'Khác']] },
     { key: 'result', label: 'Kết quả', options: [['PREGNANT', 'Có thai'], ['NOT_PREGNANT', 'Không có thai']] },
-    { key: 'examiner', label: 'Người khám', max: 255 },
+    { key: 'examiner', payloadKey: 'examinerName', label: 'Người khám', max: 255 },
   ] },
   PREGNANCY_UPDATE: { path: '/pregnancy-updates', fields: [
     occurredAt, { key: 'details', label: 'Chi tiết', max: 500 },
   ] },
   CALVING_EVENT: { path: '/calvings', fields: [
-    { key: 'birthTime', label: 'Thời điểm đẻ', kind: 'datetime-local' },
-    { key: 'source', label: 'Nguồn ghi nhận', options: [['DIRECT_OBSERVATION', 'Quan sát trực tiếp'], ['FARM_NOTEBOOK', 'Sổ trại'], ['EXTERNAL_REPORT', 'Báo cáo bên ngoài']] },
+    { key: 'birthTime', payloadKey: 'birthAt', label: 'Thời điểm đẻ', kind: 'datetime-local' },
+    { key: 'source', payloadKey: 'dataSource', label: 'Nguồn ghi nhận', options: [['DIRECT_OBSERVATION', 'Quan sát trực tiếp'], ['FARM_NOTEBOOK', 'Sổ trại'], ['EXTERNAL_REPORT', 'Báo cáo bên ngoài']] },
     // D95: kiểu đẻ, tình trạng bò mẹ, sót nhau không còn nhập / sửa.
-    { key: 'attendant', label: 'Người hỗ trợ', max: 255 },
+    { key: 'attendant', payloadKey: 'attendantName', label: 'Người hỗ trợ', max: 255 },
   ] },
 }
 
@@ -137,12 +138,13 @@ export default function TimelineCorrectionDialog({ event, onClose, onSaved }: {
         const initialValue = fieldValue(field, revisionSource)
         if (field.kind === 'number' && initialValue !== '' && Number(edit) === Number(initialValue)) continue
         if (!edit && (vaccination || field.kind || field.options)) return setError(`Vui lòng nhập ${field.label.toLowerCase()}.`)
+        const targetKey = field.payloadKey ?? field.key
         if (field.kind === 'datetime-local') {
           const instant = fromFarmLocal(edit)
           if (toFarmLocal(instant) !== edit) return setError('Thời điểm không hợp lệ.')
-          changes[field.key] = instant
+          changes[targetKey] = instant
         } else {
-          changes[field.key] = field.kind === 'vaccine' || field.kind === 'number' ? Number(edit) : field.kind === 'boolean' ? edit === 'true' : edit
+          changes[targetKey] = field.kind === 'vaccine' || field.kind === 'number' ? Number(edit) : field.kind === 'boolean' ? edit === 'true' : edit
         }
       }
       if (!Object.keys(changes).length) return setError('Vui lòng thay đổi ít nhất một trường.')

@@ -331,18 +331,19 @@ function FarmPlatformShell({ title, user = 'owner', children }: { title: string;
         </aside>
 
         <div className="min-h-screen min-w-0 bg-page bg-cover bg-center bg-no-repeat lg:ml-[264px] print:ml-0 print:bg-none! print:bg-white" style={{ backgroundImage: `url(${wave})` }}>
-          <header className="flex min-h-[72px] items-center bg-white px-4 py-2 lg:pl-8 lg:pr-[30px] print:hidden">
-            <button ref={drawerTriggerRef} type="button" aria-label="Mở menu" aria-expanded={open} onClick={() => setOpen(true)} className="mr-3 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-field text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:hidden">
+          <header className="flex min-h-[72px] items-center gap-2 bg-white px-4 py-2 lg:gap-3 lg:px-6 xl:gap-4 xl:pl-8 xl:pr-[30px] print:hidden">
+            <button ref={drawerTriggerRef} type="button" aria-label="Mở menu" aria-expanded={open} onClick={() => setOpen(true)} className="mr-1 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-field text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:hidden">
               <span aria-hidden="true" className="flex flex-col gap-[5px]"><span className="h-0.5 w-5 rounded bg-current" /><span className="h-0.5 w-5 rounded bg-current" /><span className="h-0.5 w-5 rounded bg-current" /></span>
             </button>
-            <div className="min-w-0 flex-1 wrap-anywhere pr-3 text-sm font-bold leading-tight text-ink">{override || title}</div>
+            <div title={override || title} className="min-w-0 flex-1 wrap-anywhere text-sm font-bold leading-tight text-ink lg:truncate lg:wrap-normal">{override || title}</div>
             {!platform && (
-              <div ref={farmMenuRef} className="relative mr-2 shrink-0 lg:mr-3 xl:mr-[22px]">
+              <div ref={farmMenuRef} className="relative shrink-0">
                 <button
                   ref={farmMenuTriggerRef}
                   type="button"
                   aria-haspopup="menu"
                   aria-expanded={farmMenu}
+                  title={person?.farmName ?? 'Chọn trại'}
                   onClick={() => setFarmMenu((value) => !value)}
                   onKeyDown={(event) => {
                     if (event.key === 'ArrowDown' && !farmMenu) {
@@ -351,7 +352,7 @@ function FarmPlatformShell({ title, user = 'owner', children }: { title: string;
                       requestAnimationFrame(() => farmMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus())
                     }
                   }}
-                  className="flex h-[46px] w-[132px] cursor-pointer items-center gap-1 rounded-xl border border-field bg-white px-[13px] text-left text-[13px] font-bold text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:w-[175px] lg:w-[190px] xl:w-[200px]"
+                  className="flex h-[46px] w-[132px] cursor-pointer items-center gap-1 rounded-xl border border-field bg-white px-[13px] text-left text-[13px] font-bold text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:w-[175px] lg:w-[195px] xl:w-[210px]"
                 >
                   <span className="min-w-0 flex-1 truncate">{person?.farmName ?? 'Chọn trại'}</span>
                   <Icon name="chevron-down" size={14} />
@@ -382,11 +383,11 @@ function FarmPlatformShell({ title, user = 'owner', children }: { title: string;
                 )}
               </div>
             )}
-            <form role="search" onSubmit={search} className={`mr-4 hidden h-[46px] shrink-0 items-center gap-2 rounded-xl border border-field bg-page px-[13px] text-[13px] text-subtle focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25 lg:flex xl:mr-5 ${platform ? 'w-[260px] xl:w-[500px]' : 'w-[210px] xl:w-[278px]'}`}>
+            <form role="search" onSubmit={search} className={`hidden h-[46px] shrink-0 items-center gap-2 rounded-xl border border-field bg-page px-[13px] text-[13px] text-subtle focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25 lg:flex ${platform ? 'w-[320px] xl:w-[500px]' : 'w-[225px] xl:w-[278px]'}`}>
               <Icon name="search" />
               <input ref={searchInputRef} aria-label={u.search} aria-keyshortcuts="/" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={u.search} className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-subtle" />
             </form>
-            <Link to={u.notifications} aria-label="Thông báo" className="mr-4 grid size-9 shrink-0 place-items-center rounded-full bg-surface-soft text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            <Link to={u.notifications} aria-label="Thông báo" className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-soft text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
               <Icon name="bell" size={18} />
             </Link>
             <AccountMenu fallbackName={u.name} fallbackInitials={u.initials} fallbackRole={u.role} />

@@ -19,6 +19,15 @@ const CRITERION_TEXT: Record<string, string> = {
   MIN_WEIGHT_KG: 'Cân tối thiểu',
 }
 type CheckRow = [string, boolean | null]
+type MoveApiMessage = { code?: string; params?: Record<string, unknown>; text?: string; message?: string } | null | undefined
+
+function formatMoveMessage(msg: MoveApiMessage, fallback: string): string {
+  if (!msg) return fallback
+  if (msg.text) return msg.text
+  if (msg.message) return msg.message
+  if (msg.code) return cattleErrorMessage(new BackendError(422, { code: msg.code, detail: msg.code, params: msg.params }), fallback)
+  return fallback
+}
 
 export default function MoveModal({ cow, barns, onClose, onReload = onClose, onSaved }: { cow: CowSeed; barns: Record<string, Pen>; onClose: () => void; onReload?: () => void; onSaved: () => void }) {
   const backend = cow.backendId != null
@@ -47,7 +56,7 @@ export default function MoveModal({ cow, barns, onClose, onReload = onClose, onS
   const move = useCattleMoveCommand(cow, { backend, destId, warningReason: warningRequired ? warningReason.trim() : undefined })
   useEffect(() => { setError('') }, [backend, destId, date, checkRun])
 
-  const blockText = check?.blocked ? check.block?.text ?? check.block?.message ?? 'Chuồng đích không nhận được bò này.' : ''
+  const blockText = check?.blocked ? formatMoveMessage(check.block, 'Chuồng đích không nhận được bò này.') : ''
   // Backend trả kết quả theo từng tiêu chí (MET / NOT_MET / NOT_APPLICABLE); null = Không áp dụng.
   const results = check?.cattle?.[0]?.results ?? []
   const cattleError = check?.cattle?.[0]?.error
@@ -120,7 +129,7 @@ export default function MoveModal({ cow, barns, onClose, onReload = onClose, onS
       <p className="m-0 text-[14px] font-semibold leading-[normal] text-ink-strong">Kiểm tra tiếp nhận</p>
       {blockText && <Note tone="err">{blockText}</Note>}
       {(error || checkFailure) && <Note tone="err">{error || checkFailure}</Note>}
-      {cattleError && <Note tone="err">{cattleError.message ?? cattleError.text ?? 'Bò này không chuyển được chuồng.'}</Note>}
+      {cattleError && <Note tone="err">{formatMoveMessage(cattleError, 'Bò này không chuyển được chuồng.')}</Note>}
       <Table stack={false}>
         <thead>
           <tr>
@@ -140,7 +149,7 @@ export default function MoveModal({ cow, barns, onClose, onReload = onClose, onS
 
       {backend && warningRequired && (
         <Field label="Lý do cảnh báo *">
-          <Note tone="warn">{check?.cattle?.[0]?.warning?.text ?? `${cow.code} không đạt tiêu chí nhận bò của chuồng đích. Nhập lý do để tiếp tục.`}</Note>
+          <Note tone="warn">{formatMoveMessage(check?.cattle?.[0]?.warning, `${cow.code} không đạt tiêu chí nhận bò của chuồng đích. Nhập lý do để tiếp tục.`)}</Note>
           <input className={fieldCls} maxLength={500} value={warningReason} onChange={(e) => setWarningReason(e.target.value)} aria-label="Lý do cảnh báo" />
         </Field>
       )}

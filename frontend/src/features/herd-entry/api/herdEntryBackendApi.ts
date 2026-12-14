@@ -157,7 +157,7 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
   }
   const resolve = async (code: string, backendId?: number): Promise<{ backendId: number }> => {
     if (backendId != null) return { backendId }
-    const row = (await list()).find((item) => item.id === code)
+    const row = (await list()).find((item) => item.id === code || String(item.backendId) === code)
     if (!row) throw new BackendError(404, { message: `Không tìm thấy phiếu nhập ${code}` })
     return { backendId: numberValue(row.backendId) }
   }
@@ -228,9 +228,10 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
     const farmBorn = entryType(record.type) === 'FARM_BORN'
     const body = {
       entryType: entryType(record.type), entryDate: textValue(record.date ?? draft.date), sellerId: farmBorn ? null : sellerId,
+      note: textValue(draft.note ?? detail.note) || null,
       ...(farmBorn ? {} : { newSeller: !sellerId ? { name: sourceName, phone: textValue(detail.phone), area: '' } : null }),
       // GBR-92: one basis belongs to the voucher, including empty drafts and Excel rows.
-      ...(farmBorn ? {} : { quarantineCertNo: textValue(draft.quarantine ?? detail.quarantine ?? record.quarantine) || null, vehiclePlate: textValue(draft.plate ?? detail.plate) || null, note: textValue(draft.note ?? detail.note) || null, pricingBasis: (draft.pricing ?? record.pricing) === 'con' ? 'PER_HEAD' : 'PER_KG', transportFee: numberValue(draft.freight ?? detail.freight), amountPaid: numberValue(draft.paid ?? record.paid), paymentMethod: enumPaymentMethod(draft.method ?? detail.method), paymentDueDate: textValue(draft.due ?? detail.due) || null }),
+      ...(farmBorn ? {} : { quarantineCertNo: textValue(draft.quarantine ?? detail.quarantine ?? record.quarantine) || null, vehiclePlate: textValue(draft.plate ?? detail.plate) || null, pricingBasis: (draft.pricing ?? record.pricing) === 'con' ? 'PER_HEAD' : 'PER_KG', transportFee: numberValue(draft.freight ?? detail.freight), amountPaid: numberValue(draft.paid ?? record.paid), paymentMethod: enumPaymentMethod(draft.method ?? detail.method), paymentDueDate: textValue(draft.due ?? detail.due) || null }),
       lines: lineRows.map((cow) => {
         const hist = asRecord(cow.hist)
         const vaccineItems = Array.isArray(hist.vaccineItems) ? hist.vaccineItems.map(asRecord) : []
@@ -266,22 +267,29 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
     const operationKey = requestKey('entry-save', { id: id ?? null, ...(!id && attempt ? { attempt } : {}), body })
     const saved = unwrapVoucher(await transport.command(existing ? `${root}/${existing.backendId}` : root, body, { ...(existing ? { method: 'PUT' } : {}), key: operationKey }))
     const voucherId = numberValue(saved.id)
+    const persistedDraft = mapVoucher(saved)
     const uploadedDocuments = []
-    for (const document of documents) {
-      const form = new FormData()
-      form.append('file', document)
-      uploadedDocuments.push(await transport.command(`${root}/${voucherId}/attachments`, form, { key: requestKey('entry-attachment', { voucherId, file: await fileDigest(document) }) }))
-    }
-    if (record.status !== 'Đã nhập') {
-      const result = mapVoucher(saved)
+    try {
+      for (const document of documents) {
+        const form = new FormData()
+        form.append('file', document)
+        uploadedDocuments.push(await transport.command(`${root}/${voucherId}/attachments`, form, { key: requestKey('entry-attachment', { voucherId, file: await fileDigest(document) }) }))
+      }
+      if (record.status !== 'Đã nhập') {
+        const result = mapVoucher(saved)
+        result.detail = { ...result.detail, docs: mergeDocuments(persistedDocuments, detail.docs, mapDocuments(uploadedDocuments, root, voucherId)) }
+        return result
+      }
+      const postBody = { expectedVersion: requireVersion(saved.version), printQr: Boolean(draft.printQr ?? record.printQr) }
+      const posted = await transport.command(`${root}/${voucherId}/post`, postBody, { key: requestKey('entry-post', { voucherId, body: postBody }) })
+      const result = mapVoucher(unwrapVoucher(posted))
       result.detail = { ...result.detail, docs: mergeDocuments(persistedDocuments, detail.docs, mapDocuments(uploadedDocuments, root, voucherId)) }
       return result
+    } catch (failure) {
+      persistedDraft.detail = { ...persistedDraft.detail, docs: mergeDocuments(persistedDocuments, detail.docs, mapDocuments(uploadedDocuments, root, voucherId)) }
+      if (failure && typeof failure === 'object') Object.assign(failure, { persistedDraft })
+      throw failure
     }
-    const postBody = { expectedVersion: requireVersion(saved.version), printQr: Boolean(draft.printQr ?? record.printQr) }
-    const posted = await transport.command(`${root}/${voucherId}/post`, postBody, { key: requestKey('entry-post', { voucherId, body: postBody }) })
-    const result = mapVoucher(unwrapVoucher(posted))
-    result.detail = { ...result.detail, docs: mergeDocuments(persistedDocuments, detail.docs, mapDocuments(uploadedDocuments, root, voucherId)) }
-    return result
   }
   // GET …/entry-vouchers/{id}/void-check: per cattle the events after entry (R-06-15, popup Hủy phiếu #2).
   const voucherVoidCheck = async (code: string, backendId?: number): Promise<EntryVoucherVoidCheck> => {

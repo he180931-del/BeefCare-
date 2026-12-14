@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Field, Icon, inputCls, Modal, ModalButton, ModalFooter, Note, Textarea } from '../../../shared/ui'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
@@ -23,10 +23,16 @@ export function RecordDialogs({ code, onChanged }: { code: string | null; onChan
   const [m, open, close] = useModalParam()
   const navigate = useNavigate()
   const [reason, setReason] = useState('')
-  const [amount, setAmount] = useState('')
+  const [amount, setAmount] = useState<string | null>(null)
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    setReason('')
+    setAmount(null)
+    setDescription('')
+    setError(null)
+  }, [code, m])
   const active = Boolean(code && m && ['xem', 'huy', 'thay-the', 'ghi-so', 'bo-nhap'].includes(m))
   const useCases = usePlatformFinanceUseCases()
   const { data, refetch } = useFinanceRecord(active ? code : null, m)
@@ -103,12 +109,15 @@ export function RecordDialogs({ code, onChanged }: { code: string | null; onChan
   }
 
   if (m === 'thay-the') {
-    const amountValue = amount === '' ? r.amountVnd : Number(amount.replace(/\D/g, ''))
-    const submit = () => run(async () => {
-      const next = await useCases.createReplacement(r.recordCode, r.version, { amountVnd: amountValue, description: description || `Thay ${r.recordCode}` })
-      setAmount(''); setDescription('')
-      navigate(`${FINANCE_BASE}/${next.recordCode}`, { state: { flash: { tone: 'ok', text: `Khoản thu chi ${next.recordCode} đã được lưu ở trạng thái nháp.` } } })
-    })
+    const amountValue = amount === null ? r.amountVnd : amount === '' ? 0 : Number(amount.replace(/\D/g, ''))
+    const submit = () => {
+      if (!Number.isFinite(amountValue) || amountValue <= 0) return setError('Số tiền mới phải lớn hơn 0 VND.')
+      void run(async () => {
+        const next = await useCases.createReplacement(r.recordCode, r.version, { amountVnd: amountValue, description: description || `Thay ${r.recordCode}` })
+        setAmount(null); setDescription('')
+        navigate(`${FINANCE_BASE}/${next.recordCode}`, { state: { flash: { tone: 'ok', text: `Khoản thu chi ${next.recordCode} đã được lưu ở trạng thái nháp.` } } })
+      })
+    }
     return (
       <Modal title={`Nháp thay thế ${r.recordCode}`} width={640} onClose={close}>
         <div className="flex flex-col gap-3">
@@ -117,7 +126,7 @@ export function RecordDialogs({ code, onChanged }: { code: string | null; onChan
             <RoField label="Loại / danh mục" value={`${TYPE_LABEL[r.type]} · ${categoryLabel(r.category)}`} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Số tiền mới (VND) *" id="rep-amount"><input id="rep-amount" className={inputCls} inputMode="numeric" value={amount === '' ? formatVnd(r.amountVnd) : formatVnd(amountValue)} onChange={(e) => setAmount(e.target.value.replace(/\D/g, '') || '0')} /></Field>
+            <Field label="Số tiền mới (VND) *" id="rep-amount"><input id="rep-amount" className={inputCls} inputMode="numeric" value={amount === null ? formatVnd(r.amountVnd) : amount === '' ? '' : formatVnd(amountValue)} onChange={(e) => { setAmount(e.target.value.replace(/\D/g, '')); setError(null) }} /></Field>
             <RoField label="Phát sinh / trại" value={`${formatDate(r.occurredOn)} · ${scopeText(r)}`} />
           </div>
           <Field label="Diễn giải *" id="rep-desc"><input id="rep-desc" className={inputCls} value={description} placeholder={`Thay ${r.recordCode}`} onChange={(e) => setDescription(e.target.value)} /></Field>

@@ -184,7 +184,7 @@ export function createFinanceBackendApi(transport: BackendTransport) {
     async runReport(criteria: ReportCriteria) { const sourceFilter = criteria.sourceFilter === 'RECEIPTS' ? 'RECEIPTS_ONLY' : criteria.sourceFilter === 'MANUAL' ? 'MANUAL_ONLY' : 'ALL'; return mapReport(await transport.command(`${root}/reports`, { ...criteria, sourceFilter })) },
     async exportXlsx(id: number) {
       const value = await transport.get(`${root}/reports/${id}/xlsx`, {
-        headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+        headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/problem+json, application/json' },
       })
       return { fileName: `beefcare-cash-report-${id}.xlsx`, blob: value }
     },

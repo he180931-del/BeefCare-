@@ -41,7 +41,7 @@ Chỉ **PM** có quyền ACTIVE (MSG-COM-01 / 403 cho mọi vai trò khác). Bi�
 
 | Thuộc tính | Kiểu | Bắt buộc | Ràng buộc | Nguồn |
 |---|---|---|---|---|
-| Mã | `FR-nnnn` | Hệ thống | Duy nhất | §3.2 |
+| Mã | `FR-nnnn` | Hệ thống | Duy nhất (bộ đếm `code_sequence`, `code_type = MANUAL_FINANCE`, D97) | §3.2 |
 | Loại | Enum | Có | `INCOME` Thu / `EXPENSE` Chi | GBR-83 |
 | Danh mục | Enum | Có | Phù hợp với loại (MSG-FE21-10); danh sách từ API danh mục (Q1) | GBR-83 |
 | Số tiền (VND) | Số nguyên | Có | ≥ 1 (MSG-FE21-09) | BR-D27 |
@@ -54,7 +54,7 @@ Chỉ **PM** có quyền ACTIVE (MSG-COM-01 / 403 cho mọi vai trò khác). Bi�
 | Giao dịch NH | Tham chiếu | Có khi nguồn NH | Giao dịch đã xác thực; không phải chuyển khoản gói; chưa được ghi nhận (MSG-FE21-08) | GBR-84, BR-D28 |
 | Trạng thái | Enum | — | `DRAFT` → `POSTED` → `VOID`; DRAFT có thể bỏ | GBR-83 |
 | Người / thời điểm tạo, ghi sổ, hủy; lý do hủy; khoản thay thế | — | — | — | §3.2 |
-| Lịch sử | — | — | Tạo, sửa (trường đổi), ghi sổ, hủy (lý do), bỏ | SCR-72 |
+| Lịch sử | — | — | Tạo, sửa (trường đổi), ghi sổ, hủy (lý do), bỏ (lưu trong `record_revision` với `source_type = 'ManualFinanceRecord'`, D97) | SCR-72 |
 | Version | — | — | Khóa lạc quan | GBR-89 |
 
 ### 3.2 Biên lai gói (Subscription Receipt) – suy ra, chỉ đọc
@@ -296,3 +296,4 @@ Không có nút "Xem chi tiết giao dịch" toàn snapshot và không có thẻ
 | 26/11/2026 | 28/10/2026 | SCR-73: hàng lọc có nút Chạy báo cáo, 5 biểu đồ từ snapshot, bảng "Dòng tiền theo trại", hộp thoại giao dịch theo trại (lọc + nút Tìm) và chi tiết giao dịch; bỏ "Xem chi tiết giao dịch", "Phạm vi tính" và các hộp thoại Đã làm mới / Báo cáo rỗng. UC-FE21-09: nút Xuất báo cáo mở bản xem trước mô phỏng Excel; tệp 4 sheet Tổng hợp / Theo trại / Thu / Chi; backend xuất XLSX theo đúng mẫu này (`PlatformFinanceWorkbook`) | Claude (theo yêu cầu LamKD) |
 | 26/11/2026 | 28/10/2026 | R-21-05: biên lai = PAID + chứng từ ACCEPTED, một biên lai mỗi thanh toán, trang Biên lai và báo cáo cùng quy tắc. R-21-08: cho phép ngày cuối ở tương lai. Dòng tổng khi lọc 1 trại ghi "Tổng cộng". Thêm Q6 (trại khác gộp) | Claude (theo yêu cầu LamKD) |
 | 07/11/2026 | 28/10/2026 | Nhóm chốt SRS 28/10 và bộ spec làm nguồn yêu cầu (D12). Câu hỏi mục 10 theo dõi tại `OPEN_QUESTIONS.md` | Tuấn |
+| 13/12/2026 | Report 3 v1.2 (D90) | D97: gộp lưu trữ nội bộ bộ đếm mã `FR-nnnn` vào `code_sequence` (`MANUAL_FINANCE`) và lịch sử khoản thu chi vào `record_revision` (`source_type = 'ManualFinanceRecord'`); không đổi API/DTO hay quy tắc nghiệp vụ | Chủ dự án |

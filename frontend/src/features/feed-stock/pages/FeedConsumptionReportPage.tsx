@@ -86,7 +86,7 @@ export default function FeedConsumptionReportPage() {
       <div className="feed-report-print print-layout-root flex flex-col gap-4">
         <header role="banner" className="print-only print-section border-b border-[#183528] pb-3" aria-label="Đầu trang báo cáo in">
           <div className="text-lg font-bold tracking-wide">BeefCare</div>
-          <h1 className="m-0 mt-1 text-2xl font-bold">Báo cáo tiêu thụ &amp; chi phí thức ăn</h1>
+          <div className="m-0 mt-1 text-2xl font-bold">Báo cáo tiêu thụ &amp; chi phí thức ăn</div>
           <dl className="mt-3 grid grid-cols-4 gap-x-6 gap-y-1 text-xs">
             <div><dt className="font-semibold text-muted">Trang trại</dt><dd className="m-0">{session?.farmName ?? '—'}</dd></div>
             <div><dt className="font-semibold text-muted">Kỳ báo cáo</dt><dd className="m-0">{localDate(from)} – {localDate(to)}</dd></div>

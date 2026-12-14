@@ -20,6 +20,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const { loadSessionProfile, acceptTerms } = useAuthenticationUseCase()
   const [user, setUser] = useState<SessionUser | null>(null)
   const [error, setError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -47,6 +48,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       (cause: unknown) => { if (active) setError(userFacingError(cause, 'Không tải được hồ sơ người dùng.')) },
     )
+    setError('')
     void loadProfile()
     const markCompleted = () => {
       setUser((current) => current ? markOwnerRegistrationCompleted(current) : current)
@@ -57,7 +59,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       active = false
       window.removeEventListener(OWNER_REGISTRATION_COMPLETED_EVENT, markCompleted)
     }
-  }, [loadSessionProfile, mode])
+  }, [loadSessionProfile, mode, reloadTick])
 
   const session = useMemo<Session | null>(() => user && { ...user, logout }, [user, logout])
 
@@ -68,7 +70,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser(nextSession)
   }
 
-  if (error) return <div role="alert" className="grid min-h-screen place-items-center px-4 text-center text-sm text-err-fg">{error}</div>
+  if (error) {
+    return (
+      <div role="alert" className="grid min-h-screen place-items-center bg-page px-4 text-center">
+        <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-field bg-white p-6 shadow-sm">
+          <p className="m-0 text-sm font-medium text-err-fg">{error}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={() => setReloadTick((tick) => tick + 1)} className="cursor-pointer rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark">Thử lại</button>
+            <button type="button" onClick={() => void logout()} className="cursor-pointer rounded-lg border border-field bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-page">Đăng xuất</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (!session) return <div className="grid min-h-screen place-items-center text-sm text-subtle">Đang tải hồ sơ…</div>
   if (session.googleSignInLinked && !session.termsAccepted) {
     return <TermsAcceptancePage onAccept={acceptGoogleTerms} onLogout={logout} />

@@ -20,7 +20,7 @@ export const useCanRecordCare = (): boolean => {
  * platform role. A Manager or Technician who joined by invitation enters their farm (UC-FE03-04, D28).
  */
 export const needsOwnerRegistration = (session: SessionUser | null | undefined): boolean =>
-  session != null && session.ownerRegistrationCompleted !== true && (session.farmCount ?? (session.farmId == null ? 0 : 1)) === 0 && !session.platformRole
+  session != null && session.ownerRegistrationCompleted !== true && (session.farmCount ?? (session.farmId == null ? 0 : 1)) === 0 && !session.platformRole && !['CS', 'PM', 'SA'].includes(session.role)
 
 export { isFarmRole }
 
