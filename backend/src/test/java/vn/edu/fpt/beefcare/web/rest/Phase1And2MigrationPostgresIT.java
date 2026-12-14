@@ -21,6 +21,21 @@ class Phase1And2MigrationPostgresIT {
     @Test
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
     void upgradeFromPrePhase1SchemaPreservesAllMigratedRowsOnPostgres16() throws Exception {
+        withIsolatedSchema((c, database, schema) -> Phase1And2UpgradeMigrationTest.verifyUpgrade(c, database, schema));
+    }
+
+    @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    void upgradeFromPrePhase1SchemaHandlesIdCollisionsAndSynchronizesSequenceOnPostgres16() throws Exception {
+        withIsolatedSchema((c, database, schema) -> Phase1And2UpgradeMigrationTest.verifyUpgradeWithIdCollisions(c, database));
+    }
+
+    @FunctionalInterface
+    private interface SchemaTest {
+        void run(java.sql.Connection c, liquibase.database.Database database, String schema) throws Exception;
+    }
+
+    private static void withIsolatedSchema(SchemaTest test) throws Exception {
         var container = DatabaseTestcontainer.databaseContainer;
         container.start();
         String schema = "d97_upgrade_" + UUID.randomUUID().toString().replace("-", "");
@@ -34,7 +49,7 @@ class Phase1And2MigrationPostgresIT {
             var database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(c));
             database.setDefaultSchemaName(schema);
             database.setLiquibaseSchemaName(schema);
-            Phase1And2UpgradeMigrationTest.verifyUpgrade(c, database, schema);
+            test.run(c, database, schema);
         }
     }
 }
