@@ -96,6 +96,10 @@ management:
       enabled: false
 
 beefcare:
+  sepay:
+    processing-delay-ms: 86400000
+  outbox:
+    poll-delay-ms: 86400000
   email:
     poll-delay-ms: 86400000
     link-signing-key: beefcare-test-only-fixed-link-key-000000000000000000000000000000000000000000
