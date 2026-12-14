@@ -1,109 +1,60 @@
 # beefcare
 
-This application was generated using JHipster 9.1.0, you can find documentation and help at [https://www.jhipster.tech/documentation-archive/v9.1.0](https://www.jhipster.tech/documentation-archive/v9.1.0).
+This Spring Boot backend was originally generated with JHipster 9.1.0 and now serves the standalone Vite/React frontend in [`../frontend`](../frontend) (the legacy `src/main/webapp` bundle and `npmw` wrapper have been removed).
+
+See [`../docs/LOCAL_SETUP.md`](../docs/LOCAL_SETUP.md) for full local environment setup (PostgreSQL, Mailpit, `.env`, and seed accounts) and [`../docs/testing/COMMANDS.md`](../docs/testing/COMMANDS.md) / [`AGENTS.md`](AGENTS.md) for testing guidelines.
 
 ## Project Structure
 
-Node is required for generation and recommended for development. `package.json` is always generated for a better development experience with prettier, commit hooks, scripts and so on.
-
-In the project root, JHipster generates configuration files for tools like git, prettier, eslint, husky, and others that are well known and you can find references in the web.
-
-`/src/*` structure follows default Java structure.
-
-- `.yo-rc.json` - Yeoman configuration file
-  JHipster configuration is stored in this file at `generator-jhipster` key. You may find `generator-jhipster-*` for specific blueprints configuration.
-- `.yo-resolve` (optional) - Yeoman conflict resolver
-  Allows to use a specific action when conflicts are found skipping prompts for files that matches a pattern. Each line should match `[pattern] [action]` with pattern been a [Minimatch](https://github.com/isaacs/minimatch#minimatch) pattern and action been one of skip (default if omitted) or force. Lines starting with `#` are considered comments and are ignored.
-- `.jhipster/*.json` - JHipster entity configuration files
-
-- `npmw` - wrapper to use locally installed npm.
-  JHipster installs Node and npm locally using the build tool by default. This wrapper makes sure npm is installed locally and uses it avoiding some differences different versions can cause. By using `./npmw` instead of the traditional `npm` you can configure a Node-less environment to develop or test your application.
-- `/src/main/docker` - Docker configurations for the application and services that the application depends on
+- `src/` — standard Spring Boot Java source and resources (`config/liquibase` for schema migrations)
+- `src/main/docker/` — Docker Compose configurations for dependent services and containerized runs
+- `mvnw`, `mvnw.cmd` — Maven Wrapper (`./mvnw` on macOS/Linux, `.\mvnw.cmd` on Windows)
 
 ## Development
 
-The build system will install automatically the recommended version of Node and npm.
-
-We provide a wrapper to launch npm.
-You will only need to run this command when dependencies change in [package.json](package.json).
+Start PostgreSQL and Mailpit from the repository root:
 
 ```bash
-./npmw install
+docker compose -f compose.backend.yml up -d --wait
 ```
 
-We use npm scripts and Webpack as our build system.
-
-Run the following commands in two separate terminals to create a blissful development experience where your browser
-auto-refreshes when files change on your hard drive.
+Run the backend from `backend/` using the Maven Wrapper:
 
 ```bash
-./npmw run backend:start
-./npmw run start
+./mvnw --batch-mode '-Pdev,!webapp' -Dspotless.skip=true -Djacoco.skip=true -Dspring-boot.run.profiles=dev,local spring-boot:run
 ```
 
-Npm is also used to manage CSS and JavaScript dependencies used in this application. You can upgrade dependencies by
-specifying a newer version in [package.json](package.json). You can also run `./npmw update` and `./npmw install` to manage dependencies.
-Add the `help` flag on any command to see how you can use it. For example, `./npmw help update`.
+On Windows (PowerShell):
 
-The `./npmw run` command will list all the scripts available to run for this project.
-
-### PWA Support
-
-JHipster ships with PWA (Progressive Web App) support, and it's turned off by default. One of the main components of a PWA is a service worker.
-
-The service worker initialization code is commented out by default. To enable it, uncomment the following code in `src/main/webapp/index.html`:
-
-```html
-<script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./service-worker.js').then(function () {
-      console.log('Service Worker Registered');
-    });
-  }
-</script>
+```powershell
+.\mvnw.cmd --batch-mode '-Pdev,!webapp' '-Dspotless.skip=true' '-Djacoco.skip=true' '-Dspring-boot.run.profiles=dev,local' spring-boot:run
 ```
 
-Note: [Workbox](https://developer.chrome.com/docs/workbox) powers JHipster's service worker. It dynamically generates the `service-worker.js` file.
-
-### Managing dependencies
-
-For example, to add [Leaflet](https://leafletjs.com/) library as a runtime dependency of your application, you would run the following command:
+To run the frontend client in a separate terminal from `../frontend`:
 
 ```bash
-./npmw install --save --save-exact leaflet
+cd ../frontend
+npm install
+npm run dev
 ```
-
-To benefit from TypeScript type definitions from [DefinitelyTyped](https://definitelytyped.org/) repository in development, you would run the following command:
-
-```bash
-./npmw install --save-dev --save-exact @types/leaflet
-```
-
-Then you would import the JS and CSS files specified in library's installation instructions so that [Webpack][] knows about them:
-Note: There are still a few other things remaining to do for Leaflet that we won't detail here.
-
-For further instructions on how to develop with JHipster, have a look at [Using JHipster in development](https://www.jhipster.tech/development/).
 
 ## Building for production
 
 ### Packaging as jar
 
-To build the final jar and optimize the beefcare application for production, run:
+To build the final jar for production, run:
 
 ```bash
 ./mvnw -Pprod clean verify
 ```
 
-This will concatenate and minify the client CSS and JavaScript files. It will also modify `index.html` so it references these new files.
-To ensure everything worked, run:
+To run the packaged application:
 
 ```bash
 java -jar target/*.jar
 ```
 
-Then navigate to [http://localhost:8080](http://localhost:8080) in your browser.
-
-Refer to [Using JHipster in production][] for more details.
+Then navigate to [http://localhost:8080](http://localhost:8080) (or check `/management/health`).
 
 ### Packaging as war
 
@@ -125,18 +76,26 @@ docker compose -f src/main/docker/jhipster-control-center.yml up
 
 ### Spring Boot tests
 
-To launch your application's tests, run:
+To run unit and H2 service integration tests (Surefire):
 
 ```bash
-./mvnw verify
+./mvnw test -Djacoco.skip=true
+```
+
+To run full integration tests including `*IT*` suites (Failsafe, requires Docker for Testcontainers `postgres:16.15`):
+
+```bash
+./mvnw verify -Djacoco.skip=true
 ```
 
 ### Client tests
 
-Unit tests are run by Jest. They're located near components and can be run with:
+Frontend tests and typechecks run in `../frontend`:
 
 ```bash
-./npmw test
+cd ../frontend
+npm test
+npm run typecheck
 ```
 
 ## Others
@@ -172,7 +131,7 @@ sonar.login=admin
 sonar.password=admin
 ```
 
-For more information, refer to the [Code quality page][].
+For more information, refer to the [Code quality page](https://www.jhipster.tech/documentation-archive/v9.1.0/code-quality/).
 
 ### Docker Compose support
 
@@ -201,16 +160,16 @@ spring:
 ```
 
 You can also fully dockerize your application and all the services that it depends on.
-To achieve this, first build a Docker image of your app by running:
+To achieve this, first build a Docker image of your app with Jib by running:
 
 ```bash
-npm run java:docker
+./mvnw -Pprod clean verify jib:dockerBuild
 ```
 
 Or build an arm64 Docker image when using an arm64 processor OS, i.e., Apple Silicon chips (M\*), running:
 
 ```bash
-npm run java:docker:arm64
+./mvnw -Pprod clean verify jib:dockerBuild -Djib-maven-plugin.architecture=arm64
 ```
 
 Then run:
@@ -219,26 +178,12 @@ Then run:
 docker compose -f src/main/docker/app.yml up -d
 ```
 
-For more information refer to [Docker and Docker-Compose](https://www.jhipster.tech/documentation-archive/v9.1.0/docker-compose/), this page also contains information on the Docker Compose sub-generator (`jhipster docker-compose`), which is able to generate Docker configurations for one or several JHipster applications.
-
-## Continuous Integration (optional)
-
-To configure CI for your project, run the ci-cd sub-generator (`jhipster ci-cd`), this will let you generate configuration files for a number of Continuous Integration systems. Consult the [Setting up Continuous Integration](https://www.jhipster.tech/documentation-archive/v9.1.0/setting-up-ci/) page for more information.
+For more information refer to [Docker and Docker-Compose](https://www.jhipster.tech/documentation-archive/v9.1.0/docker-compose/).
 
 ## References
 
-- [JHipster Homepage and latest documentation](https://www.jhipster.tech/)
+- [BeefCare Local Setup Guide](../docs/LOCAL_SETUP.md)
+- [BeefCare Testing Commands](../docs/testing/COMMANDS.md)
 - [JHipster 9.1.0 archive](https://www.jhipster.tech/documentation-archive/v9.1.0)
-- [Using JHipster in development](https://www.jhipster.tech/documentation-archive/v9.1.0/development/)
 - [Using Docker and Docker-Compose](https://www.jhipster.tech/documentation-archive/v9.1.0/docker-compose)
-- [Using JHipster in production](https://www.jhipster.tech/documentation-archive/v9.1.0/production/)
-- [Running tests page](https://www.jhipster.tech/documentation-archive/v9.1.0/running-tests/)
 - [Code quality page](https://www.jhipster.tech/documentation-archive/v9.1.0/code-quality/)
-- [Setting up Continuous Integration](https://www.jhipster.tech/documentation-archive/v9.1.0/setting-up-ci/)
-- [Node.js](https://nodejs.org/)
-- [NPM](https://www.npmjs.com/)
-- [Webpack](https://webpack.js.org/)
-- [BrowserSync](https://www.browsersync.io/)
-- [Jest](https://jestjs.io)
-- [Leaflet](https://leafletjs.com/)
-- [DefinitelyTyped](https://definitelytyped.org/)

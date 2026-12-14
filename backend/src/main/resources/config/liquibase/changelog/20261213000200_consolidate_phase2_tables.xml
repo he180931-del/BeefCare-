@@ -14,9 +14,30 @@
     -->
 
     <changeSet id="20261213000200-1-manual-finance-counter-to-code-sequence" author="beefcare">
-        <sql>
+        <sql dbms="postgresql">
+            SELECT setval(
+                'sequence_generator',
+                GREATEST(
+                    (SELECT last_value FROM sequence_generator),
+                    COALESCE((SELECT MAX(id) FROM code_sequence), 0),
+                    1050
+                ),
+                true
+            );
             INSERT INTO code_sequence (id, farm_id, code_type, period_year, last_value)
-            SELECT 1, 0, 'MANUAL_FINANCE', 0, c.last_value
+            SELECT nextval('sequence_generator'), 0, 'MANUAL_FINANCE', 0, c.last_value
+            FROM manual_finance_code_counter c
+            WHERE c.id = 1
+              AND NOT EXISTS (
+                  SELECT 1 FROM code_sequence s
+                  WHERE s.farm_id = 0 AND s.code_type = 'MANUAL_FINANCE' AND s.period_year = 0
+              );
+        </sql>
+        <sql dbms="h2">
+            SELECT NEXT VALUE FOR sequence_generator;
+            EXECUTE IMMEDIATE 'ALTER SEQUENCE sequence_generator RESTART WITH ' || (GREATEST(CURRENT VALUE FOR sequence_generator, COALESCE((SELECT MAX(id) FROM code_sequence), 0), 1050) + 50);
+            INSERT INTO code_sequence (id, farm_id, code_type, period_year, last_value)
+            SELECT NEXT VALUE FOR sequence_generator, 0, 'MANUAL_FINANCE', 0, c.last_value
             FROM manual_finance_code_counter c
             WHERE c.id = 1
               AND NOT EXISTS (
@@ -28,19 +49,60 @@
     </changeSet>
 
     <changeSet id="20261213000200-2-manual-finance-history-to-record-revision" author="beefcare">
-        <sql>
+        <sql dbms="postgresql">
+            SELECT setval(
+                'sequence_generator',
+                GREATEST(
+                    (SELECT last_value FROM sequence_generator),
+                    COALESCE((SELECT MAX(id) FROM record_revision), 0),
+                    1050
+                ),
+                true
+            );
+            WITH ordered AS MATERIALIZED (
+                SELECT
+                    r.farm_id,
+                    'ManualFinanceRecord' AS source_type,
+                    h.record_id AS source_id,
+                    h.action,
+                    h.reason,
+                    h.before_json AS before_snapshot,
+                    h.after_json AS after_snapshot,
+                    h.actor_id,
+                    h.changed_at
+                FROM manual_finance_history h
+                JOIN manual_finance_record r ON r.id = h.record_id
+                ORDER BY h.changed_at ASC, h.id ASC
+            )
             INSERT INTO record_revision (
                 id, farm_id, source_type, source_id, action, reason,
                 before_snapshot, after_snapshot, actor_id, changed_at
             )
             SELECT
-                h.id, r.farm_id, 'ManualFinanceRecord', h.record_id, h.action, h.reason,
-                h.before_json, h.after_json, h.actor_id, h.changed_at
-            FROM manual_finance_history h
-            JOIN manual_finance_record r ON r.id = h.record_id
-            WHERE NOT EXISTS (
-                SELECT 1 FROM record_revision rr WHERE rr.id = h.id
-            );
+                nextval('sequence_generator'),
+                farm_id, source_type, source_id, action, reason,
+                before_snapshot, after_snapshot, actor_id, changed_at
+            FROM ordered;
+        </sql>
+        <sql dbms="h2">
+            SELECT NEXT VALUE FOR sequence_generator;
+            EXECUTE IMMEDIATE 'ALTER SEQUENCE sequence_generator RESTART WITH ' || (GREATEST(CURRENT VALUE FOR sequence_generator, COALESCE((SELECT MAX(id) FROM record_revision), 0), 1050) + 50);
+            INSERT INTO record_revision (
+                id, farm_id, source_type, source_id, action, reason,
+                before_snapshot, after_snapshot, actor_id, changed_at
+            )
+            SELECT
+                NEXT VALUE FOR sequence_generator,
+                ordered.farm_id, 'ManualFinanceRecord', ordered.record_id, ordered.action, ordered.reason,
+                ordered.before_json, ordered.after_json, ordered.actor_id, ordered.changed_at
+            FROM (
+                SELECT
+                    r.farm_id, h.record_id, h.action, h.reason,
+                    h.before_json, h.after_json, h.actor_id, h.changed_at
+                FROM manual_finance_history h
+                JOIN manual_finance_record r ON r.id = h.record_id
+                ORDER BY h.changed_at ASC, h.id ASC
+            ) ordered;
         </sql>
         <createIndex tableName="record_revision" indexName="ix_record_revision_source">
             <column name="source_type"/>
@@ -130,19 +192,61 @@
             <column name="occurred_at"/>
             <column name="id"/>
         </createIndex>
-        <sql>
+        <sql dbms="postgresql">
+            SELECT setval(
+                'sequence_generator',
+                GREATEST(
+                    (SELECT last_value FROM sequence_generator),
+                    COALESCE((SELECT MAX(id) FROM support_history), 0),
+                    1050
+                ),
+                true
+            );
+            WITH ordered AS MATERIALIZED (
+                SELECT
+                    r.ticket_id,
+                    h.internal_request_id,
+                    h.event_type,
+                    h.state AS new_state,
+                    h.occurred_at,
+                    h.actor_id,
+                    h.actor_role,
+                    h.request_version,
+                    h.outcome,
+                    h.note
+                FROM internal_request_history h
+                JOIN internal_request r ON r.id = h.internal_request_id
+                ORDER BY h.occurred_at ASC, h.id ASC
+            )
             INSERT INTO support_history (
                 id, ticket_id, internal_request_id, event_type, prior_state, new_state, occurred_at,
                 actor_id, actor_role, request_version, outcome, note
             )
             SELECT
-                h.id, r.ticket_id, h.internal_request_id, h.event_type, NULL, h.state, h.occurred_at,
-                h.actor_id, h.actor_role, h.request_version, h.outcome, h.note
-            FROM internal_request_history h
-            JOIN internal_request r ON r.id = h.internal_request_id
-            WHERE NOT EXISTS (
-                SELECT 1 FROM support_history sh WHERE sh.id = h.id
-            );
+                nextval('sequence_generator'),
+                ticket_id, internal_request_id, event_type, NULL, new_state, occurred_at,
+                actor_id, actor_role, request_version, outcome, note
+            FROM ordered;
+        </sql>
+        <sql dbms="h2">
+            SELECT NEXT VALUE FOR sequence_generator;
+            EXECUTE IMMEDIATE 'ALTER SEQUENCE sequence_generator RESTART WITH ' || (GREATEST(CURRENT VALUE FOR sequence_generator, COALESCE((SELECT MAX(id) FROM support_history), 0), 1050) + 50);
+            INSERT INTO support_history (
+                id, ticket_id, internal_request_id, event_type, prior_state, new_state, occurred_at,
+                actor_id, actor_role, request_version, outcome, note
+            )
+            SELECT
+                NEXT VALUE FOR sequence_generator,
+                ordered.ticket_id, ordered.internal_request_id, ordered.event_type, NULL, ordered.state, ordered.occurred_at,
+                ordered.actor_id, ordered.actor_role, ordered.request_version, ordered.outcome, ordered.note
+            FROM (
+                SELECT
+                    r.ticket_id, h.internal_request_id, h.event_type, h.state, h.occurred_at,
+                    h.actor_id, h.actor_role, h.request_version, h.outcome, h.note
+                FROM internal_request_history h
+                JOIN internal_request r ON r.id = h.internal_request_id
+                ORDER BY h.occurred_at ASC, h.id ASC
+            ) ordered;
         </sql>
         <dropTable tableName="internal_request_history" cascadeConstraints="true"/>
     </changeSet>
