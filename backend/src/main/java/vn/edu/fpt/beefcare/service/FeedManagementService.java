@@ -143,7 +143,7 @@ public class FeedManagementService {
     public FeedItemView updateFeedItem(Long farmId,Long feedId,FeedItemRequest request){
         FarmContext ctx=access.require(farmId,FarmAction.MANAGE_FEED);FeedItem f=feeds.lockByIdAndFarm(feedId,farmId).orElseThrow(()->DomainException.notFound(MessageCodes.COM_08));VersionGuard.requireExpected(f.getVersion(),request.expectedVersion());String code=request.code().trim().toUpperCase(java.util.Locale.ROOT);validatePurchaseUnit(request.purchaseUnit(),request.kgPerPurchaseUnit());
         boolean referenced=movements.existsByFeedItem_Id(feedId)||rationComponents.existsByFeedItem_Id(feedId);
-        if(referenced&&!f.getCode().equalsIgnoreCase(code))throw DomainException.conflict(MessageCodes.COM_05,"reason","feed_identity_is_in_use");
+        if(referenced&&!f.getCode().equalsIgnoreCase(code))throw DomainException.conflict(MessageCodes.FE23_18,"reason","feed_identity_is_in_use","feed",f.getName());
         if(!f.getCode().equalsIgnoreCase(code)&&feeds.existsByFarm_IdAndCodeIgnoreCase(farmId,code))throw DomainException.unprocessable(MessageCodes.COM_10,"field","code");
         f.setCode(code);f.setName(request.name().trim());f.setFeedGroup(normalizeFeedGroup(request.feedGroup()));f.setNutritionNote(trim(request.nutritionNote()));f.setPurchaseUnit(trim(request.purchaseUnit()));f.setKgPerPurchaseUnit(request.kgPerPurchaseUnit());f.setMinimumStockKg(request.minimumStockKg());f.setAvailable(request.available());FeedItem saved=feeds.saveAndFlush(f);
         outbox.enqueue(farmId,"FEED_ITEM_UPDATED","FeedItem",feedId,Map.of("feedItemId",feedId));return feedView(saved);

@@ -126,4 +126,114 @@ class InternalRequestNotificationOutboxHandlerTest {
         assertThatThrownBy(()->handler.handle(event)).isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(requests,targetAccess,notifications);
     }
+
+    @Test
+    void utcid01_notifiesAssignedRecipientOnce() throws Exception {
+        selectWorkbookEvent("CREATED", 2, 31L);
+        stubWorkbookRequest();
+        when(targetAccess.canOpenInternalRequest(recipient, 91L)).thenReturn(true);
+
+        handler.handle(event);
+
+        verify(notifications).notify(eq(recipient), eq("SUPPORT"), eq("INTERNAL_REQUEST"), eq(91L), anyString(), anyString(), anyString());
+        verifyNoMoreInteractions(notifications);
+    }
+
+    @Test
+    void utcid02_skipsOldVersion() throws Exception {
+        selectWorkbookEvent("CREATED", 3, 31L);
+        stubWorkbookRequest();
+        handler.handle(event);
+        verifyNoInteractions(targetAccess, notifications);
+    }
+
+    @Test
+    void utcid03_skipsPreviousRecipient() throws Exception {
+        selectWorkbookEvent("CREATED", 2, 32L);
+        stubWorkbookRequest();
+        handler.handle(event);
+        verifyNoInteractions(targetAccess, notifications);
+    }
+
+    @Test
+    void utcid04_skipsRecipientWhoLostTargetAccess() throws Exception {
+        selectWorkbookEvent("CREATED", 2, 31L);
+        stubWorkbookRequest();
+        handler.handle(event);
+        verify(targetAccess).canOpenInternalRequest(recipient, 91L);
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    void utcid05_rejectsUnknownAction() {
+        selectWorkbookEvent("UNKNOWN", 2, 31L);
+        assertThatThrownBy(() -> handler.handle(event)).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(requests, targetAccess, notifications);
+    }
+
+    @Test
+    void notifiesReassignedRecipientWhileWaitingForSupport() throws Exception {
+        selectWorkbookEvent("REASSIGNED", 2, 31L);
+        request.setState("WAITING_CS");
+        assertLifecycleNotice("Bạn được giao yêu cầu nội bộ IR-0012", "WAITING_CS");
+    }
+
+    @Test
+    void notifiesRecipientWhenAnOpenRequestIsClarified() throws Exception {
+        selectWorkbookEvent("CLARIFIED", 2, 31L);
+        assertLifecycleNotice("Yêu cầu nội bộ IR-0012 có bổ sung cần xem", "OPEN");
+    }
+
+    @Test
+    void notifiesRecipientWhenTheRequestIsCancelled() throws Exception {
+        selectWorkbookEvent("CANCELLED", 2, 31L);
+        request.setState("CANCELLED");
+        assertLifecycleNotice("Yêu cầu nội bộ IR-0012 đã bị hủy", "CANCELLED");
+    }
+
+    @Test
+    void skipsCancellationNoticeWhileTheRequestIsStillOpen() throws Exception {
+        selectWorkbookEvent("CANCELLED", 2, 31L);
+        stubWorkbookRequest();
+
+        handler.handle(event);
+
+        verifyNoInteractions(targetAccess, notifications);
+    }
+
+    @Test
+    void rejectsAnEventWhoseRequestNoLongerExists() {
+        selectWorkbookEvent("CREATED", 2, 31L);
+        when(requests.findById(91L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> handler.handle(event))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Internal request notification target is missing");
+        verifyNoInteractions(entityManager, targetAccess, notifications);
+    }
+
+    private void assertLifecycleNotice(String title, String state) throws Exception {
+        stubWorkbookRequest();
+        when(targetAccess.canOpenInternalRequest(recipient, 91L)).thenReturn(true);
+
+        handler.handle(event);
+
+        verify(notifications).notify(recipient, "SUPPORT", "INTERNAL_REQUEST", 91L, title,
+            "Trạng thái: " + state, "JOB07:INTERNAL_REQUEST:502");
+        verifyNoMoreInteractions(notifications);
+    }
+
+    private void selectWorkbookEvent(String action, int actualVersion, long actualRecipient) {
+        recipient.setId(actualRecipient);
+        request.setId(91L);
+        request.setVersion(actualVersion);
+        ReflectionTestUtils.setField(event, "id", 502L);
+        event.setAggregateId("91");
+        event.setPayloadJson("{\"recipientId\":31,\"requestVersion\":2,\"action\":\"" + action + "\"}");
+    }
+
+    private void stubWorkbookRequest() {
+        when(requests.findById(91L)).thenReturn(Optional.of(request));
+        when(entityManager.find(SupportTicket.class, 77L, LockModeType.PESSIMISTIC_WRITE)).thenReturn(ticket);
+    }
 }

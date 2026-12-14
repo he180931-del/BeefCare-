@@ -135,4 +135,58 @@ class InternalRequestCompletionNotificationOutboxHandlerTest {
 
         verifyNoInteractions(targetAccess,notifications);
     }
+
+    @Test
+    void utcid01_notifiesCurrentAuthorizedCsAssignee() throws Exception {
+        selectWorkbookEvent("DONE", 2, 82L);
+        stubCurrentCsRecipients();
+        when(targetAccess.canOpenSupportTicket(cs, 82L)).thenReturn(true);
+
+        handler.handle(event);
+
+        verify(notifications).notify(eq(cs), eq("SUPPORT"), eq("SUPPORT_TICKET"), eq(82L), anyString(), anyString(), anyString());
+        verifyNoMoreInteractions(notifications);
+    }
+
+    @Test
+    void utcid02_skipsCsWhoLostTicketAccess() throws Exception {
+        selectWorkbookEvent("DONE", 2, 82L);
+        stubCurrentCsRecipients();
+        handler.handle(event);
+        verify(targetAccess).canOpenSupportTicket(cs, 82L);
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    void utcid03_skipsRequestStillOpen() throws Exception {
+        selectWorkbookEvent("OPEN", 2, 82L);
+        handler.handle(event);
+        verifyNoInteractions(notificationRecipients, targetAccess, notifications);
+    }
+
+    @Test
+    void utcid04_skipsCompletionForOldRequestVersion() throws Exception {
+        selectWorkbookEvent("DONE", 3, 82L);
+        handler.handle(event);
+        verifyNoInteractions(notificationRecipients, targetAccess, notifications);
+    }
+
+    @Test
+    void utcid05_rejectsEventForDifferentTicket() {
+        selectWorkbookEvent("DONE", 2, 83L);
+        assertThatThrownBy(() -> handler.handle(event)).isInstanceOf(IllegalStateException.class).hasMessageContaining("does not match");
+        verifyNoInteractions(notificationRecipients, targetAccess, notifications);
+    }
+
+    private void selectWorkbookEvent(String state, int actualVersion, long eventTicketId) {
+        ticket.setId(82L);
+        request.setId(91L);
+        request.setVersion(actualVersion);
+        request.setState(state);
+        ReflectionTestUtils.setField(event, "id", 503L);
+        event.setAggregateId("91");
+        event.setPayloadJson("{\"action\":\"COMPLETED\",\"requestVersion\":2,\"ticketId\":" + eventTicketId + "}");
+        when(requests.findById(91L)).thenReturn(Optional.of(request));
+        when(entityManager.find(SupportTicket.class, 82L, LockModeType.PESSIMISTIC_WRITE)).thenReturn(ticket);
+    }
 }

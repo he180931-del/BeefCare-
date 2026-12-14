@@ -141,6 +141,7 @@ public final class MessageCodes {
     public static final String FE23_11 = "MSG-FE23-11";
     public static final String FE23_13 = "MSG-FE23-13";
     public static final String FE23_14 = "MSG-FE23-14";
+    public static final String FE23_18 = "MSG-FE23-18";
     public static final String FE23_21 = "MSG-FE23-21";
     public static final String FE23_22 = "MSG-FE23-22";
 
