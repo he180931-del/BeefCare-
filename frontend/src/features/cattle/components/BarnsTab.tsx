@@ -41,7 +41,7 @@ export default function BarnsTab({ cow, barns, canWrite, onOpenModal }: { cow: C
                 <Td className="font-medium">{cur.name}</Td>
                 <Td>{cow.barnSince}</Td>
                 <Td>{`${cur.count} / ${cur.capacity} con`}</Td>
-                <Td>{[cur.purpose, cur.stage].filter(Boolean).join(' · ')}</Td>
+                <Td>{[cur.purpose, cur.stage].filter(Boolean).join(' · ') || (cur.accept === 'All' ? 'Tất cả' : cur.accept) || '—'}</Td>
               </tr>
             ) : (
               <tr><Td colSpan={4}>Không có phân chuồng đang mở.</Td></tr>

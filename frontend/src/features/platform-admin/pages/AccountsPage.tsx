@@ -53,6 +53,11 @@ function AccountsContent() {
 
   // Query orchestration belongs to the feature hook; this page only owns URL/filter presentation state.
   const { list, rows, detail, detailId, refresh } = useAccounts({ filters: { q: filters.q, status: filters.status, platformRole: filters.role, dir: filters.dir }, page, selectedId })
+  useEffect(() => {
+    if (!list.data) return
+    const maxPage = Math.max(1, list.data.totalPages)
+    if (page > maxPage) setPage(maxPage)
+  }, [list.data, page])
   // Không bao giờ hiện chi tiết của tài khoản khác trong lúc tài khoản mới đang tải.
   const account = detail.data && detail.data.id === detailId ? detail.data : null
   // Dưới xl khung chi tiết nằm dưới danh sách: khi SA chọn một dòng và tài khoản đã tải xong thì cuộn tới (như SCR-51).

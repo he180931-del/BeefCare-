@@ -397,6 +397,7 @@ public class SupportTicketCommandService {
         Map<String, Long> counts = new LinkedHashMap<>();
         for (String key : List.of("ALL", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED", "UNASSIGNED", "MINE"))
             counts.put(key, base.stream().filter(t -> tabMatches(t, key, actor)).count());
+        counts.put("UNASSIGNED_HIGH", base.stream().filter(t -> tabMatches(t, "UNASSIGNED", actor) && "HIGH".equals(t.getPriority())).count());
         List<SupportTicket> filtered = new ArrayList<>(base.stream().filter(t -> tabMatches(t, tab == null ? "ALL" : tab, actor)).toList());
         // Keep actionable work visible first: unassigned or unavailable tickets must not be buried below tickets already being handled.
         filtered.sort(Comparator.comparingInt((SupportTicket t) -> t.getAssignedCs() == null || !available(t.getAssignedCs(), PlatformRole.CS) ? 0 : 1)

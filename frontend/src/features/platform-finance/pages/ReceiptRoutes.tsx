@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
-import { activateTableRow, activateTableRowByKey, Badge, Button, Card, DateInput, EmptyBlock, ErrorBlock, FilterSelect, Icon, Info, interactiveRowClass, LoadingBlock, Metric, PageHeader, Pagination, SearchInput, Table, Td, Th } from '../../../shared/ui'
+import { activateTableRow, activateTableRowByKey, Badge, Button, Card, DateInput, EmptyBlock, ErrorBlock, FilterSelect, Icon, Info, interactiveRowClass, LoadingBlock, Metric, Note, PageHeader, Pagination, SearchInput, Table, Td, Th } from '../../../shared/ui'
 import { financeError } from '../api/financeError'
 import { useFinanceFarms, useFinanceReceipt, useFinanceReceipts, usePlatformFinanceUseCases } from '../hooks/usePlatformFinanceUseCases'
 import { FilterField, PAYMENT_ROUTE, REPORT_BASE } from '../components/common'
@@ -23,7 +23,8 @@ export default function ReceiptRoutes() {
   const [page, setPage] = useState(1)
   const [picked, setPicked] = useState<Receipt | null>(null)
   const farms = useFinanceFarms()
-  const { data, loading, error, refetch } = useFinanceReceipts({ search, farmId, from, to, page })
+  const invalidRange = Boolean(from && to && from > to)
+  const { data, loading, error, refetch } = useFinanceReceipts({ search, farmId, from: invalidRange ? initialRange.from : from, to: invalidRange ? initialRange.to : to, page })
   const selectedCode = picked?.code ?? data?.rows[0]?.code ?? null
   const { data: selectedDetail } = useFinanceReceipt(selectedCode)
 
@@ -37,8 +38,9 @@ export default function ReceiptRoutes() {
     if (picked && !data.rows.some((row) => row.code === picked.code)) setPicked(null)
   }, [data, page, picked])
 
-  if (loading && !data) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
-  if (error || !data) return <Layout title={TITLE}><ErrorBlock variant="panel" message={financeError(error, 'Không tải được biên nhận.')} onRetry={refetch} /></Layout>
+  if (loading && !data && !error) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
+  if ((error || !data) && !data) return <Layout title={TITLE}><ErrorBlock variant="panel" message={financeError(error, 'Không tải được biên nhận.')} onRetry={refetch} /></Layout>
+  if (!data) return null
 
   const current = selectedDetail && data.rows.some((row) => row.code === selectedDetail.code)
     ? selectedDetail
@@ -74,6 +76,8 @@ export default function ReceiptRoutes() {
           <Metric surface="panel" label="Múi giờ tính" value="Giờ Việt Nam" note="Asia/Ho_Chi_Minh" />
         </div>
         <Card variant="panel">{filterBar}</Card>
+        {invalidRange && <Note tone="err">Từ ngày không được sau Đến ngày. Hãy điều chỉnh lại khoảng thời gian.</Note>}
+        {error != null && !invalidRange && <ErrorBlock variant="panel" message={financeError(error, 'Không tải được biên nhận.')} onRetry={refetch} />}
         <div className={data.total > 0 ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_436px]' : ''}>
           <Card variant="panel" title="Danh sách biên nhận">
             {data.total === 0 ? (

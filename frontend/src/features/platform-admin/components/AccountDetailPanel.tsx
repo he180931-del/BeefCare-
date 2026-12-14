@@ -75,7 +75,7 @@ export default function AccountDetailPanel({ account, onChanged, onReload }: {
         ) : !suspended ? <Note>Bạn không thể tạm ngưng tài khoản của chính mình.</Note> : null}
         <Note>Quản trị hệ thống không xem dữ liệu vận hành trại, nội dung yêu cầu hỗ trợ hay thông tin mật khẩu – chỉ quản lý trạng thái tài khoản.</Note>
       </div>
-      {(m === 'suspend' || m === 'restore') && (
+      {(m === 'suspend' || m === 'restore') && canChange && (
         <AccountStatusDialog
           account={account}
           reason={reason}

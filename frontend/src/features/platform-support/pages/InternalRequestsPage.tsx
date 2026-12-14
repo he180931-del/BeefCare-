@@ -47,6 +47,8 @@ export default function InternalRequestsPage() {
   const [tabState, setTab] = useState<InternalStatus>('OPEN')
   const [listPage, setListPage] = useState(1)
   const [pending, setPending] = useState<CompleteCommand | null>(null)
+  const [retrying, setRetrying] = useState(false)
+  const [retryError, setRetryError] = useState<string | null>(null)
   const { requests, access: accessQuery } = useSupportAssigned(me, code)
   const { data: all, loading, error, refetch } = requests
   const { data: access } = accessQuery
@@ -73,10 +75,18 @@ export default function InternalRequestsPage() {
     setPending(null)
     navigate(`${BASE}/${updated.code}?m=${updated.status === 'WAITING_CS' ? 'cho-cs' : 'hoan-thanh'}`)
   }
-  const saveFailed = (cmd: CompleteCommand) => { setPending(cmd); openModal('thu-lai') }
+  const saveFailed = (cmd: CompleteCommand) => { setPending(cmd); setRetryError(null); openModal('thu-lai') }
   const retry = async () => {
-    if (!selected || !pending) return
-    done(await completeInternal(me, selected.code, { ...pending, simulateSaveFailure: false }))
+    if (!selected || !pending || retrying) return
+    setRetrying(true)
+    setRetryError(null)
+    try {
+      await done(await completeInternal(me, selected.code, { ...pending, simulateSaveFailure: false }))
+    } catch (e) {
+      setRetryError(errText(e, 'Không lưu được kết quả. Vui lòng thử lại.'))
+    } finally {
+      setRetrying(false)
+    }
   }
 
   return (
@@ -124,12 +134,13 @@ export default function InternalRequestsPage() {
         </Modal>
       )}
       {selected && m === 'thu-lai' && (
-        <Modal title="Kết quả miền đã lưu, chưa lưu Hoàn thành" width={640} onClose={closeModal}>
+        <Modal title="Kết quả miền đã lưu, chưa lưu Hoàn thành" width={640} onClose={() => { if (!retrying) closeModal() }}>
           <Field label="IR hiện tại" id="rt-ir"><input id="rt-ir" readOnly className={inputCls} value={`${selected.code} · ${IR_STATUS_LABEL[selected.status]} · người nhận ${selected.recipient}`} /></Field>
           <Note tone="info">Chỉ thử lại bước lưu kết quả IR với tham chiếu cũ. Không thực hiện Chấp nhận, gia hạn hoặc thao tác tài khoản lần nữa.</Note>
+          {retryError && <Note tone="err">{retryError}</Note>}
           <ModalFooter>
-            <ModalButton onClick={closeModal}><Icon name="arrow-left" size={16} /> Quay lại</ModalButton>
-            <ModalButton variant="primary" disabled={!pending} onClick={() => void retry()}><Icon name="refresh" size={16} /> Thử lại lưu Hoàn thành</ModalButton>
+            <ModalButton disabled={retrying} onClick={closeModal}><Icon name="arrow-left" size={16} /> Quay lại</ModalButton>
+            <ModalButton variant="primary" disabled={!pending || retrying} onClick={() => void retry()}><Icon name="refresh" size={16} /> {retrying ? 'Đang thử lại…' : 'Thử lại lưu Hoàn thành'}</ModalButton>
           </ModalFooter>
         </Modal>
       )}

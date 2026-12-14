@@ -35,7 +35,10 @@ export function useFinanceCategories() {
 }
 
 export function useFinanceRecords(filters: RecordFilters, reloadKey = 0) {
-  return useQuery(() => financeApi.listRecords(filters), [filters, reloadKey])
+  return useQuery(
+    () => financeApi.listRecords(filters),
+    [filters.type, filters.category, filters.scope, filters.from, filters.to, filters.state, filters.page, reloadKey],
+  )
 }
 
 export function useFinanceRecord(code: string | null | undefined, reloadKey: unknown = 0) {

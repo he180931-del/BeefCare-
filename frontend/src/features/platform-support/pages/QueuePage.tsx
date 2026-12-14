@@ -26,6 +26,7 @@ export default function QueuePage({ initialTab = 'all', title = TITLE }: { initi
   }, [initialTab, urlQuery])
   const claimCode = params.get('t')
   const [flash, showFlash] = useFlash()
+  const [claimingCode, setClaimingCode] = useState<string | null>(null)
   const { queue, farms: farmsQuery } = useSupportQueue(me, filters, demo)
   const { data, loading, error, refetch } = queue
   const { data: farms } = farmsQuery
@@ -38,12 +39,16 @@ export default function QueuePage({ initialTab = 'all', title = TITLE }: { initi
   if (error || !data) return <Layout title={title}><ErrorBlock variant="panel" message={errText(error, 'Không tải được hàng đợi hỗ trợ.')} onRetry={refetch} /></Layout>
 
   const claim = async (code: string, expectedVersion: number, reason?: string) => {
+    if (claimingCode) return
+    setClaimingCode(code)
     try {
       await claimCommand(me, code, { reason, expectedVersion })
       navigate(`/nen-tang/ho-tro/${code}`, { state: { flash: `Bạn đang phụ trách ${code}.` } })
     } catch (e) {
       showFlash(errText(e), 'err')
       void refetch()
+    } finally {
+      setClaimingCode(null)
     }
   }
   const { counts } = data
@@ -129,7 +134,7 @@ export default function QueuePage({ initialTab = 'all', title = TITLE }: { initi
                         )}
                       </Td>
                       <Td>
-                        {t.assignedCsId === null && <Button variant="primary" size="sm" onClick={() => void claim(t.code, t.version)}>Nhận</Button>}
+                        {t.assignedCsId === null && <Button variant="primary" size="sm" disabled={claimingCode === t.code} onClick={() => void claim(t.code, t.version)}>Nhận</Button>}
                         {lost && <Button size="sm" onClick={() => navigate(`?m=nhan-lai&t=${t.code}`)}>Nhận lại</Button>}
                         {t.assignedCsId !== null && !lost && <Button size="sm" onClick={() => navigate(`/nen-tang/ho-tro/${t.code}`)}>Mở</Button>}
                       </Td>

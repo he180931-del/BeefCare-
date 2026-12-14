@@ -24,9 +24,13 @@ interface CalfForm {
 const blankCalf = (profile: ReproductionFemale): CalfForm => ({
   outcome: 'LIVE', sex: 'FEMALE', weightText: '', earTag: '', penId: profile.penId, breed: profile.breed, registration: 'DRAFT', purpose: '',
 })
-/** Mục đích của bê: lựa chọn của người dùng, mặc định mục đích ACTIVE đầu tiên loại UNDECIDED (SCR-40 dòng 17). */
-const purposeOf = (calf: CalfForm, options: ReproductionFormOptions) =>
-  options.purposes.some((item) => item.value === calf.purpose) ? calf.purpose : options.purposes.find((item) => item.type === 'UNDECIDED')?.value ?? options.purposes[0]?.value ?? ''
+/** Mục đích của bê: chỉ chọn trong các mục đích phù hợp giới tính, mặc định mục đích ACTIVE đầu tiên loại UNDECIDED (SCR-40 dòng 17). */
+const purposesForSex = (sex: CalfForm['sex'], purposes: ReproductionFormOptions['purposes']) =>
+  purposes.filter((item) => !(item.type === 'SIRE' && sex === 'FEMALE') && !(item.type === 'BREEDING' && sex === 'MALE'))
+const purposeOf = (calf: CalfForm, options: ReproductionFormOptions) => {
+  const allowed = purposesForSex(calf.sex, options.purposes)
+  return allowed.some((item) => item.value === calf.purpose) ? calf.purpose : allowed.find((item) => item.type === 'UNDECIDED')?.value ?? allowed[0]?.value ?? ''
+}
 const backLink = 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded border border-edge bg-white px-4 py-[9px] text-[13px] font-semibold text-ink-strong no-underline'
 
 /**

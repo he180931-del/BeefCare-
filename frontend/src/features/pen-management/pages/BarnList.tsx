@@ -44,7 +44,10 @@ export default function BarnList() {
   const [statusFilter, setStatusFilter] = useState(ALL_STATUS)
   const [notice, setNotice] = useState<string | null>(null)
   const [moving, setMoving] = useState<PenCattle[] | null>(null)
+  const [modalError, setModalError] = useState<unknown>(null)
   const detailRef = useRef<HTMLDivElement>(null)
+  const openPenModal = (name: string) => { setModalError(null); openModal(name) }
+  const closePenModal = () => { setModalError(null); closeModal() }
 
   const { data, loading, error: loadError, refetch, pens: barns } = usePenList()
   const visibleBarns = useMemo(() => {
@@ -80,9 +83,11 @@ export default function BarnList() {
 
   const savePen = async (pen: Pen, isNew: boolean) => {
     setNotice(null)
+    setModalError(null)
     try {
       await (isNew ? createPen(pen) : updatePen(pen))
-    } catch {
+    } catch (err) {
+      setModalError(err)
       return // lỗi hiện trong popup
     }
     await refetch()
@@ -93,9 +98,11 @@ export default function BarnList() {
   const changePenStatus = async (status: PenStatus, note: { date: string; reason: string }) => {
     if (!selected) return
     setNotice(null)
+    setModalError(null)
     try {
       await changeAvailabilityCommand({ pen: selected, status, note })
-    } catch {
+    } catch (err) {
+      setModalError(err)
       return // lỗi hiện trong popup
     }
     refetch()
@@ -165,8 +172,8 @@ export default function BarnList() {
               onRetry={refetchDetail}
               loading={detailLoading}
               canManage={canManage}
-              onEdit={() => openModal('edit')}
-              onToggle={() => openModal('disable')}
+              onEdit={() => openPenModal('edit')}
+              onToggle={() => openPenModal('disable')}
               onMove={(cattle) => setMoving(cattle)}
               onViewAll={useMobileShell ? undefined : viewAll}
             />
@@ -178,10 +185,22 @@ export default function BarnList() {
         Chọn một chuồng để xem sức chứa, tiêu chí nhận bò theo phiên bản và bò đang ở; chuồng ngưng sử dụng không nhận bò mới.
       </p>
 
-      {canManage && modal === 'edit' && selected && <EditModal barn={detail ?? selected} barns={barns} onSave={savePen} onClose={closeModal} saving={updating} saveError={updateError} />}
-      {canManage && modal === 'create' && <EditModal barn={null} barns={barns} onSave={savePen} onClose={closeModal} saving={creating} saveError={createError} />}
+      {canManage && modal === 'edit' && selected && !detailLoading && (
+        <EditModal
+          key={detail ? `edit-${detail.code}-${detail.version ?? 'loaded'}` : `edit-${selected.code}`}
+          barn={detail ?? selected}
+          barns={barns}
+          onSave={savePen}
+          onClose={closePenModal}
+          saving={updating}
+          saveError={modalError ?? (updating ? null : updateError && modalError ? updateError : null)}
+        />
+      )}
+      {canManage && modal === 'create' && (
+        <EditModal key="create-pen" barn={null} barns={barns} onSave={savePen} onClose={closePenModal} saving={creating} saveError={modalError} />
+      )}
       {canManage && modal === 'disable' && selected && (
-        <DisableModal barn={selected} onConfirm={changePenStatus} onClose={closeModal} saving={changingAvailability} saveError={availabilityError} />
+        <DisableModal key={`disable-${selected.code}`} barn={selected} onConfirm={changePenStatus} onClose={closePenModal} saving={changingAvailability} saveError={modalError} />
       )}
       {canManage && moving && selected && (
         <MoveDialog

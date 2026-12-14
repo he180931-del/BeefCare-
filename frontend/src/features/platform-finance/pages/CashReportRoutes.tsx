@@ -84,7 +84,8 @@ export default function CashReportRoutes() {
       close()
       setFlash({ tone: 'ok', text: `Tệp xuất ${file.fileName} đã sẵn sàng.` })
     } catch (e) {
-      open(report.expired || (e instanceof Error && /hết hạn/.test(e.message)) ? 'het-han' : 'xuat-loi')
+      const expired = report.expired || (e instanceof BackendError && (e.status === 410 || e.code === 'MSG-FE21-12')) || (e instanceof Error && /hết hạn|MSG-FE21-12/.test(e.message))
+      open(expired ? 'het-han' : 'xuat-loi')
     }
   }
   const refreshAndClose = async () => { close(); await run() }

@@ -110,7 +110,7 @@ export default function FeedFeedingPage() {
   const expectedDays = daysBetween(range.from, range.to, today())
 
   // Expected sessions and their plan over the viewed days; a pen without an effective ration expects nothing.
-  const expected = { sessions: 0, plannedKg: 0, missing: [] as Array<{ pen: FeedRationPenOption; sessionNo: number }> }
+  const expected = { sessions: 0, plannedKg: 0, missing: [] as Array<{ date: string; pen: FeedRationPenOption; sessionNo: number }> }
   for (const date of expectedDays) {
     for (const pen of activePens) {
       const ration = effectiveRationForPen(rations, pen.id, date)
@@ -118,7 +118,7 @@ export default function FeedFeedingPage() {
       for (const sessionNo of sessionNos.filter((value) => value <= ration.sessionsPerDay)) {
         expected.sessions += 1
         expected.plannedKg += planForSession(ration, pen, sessionNo).reduce((sum, line) => sum + line.plannedKg, 0)
-        if (!validRecords.some((record) => record.penId === pen.id && record.feedingDate === date && record.sessionNo === sessionNo)) expected.missing.push({ pen, sessionNo })
+        if (!validRecords.some((record) => record.penId === pen.id && record.feedingDate === date && record.sessionNo === sessionNo)) expected.missing.push({ date, pen, sessionNo })
       }
     }
   }

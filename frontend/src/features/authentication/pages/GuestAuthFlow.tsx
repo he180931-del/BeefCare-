@@ -50,8 +50,8 @@ export function GuestAuthFlow({
     page = <SuspendedPage onBackToSignIn={onExitSuspended} />;
   else if (path === AUTH_PATH.home)
     page = <PublicLandingPage client={client} />;
-  else if (path === AUTH_PATH.terms) page = <LegalPage kind="terms" />;
-  else if (path === AUTH_PATH.policy) page = <LegalPage kind="policy" />;
+  else if (path === AUTH_PATH.terms || path === "/terms") page = <LegalPage kind="terms" />;
+  else if (path === AUTH_PATH.policy || path === "/data-policy") page = <LegalPage kind="policy" />;
   else if (path === AUTH_PATH.register) page = <RegisterPage client={client} />;
   else if (path === AUTH_PATH.verification)
     page = <EmailSentPage client={client} kind="verification" />;

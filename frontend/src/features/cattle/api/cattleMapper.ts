@@ -170,8 +170,11 @@ export function mapBackendCattle(profile: BackendProfile, penHistory: BackendPen
   }
 }
 
-export const mapPen = (row: BackendPen): Pen => ({
-  code: text(row.code), name: text(row.name, text(row.code)), count: number(row.headcount), capacity: number(row.capacity), status: row.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE', cows: [],
-  accept: text(row.acceptsSummary), purpose: text(row.currentCriteria?.purposeTypes?.join(', ')), stage: text(row.currentCriteria?.lifeStages?.join(', ')), minAge: row.currentCriteria?.minAgeMonths, minKg: row.currentCriteria?.minWeightKg,
-  backendId: row.id,
-})
+export const mapPen = (row: BackendPen): Pen => {
+  const criteria = row.currentCriteria?.criteria ?? row.currentCriteria
+  return {
+    code: text(row.code), name: text(row.name, text(row.code)), count: number(row.headcount), capacity: number(row.capacity), status: row.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE', cows: [],
+    accept: text(row.acceptsSummary), purpose: text(criteria?.purposeTypes?.join(', ')), stage: text(criteria?.lifeStages?.join(', ')), minAge: criteria?.minAgeMonths, minKg: criteria?.minWeightKg,
+    backendId: row.id,
+  }
+}

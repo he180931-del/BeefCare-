@@ -37,6 +37,10 @@ export default function CowProfile() {
   const [notice, setNotice] = useState('')
   // R-05-09: "Xem xét" on a REM-08 life-stage suggestion pre-fills the stage tab of the update popup.
   const [suggestion, setSuggestion] = useState<{ stage: string; date: string; reason: string }>()
+  useEffect(() => {
+    setNotice('')
+    setSuggestion(undefined)
+  }, [code])
   // MSG-FE05-01 / MSG-FE05-04 sau khi lưu; hồ sơ và nhắc việc được tải lại (backend tự giải quyết REM-08).
   const saved = (message?: string) => {
     profileQuery.refetch()

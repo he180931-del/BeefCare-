@@ -11,6 +11,14 @@ import { useVaccinationCommands, useVaccinationRecordContext } from '../hooks/us
 import type { RecordContext, VaccinationAnimal, VaccinationSource, VaccineRoute } from '../types'
 
 export default function RecordPage() {
+  return (
+    <CareWriterOnly title="Ghi nhận tiêm">
+      <RecordPageContent />
+    </CareWriterOnly>
+  )
+}
+
+function RecordPageContent() {
   const [params] = useSearchParams()
   const doseIds = (params.get('doses') ?? '').split(',').map(Number).filter(Boolean)
   const cattleCodes = (params.get('cattle') ?? '').split(',').filter(Boolean)
@@ -18,15 +26,13 @@ export default function RecordPage() {
   const { data, loading, error, refetch } = useVaccinationRecordContext({ doseIds, cattleCodes }, params.toString())
   const title = data?.title ?? 'Ghi nhận tiêm'
   return (
-    <CareWriterOnly title="Ghi nhận tiêm">
-      <Layout title={title}>
-        {loading && !data ? <LoadingBlock />
-          : error || !data ? <ErrorBlock message={userFacingError(error, 'Không tải được thông tin ghi nhận tiêm.')} onRetry={refetch} />
-          : data.rows.length === 0 ? <EmptyBlock title="Chưa chọn bò nào để ghi nhận"  action={<Link to={back} className="text-brand">Quay lại</Link>} />
-          : data.options.vaccines.length === 0 ? <EmptyBlock title="Trại chưa có vắc-xin trong danh mục" sub="Thêm ít nhất một vắc-xin ở Danh mục & Tham số trước khi ghi nhận mũi tiêm." action={<Link to="/danh-muc/vac-xin" className="text-brand">Mở danh mục vắc-xin</Link>} />
-          : <RecordForm ctx={data} back={back} />}
-      </Layout>
-    </CareWriterOnly>
+    <Layout title={title}>
+      {loading && !data ? <LoadingBlock />
+        : error || !data ? <ErrorBlock message={userFacingError(error, 'Không tải được thông tin ghi nhận tiêm.')} onRetry={refetch} />
+        : data.rows.length === 0 ? <EmptyBlock title="Chưa chọn bò nào để ghi nhận" action={<Link to={back} className="text-brand">Quay lại</Link>} />
+        : data.options.vaccines.length === 0 ? <EmptyBlock title="Trại chưa có vắc-xin trong danh mục" sub="Thêm ít nhất một vắc-xin ở Danh mục & Tham số trước khi ghi nhận mũi tiêm." action={<Link to="/danh-muc/vac-xin" className="text-brand">Mở danh mục vắc-xin</Link>} />
+        : <RecordForm ctx={data} back={back} />}
+    </Layout>
   )
 }
 

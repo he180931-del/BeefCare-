@@ -69,8 +69,8 @@ public final class PlatformAuditCatalog {
             List.of("amountVnd", "termYears", "periodStart", "periodEnd", "receiptCode")),
         action("EVIDENCE_REVIEWED", TargetType.PAYMENT, Scope.PLATFORM, NONE, List.of("decision"), "EVIDENCE_REVIEW"),
         // Finance posting / voiding (FE-21)
-        action("FINANCE_RECORD_POSTED", TargetType.FINANCE_RECORD, Scope.PLATFORM, STATUS, NONE, "FINANCE_RECORD_POST"),
-        action("FINANCE_RECORD_VOIDED", TargetType.FINANCE_RECORD, Scope.PLATFORM, STATUS, NONE, "FINANCE_RECORD_VOID"),
+        new Action("FINANCE_RECORD_POSTED", TargetType.FINANCE_RECORD, Scope.PLATFORM, Set.of("FINANCE_RECORD_POST", "FINANCE_RECORD_POSTED"), null, STATUS, NONE),
+        new Action("FINANCE_RECORD_VOIDED", TargetType.FINANCE_RECORD, Scope.PLATFORM, Set.of("FINANCE_RECORD_VOID", "FINANCE_RECORD_VOIDED"), null, STATUS, NONE),
         // Ticket assignment and status changes (FE-20); replies, notes and classification are not shown
         action("TICKET_CREATED", TargetType.TICKET, Scope.FARM, STATUS, List.of("assignee"), "SUPPORT_CREATE"),
         action("TICKET_ASSIGNED", TargetType.TICKET, Scope.PLATFORM, STATUS, List.of("assignee"), "SUPPORT_CLAIM"),
