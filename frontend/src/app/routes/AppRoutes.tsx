@@ -134,7 +134,18 @@ export default function AppRoutes() {
       <Suspense fallback={<div className="p-6"><LoadingBlock /></div>}>
         <Routes>
         <Route path="/terms" element={<Legal kind="terms" signedIn />} />
+        <Route path="/dieu-khoan-su-dung" element={<Legal kind="terms" signedIn />} />
         <Route path="/data-policy" element={<Legal kind="policy" signedIn />} />
+        <Route path="/chinh-sach" element={<Legal kind="policy" signedIn />} />
+        <Route path="/dang-nhap" element={<Navigate to="/" replace />} />
+        <Route path="/dang-nhap-that-bai" element={<Navigate to="/" replace />} />
+        <Route path="/dang-ky" element={<Navigate to="/" replace />} />
+        <Route path="/xac-minh-email" element={<Navigate to="/" replace />} />
+        <Route path="/quen-mat-khau" element={<Navigate to="/" replace />} />
+        <Route path="/kiem-tra-email" element={<Navigate to="/" replace />} />
+        <Route path="/dat-lai-mat-khau" element={<Navigate to="/" replace />} />
+        <Route path="/reset-password" element={<Navigate to="/" replace />} />
+        <Route path="/resetpassword" element={<Navigate to="/" replace />} />
         <Route path="/" element={<HomeRedirect />} />
         {/* Google sends a first sign-in here; SessionProvider shows the terms on top, then this picks the real destination. */}
         <Route path="/chap-nhan-dieu-khoan" element={<HomeRedirect />} />

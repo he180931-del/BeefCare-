@@ -43,6 +43,17 @@ function daysBetween(from: string, to: string, until: string) {
   return days
 }
 
+export function formatLowFeedSummary(feeds: Pick<FeedStockRow, 'name' | 'status' | 'onHandKg'>[]): string {
+  const parts = feeds.map((feed) => (
+    feed.status === 'OUT_OF_STOCK'
+      ? `${feed.name} đã hết`
+      : `${feed.name} còn ${formatNumber(feed.onHandKg)} kg (< 1 ngày)`
+  ))
+  if (parts.length <= 1) return parts[0] ?? ''
+  if (parts.length === 2) return `${parts[0]} và ${parts[1]}`
+  return `${parts.slice(0, -1).join(', ')} và ${parts[parts.length - 1]}`
+}
+
 /** Whole kilograms from 10 kg up, one decimal below ("158 → 155 kg", "7,5 → 6 kg"). */
 const kgCell = (value: number) => formatNumber(value, value >= 10 ? 0 : 1)
 
@@ -246,7 +257,7 @@ export default function FeedFeedingPage() {
             <div className="flex flex-col gap-3">
               {lowFeeds.length > 0 && (
                 <Note tone="err">
-                  {lowFeeds.map((feed) => feed.status === 'OUT_OF_STOCK' ? `${feed.name} đã hết` : `${feed.name} còn ${formatNumber(feed.onHandKg)} kg (< 1 ngày)`).join(' và ')} – {draftReceipt ? `lưu phiếu nhập kho ${draftReceipt.code} hoặc ` : ''}nhập thêm trước cữ sáng mai.
+                  {formatLowFeedSummary(lowFeeds)} – {draftReceipt ? `lưu phiếu nhập kho ${draftReceipt.code} hoặc ` : ''}nhập thêm trước cữ sáng mai.
                 </Note>
               )}
               {canViewStock && lowFeeds.length > 0 && (

@@ -42,7 +42,7 @@ export default function HealthProfileTab({ cattleCode }: { cattleCode: string })
   const [allPrevious, setAllPrevious] = useState(false)
   const { now } = useHealthCaseCommands()
   const { data: profile, loading, error, refetch } = useHealthProfile(cattleCode, caseId, demo)
-  const { data: options } = useHealthFormOptions()
+  const { data: options } = useHealthFormOptions(canRecord)
 
   if (loading && !profile) return <LoadingBlock />
   if (error || !profile) return <ErrorBlock message={userFacingError(error, 'Không tải được dữ liệu sức khỏe.')} onRetry={refetch} />

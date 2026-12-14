@@ -100,9 +100,9 @@ function AccountsContent() {
         <EmptyBlock variant="panel" title="Không có bản ghi phù hợp với bộ lọc." action={<Button size="bento" onClick={clearFilters}>Xóa bộ lọc</Button>} />
       )}
       {list.data && list.error == null && rows.length > 0 && (
-        <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_396px]">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_372px]">
           <Card variant="panel">
-            <Table>
+            <Table narrow>
               <thead>
                 <tr>
                   <Th aria-sort={filters.dir === 'asc' ? 'ascending' : 'descending'}>
