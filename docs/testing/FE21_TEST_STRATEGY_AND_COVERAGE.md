@@ -247,7 +247,7 @@ Sau mỗi command, đối chiếu tối thiểu:
 
 | Nghiệp vụ | Bảng/readback |
 |---|---|
-| Tạo/sửa nháp | `manual_finance_record`, `manual_finance_history`, version |
+| Tạo/sửa nháp | `manual_finance_record`, `record_revision` (`source_type='ManualFinanceRecord'`, D97), `code_sequence` (`MANUAL_FINANCE`), version |
 | Bank source | `manual_finance_bank_claim`, `bank_transfer_evidence` |
 | Post/void/discard | record state/timestamps/actor, history, `audit_log`, claim |
 | Replacement | record mới và liên kết khoản gốc |

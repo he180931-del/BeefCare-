@@ -53,7 +53,7 @@ export default function ReproductionWorklistPage({ role }: { role?: Reproduction
   const go = (patch: Partial<WorklistFilters>) => setFilters((current) => ({ ...current, ...patch }))
 
   const title = 'Sinh sản'
-  if (loading && !rows) return <Layout title={title}><LoadingBlock /></Layout>
+  if (loading && !data) return <Layout title={title}><LoadingBlock /></Layout>
   if (error) return <Layout title={title}><ErrorBlock message={reproductionError(error, 'Không tải được danh sách sinh sản.')} onRetry={refetch} /></Layout>
 
   return (
@@ -109,7 +109,7 @@ export default function ReproductionWorklistPage({ role }: { role?: Reproduction
                 <option value="ALL">Giống: Tất cả</option>
                 {[...new Set(all.map((r) => r.breed))].sort().map((breed) => <option key={breed} value={breed}>Giống: {breed}</option>)}
               </Select>
-              <Select className="w-full sm:w-[210px]" aria-label="Lọc điều kiện phối" value={filters.eligibility} onChange={(event) => setFilter({ eligibility: event.target.value as WorklistFilters['eligibility'] })}>
+              <Select className="w-full sm:w-[240px]" aria-label="Lọc điều kiện phối" value={filters.eligibility} onChange={(event) => setFilter({ eligibility: event.target.value as WorklistFilters['eligibility'] })}>
                 <option value="ALL">Điều kiện phối: Tất cả</option><option value="MET">Điều kiện phối: Đạt</option><option value="NOT_MET">Điều kiện phối: Chưa đạt</option>
               </Select>
             </div>

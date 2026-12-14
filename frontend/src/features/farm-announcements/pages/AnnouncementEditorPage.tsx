@@ -40,6 +40,19 @@ export default function AnnouncementEditorPage() {
   })
 
   useEffect(() => {
+    if (draftParam == null) {
+      if (loaded.current !== null || draftId !== null) {
+        loaded.current = null
+        setDraftId(null)
+        setVersion(undefined)
+        setTitle('')
+        setBody('')
+        setAudience(EMPTY)
+        setErrors({})
+        setBanner('')
+      }
+      return
+    }
     const d = draft.data
     if (!d || loaded.current === d.id) return
     loaded.current = d.id
@@ -49,7 +62,7 @@ export default function AnnouncementEditorPage() {
     setAudience({ ...d.audience, namedOpen: d.audience.memberIds.length > 0 })
     setVersion(d.version)
     setDraftId(d.id)
-  }, [draft.data])
+  }, [draft.data, draftParam, draftId])
 
   const resolved = useMemo(
     () => (options.data ? resolveRecipients(options.data.members, audience, { id: -1, name: viewer.name, role: viewer.role, active: true }).recipients : []),

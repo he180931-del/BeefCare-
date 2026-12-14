@@ -36,11 +36,11 @@ export default function HistoryPage() {
         {!isMobileTechnician && <PageHeader title={TITLE} sub="Mặc định 3 tháng gần nhất" />}
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-full sm:w-[280px]"><SearchInput aria-label="Tìm mã hiển thị, số tai" placeholder="Tìm mã hiển thị, số tai" value={q} onChange={(e) => reset(setQ)(e.target.value)} /></div>
-          <FilterSelect aria-label="Vắc-xin" value={vaccineId} onChange={(e) => reset(setVaccine)(e.target.value)}>
+          <FilterSelect size="lg" aria-label="Vắc-xin" value={vaccineId} onChange={(e) => reset(setVaccine)(e.target.value)}>
             <option value="">Vắc-xin: Tất cả</option>
             {options.data?.vaccines.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
           </FilterSelect>
-          <FilterSelect aria-label="Nguồn" value={source} onChange={(e) => reset(setSource)(e.target.value)}>
+          <FilterSelect size="lg" aria-label="Nguồn" value={source} onChange={(e) => reset(setSource)(e.target.value)}>
             <option value="">Nguồn: Tất cả</option>
             <option value="ON_FARM">{SOURCE_LABEL.ON_FARM}</option>
             <option value="HISTORICAL">{SOURCE_LABEL.HISTORICAL}</option>

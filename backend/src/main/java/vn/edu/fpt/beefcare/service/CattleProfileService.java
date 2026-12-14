@@ -103,7 +103,7 @@ public class CattleProfileService {
         CattleQrTag tag=new CattleQrTag();tag.setFarm(ctx.farm());tag.setCattle(c);tag.setTagCode(code);tag.setStatus(QrTagStatus.ACTIVE);tag.setIssuedAt(clock.now());tag.setIssuedBy(ctx.user());tag.setNote(request.note());
         if(old!=null){old.setStatus(QrTagStatus.REPLACED);old.setClosedAt(clock.now());old.setReplacementReason(request.reason());em.flush();}
         em.persist(tag);if(old!=null)old.setReplacedByTag(tag);touch(c);
-        audit.log(ctx,"CATTLE_QR_ISSUE","Cattle",cattleId,Map.of("tagCode",code));outbox.enqueue(farmId,"CATTLE_QR_ISSUED","Cattle",cattleId,Map.of("cattleId",cattleId));em.flush();return tagDto(tag);
+        audit.log(ctx,"CATTLE_QR_ISSUE","Cattle",cattleId,Map.of("tagCode",code));em.flush();return tagDto(tag);
     }
     @Transactional(readOnly=true) public CattleDtos.Resolved resolve(Long farmId,String input){
         FarmContext ctx=access.require(farmId,FarmAction.VIEW_CATTLE);if(input==null||input.isBlank()||input.length()>500)throw DomainException.invalid("code");String code=input.trim();

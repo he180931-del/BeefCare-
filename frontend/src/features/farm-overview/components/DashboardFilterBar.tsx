@@ -50,9 +50,9 @@ export default function DashboardFilterBar({ filters, pens, onChange }: { filter
       {customOpen && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <label htmlFor="period-from">Từ</label>
-          <DateInput id="period-from" value={from} onChange={(v) => setRange(v, to)} className="w-[150px]" />
+          <DateInput compact id="period-from" value={from} onChange={(v) => setRange(v, to)} className="w-[140px]" />
           <label htmlFor="period-to">đến</label>
-          <DateInput id="period-to" value={to} onChange={(v) => setRange(from, v)} className="w-[150px]" />
+          <DateInput compact id="period-to" value={to} onChange={(v) => setRange(from, v)} className="w-[140px]" />
           {rangeError && <span role="alert" className="text-err-fg">{rangeError}</span>}
         </div>
       )}

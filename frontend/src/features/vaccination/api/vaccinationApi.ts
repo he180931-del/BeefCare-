@@ -11,7 +11,7 @@ import { lazyObject } from '../../../shared/lib/lazyObject'
 export function createVaccinationApi({ mode, farmId, transport, store, clock }: { mode: BackendMode; farmId: string | number | null; transport: BackendTransport; store: VaccinationDemoStore; clock?: () => Date }) {
   if (mode === 'backend') return createVaccinationBackend({ farmId, transport, clock })
   return {
-    async options() { return store.options() },
+    async options(_opts?: { includeMembers?: boolean }) { return store.options() },
     async listSchedules() { return store.listSchedules() },
     async listDoses(filters: DoseFilters = {}) { return store.listDoses(filters) },
     async getDose(id: number) { return store.getDose(id) },

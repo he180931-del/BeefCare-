@@ -106,14 +106,14 @@ export default function RemindersPage() {
 
         <form onSubmit={submit} className="flex flex-wrap items-center gap-3" role="search">
           <SearchInput aria-label="Tìm nhắc việc" placeholder="Tìm theo mã bò hoặc nội dung" value={draft.query} onChange={(e) => setDraft({ ...draft, query: e.target.value })} className="w-full sm:w-[352px]" />
-          <FilterSelect aria-label="Thời gian" value={draft.range} onChange={(e) => setDraft({ ...draft, range: e.target.value as DateRange })}>
+          <FilterSelect size="lg" aria-label="Thời gian" value={draft.range} onChange={(e) => setDraft({ ...draft, range: e.target.value as DateRange })}>
             {RANGES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </FilterSelect>
-          <FilterSelect aria-label="Loại nhắc việc" value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value as ReminderType | '' })}>
+          <FilterSelect size="lg" aria-label="Loại nhắc việc" value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value as ReminderType | '' })}>
             <option value="">Loại nhắc việc</option>
             {typeOptionsFor(role).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
           </FilterSelect>
-          <FilterSelect aria-label="Chuồng / nhóm" value={draft.pen} onChange={(e) => setDraft({ ...draft, pen: e.target.value })}>
+          <FilterSelect size="lg" aria-label="Chuồng / nhóm" value={draft.pen} onChange={(e) => setDraft({ ...draft, pen: e.target.value })}>
             <option value="">Chuồng / nhóm</option>
             {pens.map((p) => <option key={p} value={p}>{`Chuồng ${p}`}</option>)}
           </FilterSelect>

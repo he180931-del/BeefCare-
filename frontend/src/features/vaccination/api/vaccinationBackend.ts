@@ -151,8 +151,13 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
   const targetCountOf = (view: ScheduleView) => new Set(view.doses.filter((d) => d.status !== 'CANCELLED').map((d) => d.cattleCode)).size
 
   const api = {
-    async options(): Promise<VaccinationOptions> {
-      const [catalogue, people, pensList] = await Promise.all([vaccines(), members(), pens()])
+    async options(opts?: { includeMembers?: boolean }): Promise<VaccinationOptions> {
+      const includeMembers = opts?.includeMembers ?? true
+      const [catalogue, people, pensList] = await Promise.all([
+        vaccines(),
+        includeMembers ? members() : Promise.resolve([]),
+        pens(),
+      ])
       return {
         vaccines: catalogue.filter((v) => v.active),
         members: people,

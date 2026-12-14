@@ -79,6 +79,18 @@ describe('farm screens without an entered farm (UC-FE02-02)', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/chon-trai')
   })
 
+  it.each(['/dang-nhap', '/dang-ky', '/quen-mat-khau', '/dat-lai-mat-khau'])('redirects signed-in visits on guest route %s away from Placeholder', async (path) => {
+    render(<MemoryRouter initialEntries={[path]}><App /><Where /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: 'Chọn trang trại' })).toBeInTheDocument()
+    expect(screen.getByTestId('where')).toHaveTextContent('/chon-trai')
+    expect(screen.queryByText('Màn hình này đang được phát triển.')).not.toBeInTheDocument()
+  })
+
+  it.each([['/dieu-khoan-su-dung', 'Điều khoản sử dụng'], ['/chinh-sach', 'Chính sách dữ liệu']])('renders signed-in Vietnamese legal alias %s', async (path, heading) => {
+    render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+  })
+
   it('keeps the password modal parameters after Google returns through the retired account route', async () => {
     render(<MemoryRouter initialEntries={['/tai-khoan?m=doi-mat-khau&googleReauthenticated=true']}><App /><Where /></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: 'Chọn trang trại' })).toBeInTheDocument()

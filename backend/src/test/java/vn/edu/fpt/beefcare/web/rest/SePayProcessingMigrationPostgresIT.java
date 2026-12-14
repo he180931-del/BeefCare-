@@ -32,7 +32,14 @@ class SePayProcessingMigrationPostgresIT {
         try (var source = getClass().getClassLoader().getResourceAsStream("config/liquibase/master.xml")) {
             String master = new String(java.util.Objects.requireNonNull(source).readAllBytes(), StandardCharsets.UTF_8);
             assertThat(master).contains(migration, widths);
-            Files.writeString(before, master.lines().filter(line -> !line.contains(migration) && !line.contains(widths)).collect(Collectors.joining("\n")));
+            // The D97 consolidation migration is newer than the UC8 upgrade under test and indexes bank_evidence_job.
+            // Keep it out of the synthetic pre-UC8 schema so this test isolates the UC8 durable processing upgrade.
+            Files.writeString(
+                before,
+                master.lines()
+                    .filter(line -> !line.contains(migration) && !line.contains(widths) && !line.contains("20261213000200_consolidate_phase2_tables.xml"))
+                    .collect(Collectors.joining("\n"))
+            );
         }
         String schema = "uc8_upgrade_" + UUID.randomUUID().toString().replace("-", "");
         try (var c = DriverManager.getConnection(container.getJdbcUrl(), container.getUsername(), container.getPassword());

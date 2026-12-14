@@ -12,10 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.fpt.beefcare.domain.Farm;
 import vn.edu.fpt.beefcare.domain.FarmParameterVersion;
-import vn.edu.fpt.beefcare.domain.ReminderParameter;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
 
-/** Immutable farm parameter snapshots (UC-FE18-17, GBR-68) with a compatibility projection for legacy reminders. */
+/** Immutable farm parameter snapshots (UC-FE18-17, GBR-68). */
 @Service
 public class FarmParameterCommandService {
     private static final Map<String, int[]> RANGES = Map.ofEntries(
@@ -86,12 +85,6 @@ public class FarmParameterCommandService {
         FarmParameterVersion snapshot = new FarmParameterVersion(); snapshot.setFarm(farm); snapshot.setVersionNo(versionNo);
         snapshot.setGestationLengthDays(gestation); snapshot.setParameterValues(JsonSupport.toJson(values)); snapshot.setEffectiveFrom(effectiveFrom);
         snapshot.setSourceNote(req.sourceNote().trim()); snapshot.setChangedBy(ctx.user()); snapshot.setCreatedAt(clock.now()); em.persist(snapshot);
-        if (!effectiveFrom.isAfter(clock.today())) {
-            for (var entry : values.entrySet()) {
-                ReminderParameter legacy = new ReminderParameter(); legacy.setFarm(farm); legacy.setParameterType(entry.getKey());
-                legacy.setParamValue(String.valueOf(entry.getValue())); legacy.setVersionNo(versionNo); legacy.setEffectiveFrom(effectiveFrom); em.persist(legacy);
-            }
-        }
         em.flush();
         audit.log(ctx, "FARM_PARAMETER_VERSION", "FarmParameterVersion", snapshot.getId(), Map.of("versionNo", versionNo, "effectiveFrom", effectiveFrom, "sourceNote", req.sourceNote().trim()));
         // R-18-11: effective now -> JOB-01 recomputes future reminders at once; a later date is applied by the daily job.

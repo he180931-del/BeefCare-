@@ -20,6 +20,10 @@ final class ScenarioAccountSeed {
     static final String OWNER_EMAIL = "nguyenvanhung@gmail.com";
     /** Platform Manager who publishes the plan prices. */
     static final String PM_EMAIL = "dothanhson@gmail.com";
+    /** System Administrator who owns platform account moderation. */
+    static final String SA_EMAIL = "ngoquanghuy@gmail.com";
+    /** Realistic suspended account for testing 403 login block and SA restore flow (UC-FE03-08). */
+    static final String SUSPENDED_EMAIL = "dangminhtuan@gmail.com";
 
     /** {@code farmRole} is the role in the demo farm; {@code ownsFarm} marks the Owners (Owner registration completed). */
     record Person(String email, String fullName, String phone, String farmRole, String platformRole, boolean ownsFarm) {}
@@ -55,7 +59,29 @@ final class ScenarioAccountSeed {
             AppUser account = account(person, hash, at);
             if (person.platformRole() != null) staff(account, person.platformRole());
         }
+        ensureSuspendedAccount(hash, at);
         em.flush();
+    }
+
+    private void ensureSuspendedAccount(String hash, Instant at) {
+        AppUser existing = find(SUSPENDED_EMAIL);
+        if (existing != null) return;
+        Instant createdAt = at.minus(java.time.Duration.ofDays(45));
+        Instant suspendedAt = at.minus(java.time.Duration.ofDays(12));
+        AppUser account = account(new Person(SUSPENDED_EMAIL, "Đặng Minh Tuấn", "0974152863", null, null, false), hash, createdAt);
+        account.setAccountStatus("SUSPENDED");
+        em.flush();
+        AppUser sa = find(SA_EMAIL);
+        if (sa != null) {
+            em.persist(new AppUserStatusChange(
+                account,
+                "SUSPEND",
+                "ACTIVE",
+                "Tạm khóa tài khoản để kiểm tra cảnh báo đăng nhập bất thường từ thiết bị lạ",
+                sa,
+                suspendedAt
+            ));
+        }
     }
 
     /** Adds the Manager and Technician memberships of the demo farm (the Owner membership is created with the farm). */

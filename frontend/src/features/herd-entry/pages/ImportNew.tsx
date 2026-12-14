@@ -5,7 +5,7 @@ import { AttachmentList, Modal, ModalButton, ModalFooter, Badge, Button, Card, C
 import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { PURPOSES } from '../constants/entryOptions'
 import { ageOf, blankCow } from '../domain/entryCow'
-import { lineAmount } from '../domain/entryTotals'
+import { lineAmount, receivingPenAfter } from '../domain/entryTotals'
 import { useEntryEditor } from '../hooks/useEntryEditor'
 import { useEntryDraftWorkflow } from '../hooks/useEntryDraftWorkflow'
 import { useEntryAttachments } from '../hooks/useEntryAttachments'
@@ -155,7 +155,9 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
   const source = sellers.find((s) => s.id === sourceId) ?? { id: '', name: '', phone: '', area: '' }
   const { cattleAmount: cowsMoney, totalWeight, total, debt, estimatedCount } = purchase
 
-  const { picked, weight: calfWeight, estimatedCount: calfEstimated, after: calfAfter, over: calfOver } = calvesSummary
+  const { picked, weight: calfWeight, estimatedCount: calfEstimated, over: calfOver } = calvesSummary
+  const calfPensAfter = receivingPenAfter(importBarns, picked)
+  const calfOverflow = calfPensAfter.filter((pen) => pen.after > pen.capacity)
   const n = isBuy ? cows.length : picked.length
   const missingWeightLines = isBuy ? missingKgWeightLines(cows, pricing) : []
   const changePricing = (next: string) => {
@@ -266,7 +268,18 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
     const saveId = persistedRecordId ?? draftRow?.id ?? (entryExcelBackendEnabled ? undefined : recordId)
     const saveCommand = status === 'Đã nhập' ? postEntry : saveDraft
     record.backendId = snapshotRecord?.backendId
-    const saved = await saveCommand({ id: saveId, expectedVersion: snapshotRecord?.version, record, cattleRows: entryExcelBackendEnabled || status === 'Đã nhập' ? inputs : [], documents, attempt: formAttempt })
+    let saved: HerdEntry
+    try {
+      saved = await saveCommand({ id: saveId, expectedVersion: snapshotRecord?.version, record, cattleRows: entryExcelBackendEnabled || status === 'Đã nhập' ? inputs : [], documents, attempt: formAttempt })
+    } catch (failure) {
+      const persistedDraft = failure && typeof failure === 'object' && 'persistedDraft' in failure ? (failure as { persistedDraft?: HerdEntry }).persistedDraft : undefined
+      if (persistedDraft) {
+        setSnapshotRecord(persistedDraft)
+        setPersistedRecordId(persistedDraft.id)
+        if (persistedDraft.detail?.docs) setStoredDocuments(persistedDraft.detail.docs)
+      }
+      throw failure
+    }
     setSnapshotRecord(saved)
     setPriceResetNotice(false)
     setPersistedRecordId(saved.id)
@@ -464,24 +477,24 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
               <Card variant="panel" title="2. Chọn bê chờ xác nhận" sub={`${picked.length} / ${calves.length} bê được chọn`}>
                 {deathNotice && <Note tone="ok">{deathNotice}</Note>}
                 {calves.length === 0 && <Note>Chưa có bê chờ xác nhận. Hãy ghi kết quả lần đẻ tại Sinh sản rồi quay lại chọn bê.</Note>}
-                <Table scroll>
+                <Table stack={false}>
                   <thead>
                     <tr>
                       <Th className={`${TH} w-[20px]`} />
-                      <Th className={`${TH} w-[90px]`}>Bê · thẻ tai</Th>
-                      <Th className={`${TH} w-[170px]`}>Mẹ</Th>
-                      <Th className={`${TH} w-[210px]`}>Bố / nguồn tinh</Th>
-                      <Th className={`${TH} w-[78px]`}>Ngày sinh</Th>
-                      <Th className={`${TH} w-[56px]`}>Giới tính</Th>
-                      <Th className={`${TH} w-[72px]`}>Cân sơ sinh</Th>
-                      <Th className={`${TH} w-[110px]`}>Chuồng nhận</Th>
-                      <Th className={`${TH} w-[92px]`}>Mục đích nuôi</Th>
+                      <Th className={TH}>Bê · thẻ tai</Th>
+                      <Th className={TH}>Mẹ</Th>
+                      <Th className={TH}>Bố / nguồn tinh</Th>
+                      <Th className={TH}>Ngày sinh</Th>
+                      <Th className={TH}>Giới tính</Th>
+                      <Th className={TH}>Cân sơ sinh</Th>
+                      <Th className={TH}>Chuồng nhận</Th>
+                      <Th className={TH}>Mục đích nuôi</Th>
                       <Th className={TH} />
                     </tr>
                   </thead>
                   <tbody>
                     {calves.map((c, i) => (
-                      <tr key={`${c.tag}-${c.mother}`}>
+                      <tr key={c.calfOutcomeId != null ? `calf-${c.calfOutcomeId}` : `${c.tag}-${c.mother}-${i}`}>
                         <Td className={TH}>
                           <Checkbox
                             checked={c.picked}
@@ -490,12 +503,12 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                           />
                         </Td>
                         <Td className={TH}><span className="whitespace-nowrap">{c.tag || 'Chưa gắn thẻ'}</span><br />{c.name}</Td>
-                        <Td className={TH}><span className="whitespace-nowrap">{c.mother || 'Không rõ'}</span></Td>
-                        <Td className={TH}><span className="whitespace-nowrap">{c.sireSource === 'AI' || c.semenBatch
-                          ? `TTNT · ${c.semenBatch || c.externalSireName || c.father || 'Không rõ'}` : c.father || 'Không rõ'}</span></Td>
+                        <Td className={TH}>{c.mother || 'Không rõ'}</Td>
+                        <Td className={TH}>{c.sireSource === 'AI' || c.semenBatch
+                          ? `TTNT · ${c.semenBatch || c.externalSireName || c.father || 'Không rõ'}` : c.father || 'Không rõ'}</Td>
                         <Td className={`${TH} whitespace-nowrap`}>{dmy(c.born)}</Td>
                         <Td className={TH}>{c.sex}</Td>
-                        <Td className={`${TH} whitespace-nowrap`}>{`${money(c.weight)} kg${c.estimated ? ' UT' : ''}`}</Td>
+                        <Td className={`${TH} whitespace-nowrap`}>{c.weight > 0 ? `${money(c.weight)} kg${c.estimated ? ' UT' : ''}` : 'Chưa cân'}</Td>
                         <Td className={TH}>
                           {c.picked ? <GhostSelect value={c.barn} onChange={(barn) => patchCalf(i, { barn })} options={calfBarnOptions} /> : '—'}
                         </Td>
@@ -510,7 +523,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                         </Td>
                         <Td className={TH}>
                           {c.calfOutcomeId != null && (
-                            <button type="button" aria-label="Đánh dấu chết trước đăng ký" className="min-w-[120px] cursor-pointer border-0 bg-transparent p-1 text-left text-[11px] font-semibold text-err-fg [overflow-wrap:normal] hover:underline" onClick={() => setDeathCalf(c)}>
+                            <button type="button" aria-label="Đánh dấu chết trước đăng ký" className="max-w-[100px] cursor-pointer border-0 bg-transparent p-1 text-left text-[11px] font-semibold leading-tight text-err-fg hover:underline" onClick={() => setDeathCalf(c)}>
                               Đánh dấu chết trước đăng ký
                             </button>
                           )}
@@ -578,13 +591,18 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                   </KV>
                 ) : (
                   <>
-                    <KV k="Chuồng nhận">{picked.length ? `${calfBarn.name} (${calfBarn.count}/${calfBarn.capacity} → ${calfAfter}/${calfBarn.capacity})` : '—'}</KV>
+                    <KV k="Chuồng nhận">
+                      <span className="text-xs font-semibold">
+                        {calfPensAfter.length ? calfPensAfter.map((b) => `${barnLabel(b)} (${b.count}/${b.capacity} → ${b.after}/${b.capacity})`).join(' · ') : '—'}
+                      </span>
+                    </KV>
                     <KV k="Giai đoạn sinh trưởng">Bê theo mẹ</KV>
                   </>
                 )}
               </div>
               {!isBuy && <Note>Phiếu bê sinh tại trại không có giá và thanh toán.</Note>}
-              {!isBuy && calfOver && <Note tone="err">{`Chuồng ${calfBarn.code} không thể nhận thêm (${calfAfter}/${calfBarn.capacity}).`}</Note>}
+              {!isBuy && calfOverflow.map((b) => <Note tone="err" key={b.code}>{`Chuồng ${b.code} không thể nhận thêm (${b.after}/${b.capacity}).`}</Note>)}
+              {!isBuy && calfOver && calfOverflow.length === 0 && <Note tone="err">Một số chuồng nhận đã chọn không khả dụng hoặc vượt sức chứa.</Note>}
               {isBuy && estimatedCount > 0 && <Note tone="err">{`Cân nặng ${estimatedCount} con sẽ được lưu là ƯỚC TÍNH.`}</Note>}
               {missingWeightLines.length > 0 && <Note tone="err">{`Con ${missingWeightLines.slice(0, 5).map((line) => `#${line}`).join(', ')}${missingWeightLines.length > 5 ? ` và ${missingWeightLines.length - 5} con khác` : ''} chưa có cân. Bạn vẫn lưu nháp được, nhưng cần nhập cân trước khi ghi sổ.`}</Note>}
               {isBuy && priceResetNotice && <Note tone="err">{`Đã đổi cách tính giá sang ${pricing === 'con' ? 'Theo con' : 'Theo kg'}. Đơn giá các dòng đã được đặt về 0, vui lòng nhập lại.`}</Note>}
@@ -604,7 +622,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                 : [
                   'Bê đang Chờ xác nhận, chưa được đăng ký',
                   'Thẻ tai không trùng trong trại',
-                  calfOver ? 'Sức chứa chuồng chưa đủ' : `Chuồng ${calfBarn.code} đủ chỗ cho ${picked.length} con`,
+                  calfOver ? 'Sức chứa chuồng chưa đủ' : `Sức chứa chuồng đủ cho ${picked.length} con`,
                   'Bò mẹ đang ACTIVE trong trại',
                 ]
               ).map((t) => {
@@ -678,10 +696,8 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
             onSave: (nextFreight, payment) => {
               setFreight(nextFreight)
               setPaid(payment.amount)
-              if (payment.amount > 0) {
-                setMethod(payment.method)
-                setDue(payment.date)
-              }
+              if (payment.amount > 0) setMethod(payment.method)
+              if (payment.amount >= cowsMoney + nextFreight) setDue('')
               setPaymentModalOpen(false)
               setValidationError(null)
             },

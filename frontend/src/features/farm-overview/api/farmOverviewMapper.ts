@@ -64,15 +64,22 @@ function sourceIdMatchesTarget(rule: string, sourceType: string | null, sourceId
     return target.id !== null && (directEntry || weighingEntry)
   }
   if (target.type === 'DEATH_VOUCHER') return rule === 'REM-12' && sourceType?.toLowerCase() === 'herdexitvoucher' && lastNumericSourcePart(sourceId) === target.id
-  if (target.type === 'FEEDING_LOG') return rule === 'REM-11' && sourceType?.toUpperCase() === 'PEN' && parts.length === 8 && parts[0] === 'PEN' && parts[2] === 'RATION' && parts[4] === 'DAY' && parts[6] === 'SESSION' && positiveSourcePart(parts[1]) === target.penId && parts[5] === target.date && positiveSourcePart(parts[7]) === target.sessionNo
+  if (target.type === 'FEEDING_LOG') {
+    if (rule !== 'REM-11') return false
+    const kind = sourceType?.toUpperCase()
+    if (kind === 'FEED_RATION') return target.id !== null && sourceId === `RATION:${target.id}`
+    return kind === 'PEN' && parts.length === 8 && parts[0] === 'PEN' && parts[2] === 'RATION' && parts[4] === 'DAY' && parts[6] === 'SESSION' && positiveSourcePart(parts[1]) === target.penId && parts[5] === target.date && positiveSourcePart(parts[7]) === target.sessionNo
+  }
   return false
 }
 
 function reminderSourceAction(rule: string, sourceType: string | null, sourceId: string | null, target: ReminderTarget | null, cattleId: number | null, role: ViewerRole): { to: string | null; openLabel: string | null } {
   if (!target || target.cattleId !== null && cattleId !== null && target.cattleId !== cattleId) return { to: null, openLabel: null }
-  if ((role === 'OWNER' || role === 'MANAGER') && target.type === 'HERD_ENTRY' && sourceIdMatchesTarget(rule, sourceType, sourceId, target) && target.id !== null) return { to: `/herd-entry/${target.id}`, openLabel: 'Xem phiếu nhập' }
+  if ((role === 'OWNER' || role === 'MANAGER') && target.type === 'HERD_ENTRY' && sourceIdMatchesTarget(rule, sourceType, sourceId, target) && target.id !== null) {
+    return { to: target.code ? `/herd-entry/${encodeURIComponent(target.code)}` : `/herd-entry/${target.id}`, openLabel: 'Xem phiếu nhập' }
+  }
   if ((role === 'OWNER' || role === 'MANAGER') && target.type === 'DEATH_VOUCHER' && sourceIdMatchesTarget(rule, sourceType, sourceId, target) && target.id !== null && target.code) return { to: `/herd-exit/${encodeURIComponent(target.code)}`, openLabel: 'Xem phiếu' }
-  if (target.type === 'FEEDING_LOG' && sourceIdMatchesTarget(rule, sourceType, sourceId, target) && target.penId !== null && target.date && target.sessionNo !== null && target.code) {
+  if (target.type === 'FEEDING_LOG' && sourceIdMatchesTarget(rule, sourceType, sourceId, target) && target.penId !== null && target.date && target.code && (target.sessionNo !== null || sourceType?.toUpperCase() === 'FEED_RATION')) {
     const query = new URLSearchParams({ date: target.date }); if (role === 'TECHNICIAN') query.set('readOnly', '1')
     return { to: `/thuc-an/nhat-ky?${query.toString()}`, openLabel: 'Mở nhật ký cho ăn' }
   }

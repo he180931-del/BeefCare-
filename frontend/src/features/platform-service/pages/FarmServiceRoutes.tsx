@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { activateTableRow, activateTableRowByKey, Button, Card, EmptyBlock, ErrorBlock, FilterSelect, Icon, interactiveRowClass, LoadingBlock, Metric, Note, PageHeader, Pagination, SearchInput, Table, Td, Th } from '../../../shared/ui'
@@ -28,16 +28,23 @@ const TILES: Array<{ status: ServiceStatus | ''; label: string; value: (t: FarmT
 /** SCR-12 (UC-FE02-04): tổng quan dịch vụ các trại cho PM; không có dữ liệu bò hay chăm sóc (GBR-11). */
 export default function FarmServiceRoutes() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const urlQ = searchParams.get('q') ?? ''
   const canAct = usePmAccess()
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(urlQ)
   const [status, setStatus] = useState<ServiceStatus | ''>('')
   const [sort, setSort] = useState<FarmSort>('name')
   // Table III-1: 20 rows a page; a new search, filter or sort starts again at the first page.
   const [page, setPage] = useState(0)
+  useEffect(() => {
+    setQ(urlQ)
+    setPage(0)
+  }, [urlQ])
   const [tick, setTick] = useState(0)
   const [targetId, setTargetId] = useState<number | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
   const [m, openModal, closeModal] = useModalParam()
   const { listFarms } = useFarmServiceCommands()
   const filters = useMemo(() => ({ q, status, sort, page, size: PAGE_SIZE }), [q, status, sort, page])
@@ -54,7 +61,7 @@ export default function FarmServiceRoutes() {
 
   const { items, tiles, total } = data
   const mode = m === 'restore' ? 'restore' : m === 'suspend' ? 'suspend' : null
-  const target = mode ? items.find((f) => f.farmId === targetId) ?? items.find((f) => f.suspended === (mode === 'restore')) : undefined
+  const target = mode && targetId != null ? items.find((f) => f.farmId === targetId) : undefined
   const toggleSort = (field: SortField) => { setSort((current) => (current === field ? `-${field}` : field) as FarmSort); setPage(0) }
   const ariaSort = (field: SortField) => (sort === field ? 'ascending' : sort === `-${field}` ? 'descending' : 'none')
   const arrow = (field: SortField) => (sort === field ? '↑' : sort === `-${field}` ? '↓' : '')
@@ -68,6 +75,8 @@ export default function FarmServiceRoutes() {
 
   // The export holds every farm matching the search and filter, not only the page on screen: read pages of 100.
   const exportList = async () => {
+    if (exporting) return
+    setExporting(true)
     setExportError(null)
     const rows: FarmOverview[] = []
     try {
@@ -76,17 +85,18 @@ export default function FarmServiceRoutes() {
         rows.push(...result.items)
         if (result.items.length === 0 || rows.length >= result.total) break
       }
+      downloadCsv('dich-vu-trang-trai.csv', [['Trang trại', 'Chủ trại', 'Email', 'Dịch vụ', 'Hết kỳ', 'Tạm ngưng', 'Quy mô'], ...rows.map((f) => [f.farmName, f.ownerName, f.ownerEmail, STATUS_LABEL[f.serviceStatus], fmtDate(f.coverageEnd), f.suspended ? `Có · từ ${fmtDate(f.suspendedSince)}` : 'Không', `${f.herdSize} con`])])
     } catch (failure) {
       setExportError(userFacingError(failure, 'Không xuất được danh sách trại. Vui lòng thử lại.'))
-      return
+    } finally {
+      setExporting(false)
     }
-    downloadCsv('dich-vu-trang-trai.csv', [['Trang trại', 'Chủ trại', 'Email', 'Dịch vụ', 'Hết kỳ', 'Tạm ngưng', 'Quy mô'], ...rows.map((f) => [f.farmName, f.ownerName, f.ownerEmail, STATUS_LABEL[f.serviceStatus], fmtDate(f.coverageEnd), f.suspended ? `Có · từ ${fmtDate(f.suspendedSince)}` : 'Không', `${f.herdSize} con`])])
   }
 
   return (
     <Layout title={TITLE}>
       <PageHeader title={TITLE} sub="Tổng quan trạng thái dịch vụ của các trại – PM không truy cập dữ liệu chăm sóc bò của trại">
-        <Button onClick={() => void exportList()}><Icon name="table-export" size={16} />Xuất danh sách</Button>
+        <Button disabled={exporting} onClick={() => void exportList()}><Icon name="table-export" size={16} />{exporting ? 'Đang xuất…' : 'Xuất danh sách'}</Button>
       </PageHeader>
       {message ? <Note tone="ok">{message}</Note> : null}
       {exportError ? <Note tone="err">{exportError}</Note> : null}

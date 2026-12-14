@@ -110,7 +110,7 @@ export default function FeedStockPage() {
         {routeMessage && <Note tone="ok">{routeMessage}</Note>}
 
         <section role="tabpanel" aria-label="Tồn kho thức ăn" className="flex flex-col gap-4">
-          <FeedStockSummary rows={stockQuery.data} headCount={sideQuery?.headCount} />
+          <FeedStockSummary rows={stockQuery.data} headCount={sideQuery?.headCount} loading={stockQuery.loading && !stockQuery.data} />
 
           {!stockQuery.loading && !errorMessage && lowRows.length > 0 && (
             <aside role="alert" aria-label="Cảnh báo tồn kho thấp" className="rounded-2xl border border-warn-bg bg-warn-bg/35 p-4 text-sm text-ink">
@@ -159,7 +159,7 @@ export default function FeedStockPage() {
               aria-label="Nhóm thức ăn"
               value={group}
               onChange={(event) => setGroup(event.target.value as FeedGroup | 'ALL')}
-              className="sm:w-[170px]"
+              className="sm:w-[195px]"
             >
               <option value="ALL">Nhóm: Tất cả</option>
               {groups.map((item) => (
@@ -172,7 +172,7 @@ export default function FeedStockPage() {
               aria-label="Trạng thái tồn kho"
               value={status}
               onChange={(event) => setStatus(event.target.value as FeedStockStatus | 'ALL')}
-              className="sm:w-[170px]"
+              className="sm:w-[195px]"
             >
               <option value="ALL">Trạng thái: Tất cả</option>
               {Object.entries(STATUS_LABELS).map(([value, label]) => (

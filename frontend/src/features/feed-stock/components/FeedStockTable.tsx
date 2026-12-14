@@ -45,7 +45,7 @@ export default function FeedStockTable({ rows, onView }: { rows: readonly FeedSt
           return (
             <tr key={row.feedItemId}>
               <Td className="whitespace-nowrap font-medium">{row.code}</Td>
-              <Td className="min-w-[130px]">
+              <Td className="min-w-[105px]">
                 <div className="font-medium">{row.name}</div>
                 <div className="text-[11px] text-muted">{feedGroupLabel(row.group)}</div>
               </Td>
@@ -56,7 +56,7 @@ export default function FeedStockTable({ rows, onView }: { rows: readonly FeedSt
               <Td className="whitespace-nowrap">{row.minimumStockKg === null ? '—' : formatKg(row.minimumStockKg)}</Td>
               <Td className="whitespace-nowrap">{hasUnavailableConsumption(row) ? '—' : formatKg(row.averageDailyUseKg)}</Td>
               <Td className="whitespace-nowrap">{formatDaysOfCover(row.daysOfCover)}</Td>
-              <Td className="min-w-[110px]">
+              <Td className="min-w-[92px]">
                 {row.nearestLotExpiryDate
                   ? <><div className="font-medium">{row.nearestLotNumber ?? 'Lô gần hạn'}</div><div className="text-[11px] leading-snug text-muted">Hạn trên phiếu đã ghi: {formatDate(row.nearestLotExpiryDate)}</div></>
                   : '—'}

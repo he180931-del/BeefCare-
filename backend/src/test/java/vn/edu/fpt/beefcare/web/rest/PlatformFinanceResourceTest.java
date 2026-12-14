@@ -25,8 +25,9 @@ import vn.edu.fpt.beefcare.domain.PlatformStaffAccess;
 import vn.edu.fpt.beefcare.domain.User;
 import vn.edu.fpt.beefcare.domain.enumeration.PlatformRole;
 import vn.edu.fpt.beefcare.repository.CashReportSnapshotRepository;
-import vn.edu.fpt.beefcare.repository.ManualFinanceHistoryRepository;
 import vn.edu.fpt.beefcare.repository.ManualFinanceRecordRepository;
+import vn.edu.fpt.beefcare.repository.RecordRevisionRepository;
+import vn.edu.fpt.beefcare.service.PlatformFinanceService;
 import vn.edu.fpt.beefcare.service.PlatformFinanceService.CreateRecord;
 import vn.edu.fpt.beefcare.service.PlatformFinanceService.RecordFields;
 import vn.edu.fpt.beefcare.service.PlatformFinanceService.ReportRequest;
@@ -40,7 +41,7 @@ class PlatformFinanceResourceTest extends DomainTestSupport {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired ManualFinanceRecordRepository records;
-    @Autowired ManualFinanceHistoryRepository history;
+    @Autowired RecordRevisionRepository history;
     @Autowired CashReportSnapshotRepository snapshots;
 
     private AppUser staff(PlatformRole role) {
@@ -89,7 +90,7 @@ class PlatformFinanceResourceTest extends DomainTestSupport {
                 .contentType(MediaType.APPLICATION_JSON).content(json(create)))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(recordId));
         assertThat(records.count()).isEqualTo(1);
-        assertThat(history.findAllByRecord_IdOrderByChangedAtAscIdAsc(recordId)).hasSize(1);
+        assertThat(history.findAllBySourceTypeAndSourceIdOrderByChangedAtAscIdAsc(PlatformFinanceService.HISTORY_SOURCE_TYPE, recordId)).hasSize(1);
 
         String postedBody = mvc.perform(post("/api/platform/finance/records/{id}/post", recordId)
                 .with(as(pm)).with(csrf())
@@ -123,7 +124,7 @@ class PlatformFinanceResourceTest extends DomainTestSupport {
             .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("VOID"));
 
         assertThat(records.findById(recordId).orElseThrow().getState()).isEqualTo("VOID");
-        assertThat(history.findAllByRecord_IdOrderByChangedAtAscIdAsc(recordId))
+        assertThat(history.findAllBySourceTypeAndSourceIdOrderByChangedAtAscIdAsc(PlatformFinanceService.HISTORY_SOURCE_TYPE, recordId))
             .extracting(item -> item.getAction()).containsExactly("CREATE", "POST", "VOID");
         assertThat(snapshots.findById(reportId).orElseThrow().getDetailsJson())
             .contains("\"amount\":125000", "\"sourceVersion\":");

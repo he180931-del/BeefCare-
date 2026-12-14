@@ -103,7 +103,7 @@ Copy-Item target\beefcare-openapi.json ..\docs\api\openapi.json
 ```
 
 - Surefire bỏ `*IT*`/`*IntTest*` khi chạy `test`; Failsafe chạy chúng ở `verify`. Chọn tường minh lớp liên quan và đọc báo cáo trong `target/surefire-reports` (và `target/failsafe-reports` khi dùng Failsafe).
-- `@ServiceIntegrationTest` + `testh2` dùng H2. `@IntegrationTest` dùng Testcontainers, trong đó có nhiều test CRUD legacy đang khóa: không coi lỗi của route đã khóa là bug nghiệp vụ, cũng không tự bỏ cả nhóm để báo xanh.
+- `@ServiceIntegrationTest` + `testh2` dùng H2. `@IntegrationTest` dùng Testcontainers (35 JHipster CRUD `*Resource` bị khóa bởi `denyAll()` cùng `*ResourceIT` tương ứng đã được gỡ bỏ theo đợt dọn D97; mặc định `/api/**` vẫn khóa `denyAll()`).
 - Migration: kiểm DB mới và đường nâng cấp từ schema trước đó trên DB kiểm thử riêng. Smoke DB mới không chứng minh upgrade giữ dữ liệu.
 
 ## Cập nhật contract API
@@ -115,8 +115,8 @@ Copy-Item target\beefcare-openapi.json ..\docs\api\openapi.json
 
 - Giữ scope 4 người: BE1 account/platform/subscription/finance; BE2 đàn/chuồng/entry/exit/timeline/giống/mục đích; BE3 care/growth/reproduction/vaccine/thuốc/tham số; BE4 feed/reminder/dashboard/report/support. Payment phiếu thức ăn thuộc BE4, shared voucher-payment phối hợp BE2. Các route shared có thể cần cả hai chủ scope.
 - Giữ session cookie + CSRF, guard quyền/tenant/service, durable key/version; không mở generated entity CRUD để lách command. Giữ Long/bigint, lịch sử/revision, audit và giao dịch.
-- D04: không triển khai FEFO; lô chỉ để cảnh báo hạn dùng. Bảng scaffold cũ không phải nguồn tồn.
+- D04 / D97: không triển khai FEFO; lô chỉ để cảnh báo hạn dùng. Hai bảng cũ `feed_inventory_lot`/`feed_lot_allocation` cùng `manager_permission`/`reminder_parameter` đã được drop bằng migration `20261213000100_drop_unused_phase1_tables.xml` (giữ nguyên changelog cũ).
 - Không reset DB nhóm, sửa checksum migration đã áp dụng, commit secret hoặc đổi provider LIVE chỉ để test.
 - `@IntegrationTest`/Testcontainers, compose root (`compose.backend.yml`), `src/main/docker/postgresql.yml` và `config/DatabaseTestcontainer.java` cùng dùng `postgres:16.15`; đổi phiên bản thì sửa cả ba nơi trong một commit.
 - JaCoCo có thể cần `-Djacoco.skip=true` vì path Windows Unicode; điều này không bỏ test. Clock/job test phải chủ động, không sleep dài chờ cron.
-- Outbox hiện có event nhưng thông báo/email còn được tạo trực tiếp; không thêm consumer gửi trùng mà chưa kiểm thiết kế (OPEN_QUESTIONS, Chung Q1).
+- Outbox (D97, Chung Q1): chỉ enqueue các event có handler hoạt động (reminder, announcement, internal request); đã gỡ 7 event không có handler và bổ sung dọn 30 ngày trong `JOB-08` (`DataRetentionJob`). Vẫn không thêm consumer gửi trùng thông báo/email khi chưa kiểm thiết kế.

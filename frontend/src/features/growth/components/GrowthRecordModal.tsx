@@ -28,8 +28,9 @@ function RecordForm({ cattleCode, options, onClose, onSaved }: Props & { options
   const { cattle, now } = options
   const members = session?.fullName && !options.members.some((m) => m.name === session.fullName) ? [{ id: 0, name: session.fullName }, ...options.members] : options.members
   const today = now.slice(0, 10)
+  const defaultMember = members.find((m) => m.name === session?.fullName) ?? members[0]
   const [measuredOn, setMeasuredOn] = useState(today)
-  const [measuredBy, setMeasuredBy] = useState(String((members.find((m) => m.name === session?.fullName) ?? members[0]).id))
+  const [measuredBy, setMeasuredBy] = useState(defaultMember ? String(defaultMember.id) : '')
   const [weight, setWeight] = useState('')
   const [bcs, setBcs] = useState('')
   const [note, setNote] = useState('')
@@ -42,7 +43,7 @@ function RecordForm({ cattleCode, options, onClose, onSaved }: Props & { options
     // D94: chỉ cân điện tử – không chọn phương pháp, không còn thước dây.
     const command: RecordGrowthCommand = {
       measuredAt: measuredAtOn(measuredOn, now),
-      measuredBy: member?.id,
+      measuredBy: member && member.id > 0 ? member.id : undefined,
       measuredByName: member?.name,
       weightKg: parseNum(weight),
       bcs: bcs === '' ? undefined : Number(bcs),

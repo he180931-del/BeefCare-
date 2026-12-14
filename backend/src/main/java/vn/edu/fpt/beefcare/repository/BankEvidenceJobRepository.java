@@ -2,6 +2,7 @@ package vn.edu.fpt.beefcare.repository;
 
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -22,4 +23,12 @@ public interface BankEvidenceJobRepository extends JpaRepository<BankEvidenceJob
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select j from BankEvidenceJob j where j.id=:id")
     Optional<BankEvidenceJob> lockById(@Param("id") Long id);
+
+    /** JOB-08 (D97): terminal worker job rows older than the retention cutoff; BankTransferEvidence itself is kept. */
+    @Query("select j.id from BankEvidenceJob j where j.status in ('DONE', 'FAILED') and j.completedAt is not null and j.completedAt < :before order by j.id")
+    List<Long> findTerminalIdsCompletedBefore(@Param("before") Instant before, Pageable page);
+
+    @Modifying
+    @Query("delete from BankEvidenceJob j where j.id in :ids")
+    int deleteByIdIn(@Param("ids") Collection<Long> ids);
 }

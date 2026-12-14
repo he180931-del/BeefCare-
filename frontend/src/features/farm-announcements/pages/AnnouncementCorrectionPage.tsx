@@ -81,7 +81,7 @@ export default function AnnouncementCorrectionPage() {
         </PageHeader>
         {conflict && (
           <Note tone="warn">
-            <span className="flex flex-wrap items-center gap-3">{conflict}<Button size="sm" onClick={detail.refetch}>Tải lại</Button></span>
+            <span className="flex flex-wrap items-center gap-3">{conflict}<Button size="sm" onClick={() => { loaded.current = ''; setConflict(''); void detail.refetch() }}>Tải lại</Button></span>
           </Note>
         )}
         {banner && <Note tone="err">{banner}</Note>}

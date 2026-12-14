@@ -24,8 +24,10 @@ export function RoleGate({ allow, farmParam, children }: { allow: readonly AppRo
     const state: SelectFarmState = { fromSignIn: true, returnTo: sectionPath(location.pathname, params) }
     return <Navigate to="/chon-trai" replace state={state} />
   }
+  const fromSignIn = typeof location.state === 'object' && location.state !== null && (location.state as { fromSignIn?: unknown }).fromSignIn === true
   // Vai trò nền tảng gõ URL màn hình không thuộc quyền: về trang chủ của vai trò kèm MSG-COM-01 (FE-21 TC-21-0x).
-  return <Navigate to={homePathFor(role)} replace state={isFarmRole(role) ? undefined : ACCESS_DENIED_STATE} />
+  // Riêng khi vừa đăng nhập từ URL còn lại của phiên trước, chuyển thẳng về trang chủ mà không hiện cảnh báo quyền.
+  return <Navigate to={homePathFor(role)} replace state={isFarmRole(role) || fromSignIn ? undefined : ACCESS_DENIED_STATE} />
 }
 
 /** Route state set when RoleGate turns a platform role away; the shell shows MSG-COM-01 for it. */

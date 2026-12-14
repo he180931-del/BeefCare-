@@ -50,7 +50,7 @@ export function validateEntryForPost(input: ValidationInput): string | null {
       if (typeof cow.quarantineUntil === 'string' && cow.quarantineUntil && cow.quarantineUntil < input.date) return `${line}: cách ly nhập đàn đến không được trước ngày nhập.`
       const weightError = purchaseWeightError(cow, input.pricing ?? cow.pricing ?? 'kg')
       if (weightError) return `${line}: ${weightError}`
-    } else if ((cow.pricing ?? input.pricing ?? 'kg') === 'kg') {
+    } else if (input.type !== 'Bê sinh tại trại' && (cow.pricing ?? input.pricing ?? 'kg') === 'kg') {
       const weightBasis = cow.weightBasis ?? (Number(cow.weight) > 0 ? 'MEASURED' : null)
       if (!weightBasis) return `${line}: vui lòng chọn cơ sở cân.`
       if (!Number.isFinite(Number(cow.weight)) || Number(cow.weight) <= 0) return `${line}: cân nhập phải lớn hơn 0 kg.`

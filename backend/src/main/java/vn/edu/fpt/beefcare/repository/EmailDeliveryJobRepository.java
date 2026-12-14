@@ -1,6 +1,7 @@
 package vn.edu.fpt.beefcare.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -27,4 +28,15 @@ public interface EmailDeliveryJobRepository extends JpaRepository<EmailDeliveryJ
     @Modifying
     @Query("update EmailDeliveryJob j set j.status = 'CANCELLED', j.leaseUntil = null where j.linkSource = :source and j.linkSourceId = :sourceId and j.status = 'PENDING'")
     int cancelForLink(@Param("source") String source, @Param("sourceId") Long sourceId);
+
+    /**
+     * JOB-08 (D97): terminal email delivery jobs older than the retention cutoff that do not carry an eternal
+     * deduplication {@code eventKey} (such as {@code PAYMENT_PAID:<id>} or {@code MEMBER_JOINED:<id>}).
+     */
+    @Query("select j.id from EmailDeliveryJob j where j.status in ('SENT', 'FAILED', 'CANCELLED') and j.eventKey is null and j.createdAt < :before order by j.id")
+    List<Long> findTerminalIdsWithoutEventKeyCreatedBefore(@Param("before") Instant before, Pageable page);
+
+    @Modifying
+    @Query("delete from EmailDeliveryJob j where j.id in :ids")
+    int deleteByIdIn(@Param("ids") Collection<Long> ids);
 }

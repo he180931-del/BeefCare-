@@ -42,7 +42,7 @@ export default function HealthProfileTab({ cattleCode }: { cattleCode: string })
   const [allPrevious, setAllPrevious] = useState(false)
   const { now } = useHealthCaseCommands()
   const { data: profile, loading, error, refetch } = useHealthProfile(cattleCode, caseId, demo)
-  const { data: options } = useHealthFormOptions()
+  const { data: options } = useHealthFormOptions(canRecord)
 
   if (loading && !profile) return <LoadingBlock />
   if (error || !profile) return <ErrorBlock message={userFacingError(error, 'Không tải được dữ liệu sức khỏe.')} onRetry={refetch} />
@@ -60,7 +60,7 @@ export default function HealthProfileTab({ cattleCode }: { cattleCode: string })
   // D62: ca Khỏi mở lại khi bò còn nhận sự kiện; ca Chết / Mất tích chỉ Chủ trại mở lại, khi bò còn trong đàn (phiếu chờ xác nhận bị bác).
   const canReopen = (c: HealthCaseCard) => canEdit && !!c.outcome && c.outcome !== 'CLOSED_BY_EXIT' && (c.outcome === 'RECOVERED' ? !pendingExit : owner)
   const reopening = previousCases.find((c) => c.caseCode === dialog.caseCode)
-  const entry: HealthTimelineRow | undefined = timeline.find((r) => String(r.id) === dialog.entryId) ?? timeline.find((r) => r.type === 'TREATMENT' && r.status === 'VALID')
+  const entry: HealthTimelineRow | undefined = dialog.entryId ? timeline.find((r) => String(r.id) === dialog.entryId) : undefined
   const openDialog = (name: string, caseCode?: string) => dialog.open(name, caseCode ? { case: caseCode } : {})
   const openCaseButton = canAdd && <Button type="button" variant="primary" onClick={() => openDialog('open-case')}><Icon name="circle-plus" size={16} /> Mở ca sức khỏe</Button>
 

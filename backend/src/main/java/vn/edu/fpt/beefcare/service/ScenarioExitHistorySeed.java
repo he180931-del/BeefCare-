@@ -114,6 +114,15 @@ class ScenarioExitHistorySeed {
             em.flush();
 
             ExitSpec spec = spec(i, today);
+            // Add monthly intermediate weighings between entry and exit so exited cattle also show smooth growth history.
+            for (LocalDate mDate = entryDate.plusMonths(1); mDate.isBefore(spec.date); mDate = mDate.plusMonths(1)) {
+                long elapsed = ChronoUnit.DAYS.between(entryDate, mDate);
+                long span = Math.max(1L, ChronoUnit.DAYS.between(entryDate, spec.date));
+                BigDecimal prog = BigDecimal.valueOf(35L * elapsed / span);
+                Growth mg = new Growth(); mg.setCattle(cattle); mg.setCheckDate(mDate); mg.setEntryTime(mDate.atStartOfDay(FarmTimeZones.OFFSET).toInstant());
+                mg.setObservedAt(mg.getEntryTime()); mg.setMeasuredBy(owner); mg.setMethod("SCALE"); mg.setWeightType("MEASURED");
+                mg.setWeightKg(weight.add(prog)); mg.setBcsScore(new BigDecimal("3.0")); mg.setStatus("VALID"); mg.setNote("Cân định kỳ theo tháng"); em.persist(mg);
+            }
             HerdExitVoucher voucher = voucher(farm, owner, buyer, asOf, spec);
             HerdExit line = new HerdExit(); line.setFarm(farm); line.setVoucher(voucher); line.setLineNo(1); line.setCattle(cattle);
             line.setExitWeightKg(spec.loss ? null : weight.add(BigDecimal.valueOf(35))); line.setWeightBasis(spec.loss ? null : WeightBasis.MEASURED);
@@ -128,8 +137,9 @@ class ScenarioExitHistorySeed {
             closeCare(cattle, owner, spec.date, asOf);
             voucher.setStatus(ExitVoucherStatus.CONFIRMED); voucher.setConfirmedBy(owner); voucher.setConfirmedAt(asOf); voucher.setUpdatedAt(asOf);
             em.flush();
+            Instant exitInstant = spec.date.atTime(10, 0).atZone(FarmTimeZones.OFFSET).toInstant();
             audit.logAt(farm, owner, "EXIT_CONFIRM", "HerdExitVoucher", voucher.getId(),
-                Map.of("code", voucher.getCode(), "cattle", cattle.getDisplayCode(), "exitDate", spec.date), asOf);
+                Map.of("code", voucher.getCode(), "cattle", cattle.getDisplayCode(), "exitDate", spec.date), exitInstant);
         }
         em.flush();
         validate(farm);
@@ -232,10 +242,22 @@ class ScenarioExitHistorySeed {
     }
 
     private static ExitSpec spec(int index, LocalDate today) {
-        ExitType type = index <= 6 ? ExitType.SALE : index <= 9 ? ExitType.CULL : index <= 11 ? ExitType.DEATH : ExitType.OTHER;
+        // Spread all 12 confirmed exits across 12 consecutive months (1 per month over the past year),
+        // preserving exact type counts (6 SALE, 3 CULL, 2 DEATH, 1 OTHER) with the latest SALE in the current month.
+        ExitType[] monthlyTypes = {
+            ExitType.SALE, ExitType.CULL, ExitType.SALE, ExitType.DEATH,
+            ExitType.SALE, ExitType.CULL, ExitType.SALE, ExitType.OTHER,
+            ExitType.CULL, ExitType.DEATH, ExitType.SALE, ExitType.SALE,
+        };
+        ExitType type = monthlyTypes[index - 1];
         boolean loss = type == ExitType.DEATH;
-        long amount = type == ExitType.SALE ? 23_000_000L + index * 100_000L : type == ExitType.CULL ? 15_000_000L + index * 100_000L : 0L;
-        return new ExitSpec(index, type, today.minusDays(120L - index * 3L), amount, loss);
+        long amount = type == ExitType.SALE ? 23_000_000L + index * 150_000L : type == ExitType.CULL ? 15_000_000L + index * 100_000L : 0L;
+        int monthsAgo = EXIT_COUNT - index;
+        LocalDate date = monthsAgo == 0
+            ? today.minusDays(5)
+            : today.minusMonths(monthsAgo).withDayOfMonth(Math.min(18, today.minusMonths(monthsAgo).lengthOfMonth()));
+        if (date.isAfter(today)) date = today.minusDays(2);
+        return new ExitSpec(index, type, date, amount, loss);
     }
 
     private record ExitSpec(int index, ExitType type, LocalDate date, long amount, boolean loss) {}

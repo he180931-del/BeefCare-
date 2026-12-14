@@ -4,7 +4,7 @@ import { formatKg, formatVnd } from '../domain/feedLabels'
 import type { FeedSupplier } from '../types/feedCatalogue'
 import type { FeedReceipt } from '../types/feedReceipt'
 
-export default function FeedReceiptSummary({ rows, suppliers }: { rows: readonly FeedReceipt[] | null; suppliers?: readonly FeedSupplier[] | null }) {
+export default function FeedReceiptSummary({ rows, suppliers, loading = false }: { rows: readonly FeedReceipt[] | null; suppliers?: readonly FeedSupplier[] | null; loading?: boolean }) {
   const summary = rows ? summarizeFeedReceipts(rows) : null
   // Most recently used suppliers first, as in the frame.
   const lastUsed = new Map<number, string>()
@@ -18,12 +18,12 @@ export default function FeedReceiptSummary({ rows, suppliers }: { rows: readonly
     .sort((left, right) => (lastUsed.get(right.id) ?? '').localeCompare(lastUsed.get(left.id) ?? '') || left.name.localeCompare(right.name, 'vi'))
   const owingNote = summary && summary.owedAmount !== null
     ? summary.owingCodes.length ? `${summary.owingCodes.length} phiếu · ${summary.owingCodes.join(', ')}` : 'Không còn phiếu nào chưa trả đủ'
-    : 'Chưa có dữ liệu thanh toán trong danh sách receipt.'
+    : loading ? 'Đang tải…' : 'Chưa có dữ liệu thanh toán trong danh sách phiếu nhập kho.'
   const owing = summary?.owedAmount ?? 0
   const supplierSub = suppliers === null
     ? 'Không thể tải nhà cung cấp'
     : suppliers === undefined
-      ? 'Chưa tải được nhà cung cấp'
+      ? (loading ? 'Đang tải…' : 'Chưa tải được nhà cung cấp')
       : active?.length
         ? `${active.slice(0, 3).map((supplier) => shortSupplierName(supplier.name)).join(' · ')}${active.length > 3 ? ' · …' : ''}`
         : historicalNames.length
@@ -37,7 +37,7 @@ export default function FeedReceiptSummary({ rows, suppliers }: { rows: readonly
         tone="emphasis"
         label="Nhập kho 30 ngày qua"
         value={summary ? formatKg(summary.receivedKg, 0) : '—'}
-        sub={summary ? `${summary.receiptCount} phiếu · ${formatVnd(summary.totalPayable)}` : 'Chưa tải được dữ liệu'}
+        sub={summary ? `${summary.receiptCount} phiếu · ${formatVnd(summary.totalPayable)}` : loading ? 'Đang tải…' : 'Chưa tải được dữ liệu'}
       />
       <Metric compact surface="panel" tone={owing > 0 ? 'warn' : 'default'} warn={owing > 0} label="Còn nợ nhà cung cấp" value={summary && summary.owedAmount !== null ? formatVnd(summary.owedAmount) : '—'} sub={owingNote} />
       <Metric

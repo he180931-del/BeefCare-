@@ -44,7 +44,7 @@ export default function QrTab({ cow, canWrite, onOpenModal }: { cow: CowSeed; ca
       </div>
       <div className="flex flex-col gap-2">
         <h4 className="m-0 text-[13px] font-semibold text-ink-strong">Lịch sử thẻ</h4>
-        <Table>
+        <Table scroll>
           <thead>
             <tr>
               <Th className="w-[180px]">Mã thẻ</Th>

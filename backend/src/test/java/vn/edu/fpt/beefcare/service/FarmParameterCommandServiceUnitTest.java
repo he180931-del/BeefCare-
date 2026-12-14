@@ -41,7 +41,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import vn.edu.fpt.beefcare.domain.AppUser;
 import vn.edu.fpt.beefcare.domain.Farm;
 import vn.edu.fpt.beefcare.domain.FarmParameterVersion;
-import vn.edu.fpt.beefcare.domain.ReminderParameter;
 import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.service.dto.CareDtos;
 
@@ -73,7 +72,6 @@ class FarmParameterCommandServiceUnitTest {
     private AppUser owner;
     private List<FarmParameterVersion> versions = new ArrayList<>();
     private final List<FarmParameterVersion> snapshots = new ArrayList<>();
-    private final List<ReminderParameter> legacy = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -95,8 +93,6 @@ class FarmParameterCommandServiceUnitTest {
             if (entity instanceof FarmParameterVersion v) {
                 v.setId(800L + v.getVersionNo());
                 snapshots.add(v);
-            } else if (entity instanceof ReminderParameter r) {
-                legacy.add(r);
             }
             return null;
         }).when(em).persist(any());
@@ -144,7 +140,6 @@ class FarmParameterCommandServiceUnitTest {
 
     private void assertNothingSaved() {
         assertThat(snapshots).isEmpty();
-        assertThat(legacy).isEmpty();
         verifyNoInteractions(audit, reminders);
     }
 
@@ -163,7 +158,6 @@ class FarmParameterCommandServiceUnitTest {
         assertThat(result.versionNo()).isEqualTo(5);
         assertThat(result.scheduled()).isFalse();
         assertThat(result.savedBy()).isEqualTo("Nguyen Thanh An");
-        assertThat(legacy).hasSize(result.parameters().size()).allSatisfy(r -> assertThat(r.getVersionNo()).isEqualTo(5));
         verify(reminders).reconcileFarm(FARM_ID);
         verify(audit).log(any(FarmContext.class), eq("FARM_PARAMETER_VERSION"), eq("FarmParameterVersion"), eq(805L), any());
     }
@@ -174,7 +168,6 @@ class FarmParameterCommandServiceUnitTest {
 
         assertThat(result.scheduled()).isTrue();
         assertThat(result.effectiveFrom()).isEqualTo(LocalDate.of(2026, 12, 1));
-        assertThat(legacy).isEmpty();
         verify(reminders, never()).reconcileFarm(anyLong());
     }
 

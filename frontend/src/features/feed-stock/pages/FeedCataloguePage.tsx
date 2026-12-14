@@ -109,7 +109,7 @@ export default function FeedCataloguePage() {
         </>
       )}
       <label className="sr-only" htmlFor="feed-catalogue-status">Trạng thái</label>
-      <Select id="feed-catalogue-status" value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="sm:w-[150px]">
+      <Select id="feed-catalogue-status" value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="sm:w-[180px]">
         <option value="ACTIVE">Đang dùng</option><option value="INACTIVE">Ngừng dùng</option><option value="ALL">Tất cả trạng thái</option>
       </Select>
     </div>

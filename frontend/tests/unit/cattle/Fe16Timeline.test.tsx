@@ -291,7 +291,7 @@ describe('FE-16 opens the source correction popup (R-16-07)', () => {
       await user.click(dialog.getByRole('button', { name: 'Lưu chỉnh sửa' }))
       await waitFor(() => expect(command).toHaveBeenCalledWith(
         expect.stringMatching(/\/reproduction-events\/77\/correction$/),
-        { expectedVersion: 2, reason: 'Sửa tên', performedBy: 'Người mới', occurredAt: '2026-11-01T01:15:00+07:00' },
+        { expectedVersion: 2, reason: 'Sửa tên', performerName: 'Người mới', occurredAt: '2026-11-01T01:15:00+07:00' },
         { key: expect.any(String) },
       ))
       await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(reads))

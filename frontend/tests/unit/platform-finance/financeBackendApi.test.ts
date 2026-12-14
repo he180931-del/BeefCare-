@@ -214,7 +214,7 @@ describe('financeBackendApi', () => {
     const api = createFinanceBackendApi(http)
     await expect(api.exportXlsx(12)).resolves.toMatchObject({ fileName: 'beefcare-cash-report-12.xlsx', blob })
     expect(http.get).toHaveBeenCalledWith('/api/platform/finance/reports/12/xlsx', {
-      headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+      headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/problem+json, application/json' },
     })
   })
 })

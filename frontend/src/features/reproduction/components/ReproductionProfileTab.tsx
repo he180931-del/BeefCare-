@@ -236,7 +236,7 @@ export default function ReproductionProfileTab({ cattleCode, role: roleProp }: {
     const action = params.get('m')
     const id = params.get('r')
     if (!profile || !canManage || localDialog || !id || (action !== 'correct' && action !== 'void')) return
-    const event = profile.events.find((item) => String(item.id) === id)
+    const event = resolveReproductionSource(profile.events, id, params.get('type'))
     if (!event) return
     const calving = event.type === 'CALVING' ? profile.calvings.find((item) => item.id === event.id) : undefined
     setLocalDialog({ mode: 'revise', record: calving ? { kind: 'calving', calving } : { kind: 'event', event }, action })

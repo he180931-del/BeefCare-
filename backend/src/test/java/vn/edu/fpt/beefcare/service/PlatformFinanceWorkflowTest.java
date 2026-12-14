@@ -19,8 +19,8 @@ import vn.edu.fpt.beefcare.domain.enumeration.PlatformRole;
 import vn.edu.fpt.beefcare.repository.BankTransferEvidenceRepository;
 import vn.edu.fpt.beefcare.repository.CashReportSnapshotRepository;
 import vn.edu.fpt.beefcare.repository.ManualFinanceBankClaimRepository;
-import vn.edu.fpt.beefcare.repository.ManualFinanceHistoryRepository;
 import vn.edu.fpt.beefcare.repository.ManualFinanceRecordRepository;
+import vn.edu.fpt.beefcare.repository.RecordRevisionRepository;
 import vn.edu.fpt.beefcare.service.PlatformFinanceService.*;
 import vn.edu.fpt.beefcare.service.payment.SePayWebhookService;
 import vn.edu.fpt.beefcare.service.payment.SePayWebhookService.SePayPayload;
@@ -35,7 +35,7 @@ class PlatformFinanceWorkflowTest extends DomainTestSupport {
     @Autowired IdempotencyCommandService commands;
     @Autowired SePayWebhookService sepay;
     @Autowired ManualFinanceRecordRepository records;
-    @Autowired ManualFinanceHistoryRepository history;
+    @Autowired RecordRevisionRepository history;
     @Autowired ManualFinanceBankClaimRepository claims;
     @Autowired CashReportSnapshotRepository snapshots;
     @Autowired BankTransferEvidenceRepository evidences;
@@ -70,7 +70,9 @@ class PlatformFinanceWorkflowTest extends DomainTestSupport {
     private RecordDTO post(RecordDTO r) { return api().post(r.id(), new VersionedAction(r.version(), null), key()); }
     private RecordDTO voided(RecordDTO r, String reason) { return api().voidPosted(r.id(), new VersionedAction(r.version(), reason), key()); }
     private RecordDTO posted(RecordFields f) { return post(create(f)); }
-    private List<String> actions(Long id) { return history.findAllByRecord_IdOrderByChangedAtAscIdAsc(id).stream().map(ManualFinanceHistory::getAction).toList(); }
+    private List<String> actions(Long id) {
+        return history.findAllBySourceTypeAndSourceIdOrderByChangedAtAscIdAsc(PlatformFinanceService.HISTORY_SOURCE_TYPE, id).stream().map(RecordRevision::getAction).toList();
+    }
     private long audits(String action) { return em.createQuery("select count(a) from AuditLog a where a.action = :a", Long.class).setParameter("a", action).getSingleResult(); }
 
     private static void assertCode(Throwable failure, String code, int status) {

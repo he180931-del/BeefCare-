@@ -43,6 +43,12 @@ class ScenarioReproductionSeed {
         Cattle recycled = animal(farm, 69);
         ReproductionEvent bred = breeding(farm, owner, recycled, sire, asOf, 60);
         event(farm, owner, recycled, "PREGNANCY_CHECK", "NOT_PREGNANT", asOf.minus(30, ChronoUnit.DAYS), bred, null, asOf);
+        // Additional September (M-3) estrus -> breeding -> negative pregnancy check on BC-000072 so all 13 months have reproduction events.
+        Cattle autumnCow = animal(farm, 72);
+        Instant autumnBredAt = clock.toFarmDate(asOf).minusMonths(3).withDayOfMonth(14).atTime(9, 0).atZone(FarmTimeZones.OFFSET).toInstant();
+        ReproductionEvent autumnEstrus = event(farm, owner, autumnCow, "ESTRUS", "OBSERVED", autumnBredAt.minus(12, ChronoUnit.HOURS), null, null, autumnBredAt);
+        ReproductionEvent autumnBred = event(farm, owner, autumnCow, "BREEDING", "BRED", autumnBredAt, autumnEstrus, sire, autumnBredAt);
+        event(farm, owner, autumnCow, "PREGNANCY_CHECK", "NOT_PREGNANT", autumnBredAt.plus(35, ChronoUnit.DAYS), autumnBred, null, autumnBredAt.plus(35, ChronoUnit.DAYS));
         em.flush();
     }
 
@@ -77,7 +83,8 @@ class ScenarioReproductionSeed {
         update.setDetails("Theo dõi thai bình thường");
         em.persist(update);
         em.flush();
-        audit.log(farm, owner, "PREGNANCY_UPDATE_RECORD", "PregnancyUpdate", update.getId(), Map.of("episodeId", episode.getId(), "type", "OBSERVATION"));
+        audit.logAt(farm, owner, "PREGNANCY_UPDATE_RECORD", "PregnancyUpdate", update.getId(),
+            Map.of("episodeId", episode.getId(), "type", "OBSERVATION"), update.getOccurredTime());
         return episode;
     }
 
@@ -121,8 +128,8 @@ class ScenarioReproductionSeed {
         } else if ("PREGNANCY_CHECK".equals(type) && !"PREGNANT".equals(result)) {
             reminders.pregnancyCheckRecorded(dam, event, null);
         }
-        audit.log(farm, owner, "REPRODUCTION_" + type + "_RECORD", "ReproductionEvent", event.getId(),
-            Map.of("cattleId", dam.getId(), "occurredAt", occurredAt.toString()));
+        audit.logAt(farm, owner, "REPRODUCTION_" + type + "_RECORD", "ReproductionEvent", event.getId(),
+            Map.of("cattleId", dam.getId(), "occurredAt", occurredAt.toString()), occurredAt);
         return event;
     }
 

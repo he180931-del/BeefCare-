@@ -36,17 +36,17 @@ export default function FeedReceiptTable({ rows }: { rows: readonly FeedReceipt[
           const action = row.status === 'DRAFT' ? 'Tiếp tục' : 'Xem'
           return (
             <tr key={row.id} className={`${row.status === 'DRAFT' ? 'bg-surface-soft' : ''} ${voided ? 'text-muted' : ''}`}>
-              <Td className="min-w-[130px]">
+              <Td className="min-w-[96px]">
                 <div className="whitespace-nowrap font-medium">{row.code}</div>
-                {subtitle && <div className="max-w-[170px] truncate text-[11px] text-muted" title={subtitle}>{subtitle}</div>}
+                {subtitle && <div className="max-w-[130px] truncate text-[11px] text-muted" title={subtitle}>{subtitle}</div>}
               </Td>
               <Td className="whitespace-nowrap">{formatDate(row.receiptDate)}</Td>
-              <Td className="min-w-[150px]">{row.supplierName}</Td>
-              <Td className="min-w-[140px]">{row.lines.length ? [...new Set(row.lines.map((line) => line.feedName))].join(', ') : '—'}</Td>
+              <Td className="min-w-[100px]">{row.supplierName}</Td>
+              <Td className="min-w-[96px]">{row.lines.length ? [...new Set(row.lines.map((line) => line.feedName))].join(', ') : '—'}</Td>
               <Td className="whitespace-nowrap">{formatKg(receivedKg, 0)}</Td>
               <Td className="whitespace-nowrap">{formatMoney(row.totalPayable)}</Td>
               <Td className="whitespace-nowrap">{row.status === 'DRAFT' ? 'nháp' : voided || owed === null ? '—' : formatMoney(owed)}</Td>
-              <Td className="whitespace-nowrap">
+              <Td>
                 {status
                   ? <Badge tone={status.tone} icon={status.icon}>{status.label}</Badge>
                   : <Badge tone="outline">{row.status}</Badge>}

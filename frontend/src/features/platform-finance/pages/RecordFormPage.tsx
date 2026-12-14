@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { Button, Card, DateInput, ErrorBlock, Field, Icon, inputCls, LoadingBlock, Modal, ModalButton, ModalFooter, Note, PageHeader, Pagination, Radio, Select, Textarea } from '../../../shared/ui'
@@ -42,15 +42,23 @@ export default function RecordFormPage() {
   const safeHistoryPage = Math.min(historyPage, historyPageCount)
   const visibleHistory = history.slice((safeHistoryPage - 1) * HISTORY_PAGE_SIZE, safeHistoryPage * HISTORY_PAGE_SIZE)
 
-  useEffect(() => { if (record) setFields(toFields(record)) }, [record])
+  const inferredForRef = useRef<string | null>(null)
+  const inferredEvidenceId = record?.sourceReference && bank.data?.length
+    ? (bank.data.find((item) => item.sourceReference === record.sourceReference)?.evidenceId ?? null)
+    : null
+
+  useEffect(() => {
+    inferredForRef.current = null
+    if (record) setFields(toFields(record))
+  }, [record])
   useEffect(() => { setHistoryPage(1) }, [record?.recordCode])
   useEffect(() => { setHistoryPage((page) => Math.min(page, historyPageCount)) }, [historyPageCount])
   useEffect(() => {
-    if (!record?.sourceReference || !bank.data?.length || fields.sourceEvidenceId) return
-    const source = bank.data.find((item) => item.sourceReference === record.sourceReference)
-    const evidenceId = source?.evidenceId
-    if (evidenceId != null) setFields((current) => ({ ...current, sourceEvidenceId: evidenceId, sourceType: 'BANK' }))
-  }, [record, bank.data, fields.sourceEvidenceId])
+    const key = record ? `${record.recordCode}:${record.version}` : null
+    if (!key || !record?.sourceReference || inferredEvidenceId == null || inferredForRef.current === key) return
+    inferredForRef.current = key
+    setFields((current) => (current.sourceEvidenceId || current.sourceType !== 'BANK' ? current : { ...current, sourceEvidenceId: inferredEvidenceId }))
+  }, [record, inferredEvidenceId])
 
   if (loading && code && !data) return <Layout title="Khoản thu chi"><LoadingBlock variant="panel" /></Layout>
   if (error) return <Layout title="Khoản thu chi"><ErrorBlock variant="panel" message={financeError(error, 'Không tải được khoản thu chi.')} onRetry={refetch} /></Layout>
@@ -63,7 +71,8 @@ export default function RecordFormPage() {
   const categoryOptions = { INCOME: categoryQuery.data?.income ?? [], EXPENSE: categoryQuery.data?.expense ?? [] }
   const categoryCodes = categoryOptions[fields.type]
   // Ghi sổ chỉ nhận bản đã lưu: có thay đổi chưa lưu thì phải Lưu nháp trước, không lưu ngầm.
-  const dirty = !!record && !sameFields(fields, toFields(record))
+  const baseFields = record ? { ...toFields(record), ...(record.sourceType === 'BANK' && !record.sourceEvidenceId && inferredEvidenceId != null ? { sourceEvidenceId: inferredEvidenceId } : {}) } : null
+  const dirty = !!baseFields && !sameFields(fields, baseFields)
   const changeReload = () => setReloadKey((k) => k + 1)
 
   const save = async (): Promise<FinanceRecord | null> => {

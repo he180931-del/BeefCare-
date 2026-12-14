@@ -69,8 +69,12 @@ export function SignInPage({
     setSubmitting(true);
     try {
       await client.login(normalizeEmail(email), password, remember);
+      if (AUTH_PATHS.has(location.pathname) || location.pathname === "/sign-in") {
+        navigate("/", { replace: true });
+      } else {
+        navigate(location.pathname + location.search, { replace: true, state: { fromSignIn: true } });
+      }
       onAuthenticated();
-      if (AUTH_PATHS.has(location.pathname)) navigate("/", { replace: true });
     } catch (reason) {
       const { code } = readError(reason);
       setError(friendlyLoginError(reason));

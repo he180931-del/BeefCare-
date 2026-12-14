@@ -15,7 +15,9 @@ export function RequireFarm({ param, children }: { param?: 'farm' | 'farmId'; ch
   const params = useParams()
   const named = param ? parseFarmId(search.get(param)) : null
   if (named == null && readCurrentFarmId() == null) {
-    const state: SelectFarmState = { fromSignIn: true, returnTo: sectionPath(location.pathname, params) }
+    // Support ticket IDs belong to the Owner account rather than one farm, so keep `/ho-tro/:id` across Select Farm.
+    const returnTo = location.pathname.startsWith('/ho-tro/') ? location.pathname : sectionPath(location.pathname, params)
+    const state: SelectFarmState = { fromSignIn: true, returnTo }
     return <Navigate to="/chon-trai" replace state={state} />
   }
   return children

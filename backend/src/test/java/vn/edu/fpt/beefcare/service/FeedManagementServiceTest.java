@@ -278,7 +278,7 @@ class FeedManagementServiceTest {
         var request=new UpdateDraftReceiptRequest(0,java.time.LocalDate.of(2026,10,28),88L,"INV-2","Alex","Shed 1","corrected count",0L,List.of(new ReceiptLineRequest(99L,"LOT-2",java.time.LocalDate.of(2027,10,28),new BigDecimal("2"),"kg",250L)));
         var result=service.updateDraftReceipt(12L,77L,request);
         assertThat(result.status()).isEqualTo("DRAFT");assertThat(result.lines()).hasSize(1);assertThat(result.lines().get(0).lotNumber()).isEqualTo("LOT-2");
-        verify(lines).deleteAll(List.of(line));verify(lines).flush();verify(outbox).enqueue(eq(12L),eq("FEED_RECEIPT_DRAFT_UPDATED"),eq("FeedReceipt"),eq(77L),any());
+        verify(lines).deleteAll(List.of(line));verify(lines).flush();verifyNoInteractions(outbox);
     }
 
     @Test void feedingPlanAndRecordUseServerPlanAndRoundTripSessionFields(){

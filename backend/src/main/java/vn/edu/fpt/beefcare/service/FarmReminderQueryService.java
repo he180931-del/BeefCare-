@@ -278,9 +278,11 @@ public class FarmReminderQueryService {
                     HerdEntry.class
                 ).setParameter("id", entryId).setParameter("farm", farmId).setMaxResults(1).getResultList();
                 if (!rows.isEmpty()) {
+                    HerdEntry entry = rows.get(0);
+                    String voucherCode = entry.getVoucher() == null ? null : entry.getVoucher().getCode();
                     return new SourceProjection(
-                        "Nhập đàn " + dateLabel(rows.get(0).getEntryDate()),
-                        new ReminderTarget("HERD_ENTRY", entryId, cattle == null ? null : cattle.getId(), null, null, null, null)
+                        "Nhập đàn " + dateLabel(entry.getEntryDate()),
+                        new ReminderTarget("HERD_ENTRY", entryId, cattle == null ? null : cattle.getId(), null, null, null, voucherCode)
                     );
                 }
             }
@@ -314,9 +316,10 @@ public class FarmReminderQueryService {
                 ).setParameter("id", entryId).setParameter("farm", farmId).setMaxResults(1).getResultList();
                 if (!rows.isEmpty()) {
                     HerdEntry entry = rows.get(0);
+                    String voucherCode = entry.getVoucher() == null ? null : entry.getVoucher().getCode();
                     return new SourceProjection(
                         "Thai khai báo khi nhập đàn " + dateLabel(entry.getEntryDate()),
-                        new ReminderTarget("HERD_ENTRY", entryId, entry.getCattle().getId(), null, null, null, null)
+                        new ReminderTarget("HERD_ENTRY", entryId, entry.getCattle().getId(), null, null, null, voucherCode)
                     );
                 }
             }

@@ -175,10 +175,10 @@ public class InternalSupportRequestService {
         if (role != PlatformRole.PM && role != PlatformRole.SA) throw DomainException.invalid("targetRole");
     }
     private void appendHistory(InternalRequest request, AppUser actor, String actorRole, String eventType, String note) {
-        InternalRequestHistory history = new InternalRequestHistory();
-        history.setInternalRequest(request); history.setActor(actor); history.setActorRole(actorRole);
+        SupportHistory history = new SupportHistory();
+        history.setTicket(request.getTicket()); history.setInternalRequest(request); history.setActor(actor); history.setActorRole(actorRole);
         history.setEventType(eventType); history.setNote(note); history.setOccurredAt(clock.now());
-        history.setRequestVersion(request.getVersion()); history.setState(request.getState()); history.setOutcome(request.getOutcome());
+        history.setRequestVersion(request.getVersion()); history.setNewState(request.getState()); history.setOutcome(request.getOutcome());
         em.persist(history);
     }
     /** JOB-07 step 4: the named recipient of a request OPEN for 4 hours gets one reminder notice (per recipient). */

@@ -81,13 +81,17 @@ export default function PlatformSubscriptionRoutes() {
   const [controls, setControls] = useState(initial.filters)
   const [filters, setFilters] = useState(initial.filters)
   const [search, setSearch] = useState(initial.filters.q ?? '')
-  const [farmId, setFarmId] = useState<number | null>(() => {
-    const requested = Number(params.get('farmId'))
-    return Number.isSafeInteger(requested) && requested > 0 ? requested : initial.farmId
-  })
+  const requestedRaw = Number(params.get('farmId'))
+  const requestedFarmId = Number.isSafeInteger(requestedRaw) && requestedRaw > 0 ? requestedRaw : null
+  const [farmId, setFarmId] = useState<number | null>(() => requestedFarmId ?? initial.farmId)
   const [refresh, setRefresh] = useState(0)
   // The farm the PM chose (not the first row picked automatically when a page loads): its detail is scrolled to.
-  const [revealId, setRevealId] = useState<number | null>(null)
+  const [revealId, setRevealId] = useState<number | null>(requestedFarmId)
+  useEffect(() => {
+    if (requestedFarmId == null) return
+    setFarmId(requestedFarmId)
+    setRevealId(requestedFarmId)
+  }, [requestedFarmId])
   const pick = (id: number) => { setFarmId(id); setRevealId(id) }
   const subscriptionQuery = useSubscriptionList(filters, refresh)
   const [result, setResult] = useState<{ data: SubscriptionPage | null; loading: boolean; error: unknown }>({ data: null, loading: true, error: null })
@@ -108,8 +112,11 @@ export default function PlatformSubscriptionRoutes() {
       return
     }
     setResult({ data, loading: false, error: null })
-    setFarmId((selected) => data.items.some((r) => r.farmId === selected) ? selected : data.items[0]?.farmId ?? null)
-  }, [subscriptionQuery.data, subscriptionQuery.error, subscriptionQuery.loading])
+    setFarmId((selected) => {
+      if (selected != null && (selected === requestedFarmId || data.items.some((r) => r.farmId === selected))) return selected
+      return data.items[0]?.farmId ?? null
+    })
+  }, [subscriptionQuery.data, subscriptionQuery.error, subscriptionQuery.loading, requestedFarmId])
   useEffect(() => {
     try { sessionStorage.setItem(storageKey, JSON.stringify({ filters, farmId })) } catch { /* Optional session preference. */ }
   }, [storageKey, filters, farmId])
@@ -119,6 +126,7 @@ export default function PlatformSubscriptionRoutes() {
   const clear = () => { setSearch(''); setControls({ ...DEFAULT_FILTERS }) }
   const { data, loading, error } = result
   const selected = data?.items.find((r) => r.farmId === farmId)
+  const detailFarmId = selected?.farmId ?? (farmId != null && farmId === requestedFarmId ? farmId : null)
 
   return <Layout title={TITLE}>
     <PageHeader title={TITLE} sub="Kỳ dịch vụ hiện tại và tương lai của từng trại"><Button onClick={reload}>Làm mới</Button></PageHeader>
@@ -158,7 +166,7 @@ export default function PlatformSubscriptionRoutes() {
           {data.total > 0 && <div className="mt-3"><Pagination page={data.page + 1} pageCount={Math.ceil(data.total / 20)} onChange={(value) => change({ page: value - 1 })}
             summary={`Hiển thị ${data.page * 20 + 1}–${data.page * 20 + data.items.length} trong ${data.total} trại`} /></div>}
         </div>
-        {selected && <DetailPanel key={selected.farmId} farmId={selected.farmId} refresh={refresh} reveal={revealId === selected.farmId} />}
+        {detailFarmId != null && <DetailPanel key={detailFarmId} farmId={detailFarmId} refresh={refresh} reveal={revealId === detailFarmId} />}
       </div>}
   </Layout>
 }
