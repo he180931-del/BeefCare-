@@ -49,6 +49,9 @@ public class FarmCashFlowService {
         String selectedSource = normalize(source);
         String selectedDirection = normalize(direction);
         validate(from, to, selectedSource, selectedDirection, page, size);
+        if ("SUBSCRIPTION".equals(selectedSource) && context.role() != FarmRole.OWNER) {
+            throw DomainException.forbidden(MessageCodes.COM_01);
+        }
 
         List<CashFlowItem> all = new ArrayList<>();
         if (!"SUBSCRIPTION".equals(selectedSource)) {

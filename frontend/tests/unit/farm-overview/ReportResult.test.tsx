@@ -84,6 +84,19 @@ describe('empty herd report explanation', () => {
     expect(screen.queryByRole('complementary', { name: 'Thông tin về phạm vi báo cáo' })).not.toBeInTheDocument()
   })
 
+  it('explains an empty RPT-01 even when sections contain zero totals', () => {
+    render(<ReportResult report={{
+      ...herdReport('0'),
+      sections: [{
+        key: 'pens', title: 'Chuồng', rowHeading: 'Mã chuồng', columns: [], rows: [],
+        totalRow: { label: 'Tổng', cells: { headAtEnd: '0' } },
+      }],
+    }} />)
+
+    expect(screen.getByRole('complementary', { name: 'Thông tin về phạm vi báo cáo' })).toBeInTheDocument()
+    expect(screen.getByTestId('report-print-document')).toHaveTextContent('Điều kiện tính RPT-01')
+  })
+
   it('does not show the explanation for another non-empty report', () => {
     render(<ReportResult report={{ ...bentoView([{ key: 'done', label: 'Đã tiêm', value: '12', note: 'mũi' }]), rows: [{ label: 'Lịch A', cells: {} }] }} />)
 

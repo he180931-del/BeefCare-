@@ -145,4 +145,83 @@ class AnnouncementNotificationOutboxHandlerTest {
         assertThatThrownBy(() -> handler.handle(event)).isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(memberships, notifications);
     }
+
+    @Test
+    void utcid01_notifiesTheCurrentRecipientAfterPublish() throws Exception {
+        selectWorkbookEvent("ANNOUNCEMENT_PUBLISHED", 12L, 1);
+        assertWorkbookDelivery();
+    }
+
+    @Test
+    void utcid02_notifiesTheCurrentRecipientAfterCorrection() throws Exception {
+        selectWorkbookEvent("ANNOUNCEMENT_CORRECTED", 12L, 1);
+        assertWorkbookDelivery();
+    }
+
+    @Test
+    void utcid03_skipsSuspendedFarm() throws Exception {
+        selectWorkbookEvent("ANNOUNCEMENT_PUBLISHED", 12L, 1);
+        farm.setServiceStatus("SUSPENDED");
+
+        handler.handle(event);
+
+        verifyNoInteractions(memberships, notifications);
+    }
+
+    @Test
+    void utcid04_skipsRecipientWhoLostCurrentMembership() throws Exception {
+        selectWorkbookEvent("ANNOUNCEMENT_PUBLISHED", 12L, 1);
+        when(memberships.lockByIdAndFarmId(44L, 12L)).thenReturn(Optional.empty());
+
+        handler.handle(event);
+
+        verify(memberships).lockByIdAndFarmId(44L, 12L);
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    void utcid05_rejectsMismatchedEventFarm() {
+        selectWorkbookEvent("ANNOUNCEMENT_PUBLISHED", 13L, 1);
+
+        assertThatThrownBy(() -> handler.handle(event)).isInstanceOf(IllegalStateException.class).hasMessageContaining("farm");
+        verifyNoInteractions(memberships, notifications);
+    }
+
+    @Test
+    void utcid06_rejectsMismatchedSnapshotRecipientCount() {
+        selectWorkbookEvent("ANNOUNCEMENT_PUBLISHED", 12L, 2);
+
+        assertThatThrownBy(() -> handler.handle(event)).isInstanceOf(IllegalStateException.class).hasMessageContaining("recipient snapshot");
+        verifyNoInteractions(memberships, notifications);
+    }
+
+    private void selectWorkbookEvent(String type, long eventFarm, int payloadCount) {
+        farm.setId(12L);
+        version.setId(82L);
+        version.getAnnouncement().setId(71L);
+        ReflectionTestUtils.setField(event, "id", 501L);
+        event.setFarmId(eventFarm);
+        event.setEventType(type);
+        event.setAggregateId("82");
+        event.setPayloadJson("{\"versionId\":82,\"announcementId\":71,\"recipientCount\":" + payloadCount + "}");
+        // These tests select a separate fixture on the same mocked repositories.
+        reset(versions, recipients);
+        when(versions.findById(82L)).thenReturn(Optional.of(version));
+        if (eventFarm == 12L) {
+            var delivery = new AnnouncementRecipient();
+            delivery.setVersion(version);
+            delivery.setMembership(recipientMembership);
+            when(recipients.findSnapshotByVersion_Id(82L)).thenReturn(List.of(delivery));
+        }
+    }
+
+    private void assertWorkbookDelivery() throws Exception {
+        when(memberships.lockByIdAndFarmId(44L, 12L)).thenReturn(Optional.of(recipientMembership));
+
+        handler.handle(event);
+
+        verify(notifications).notify(eq(recipient), eq("ANNOUNCEMENT"), eq("ANNOUNCEMENT_VERSION"), eq(82L),
+            anyString(), anyString(), eq("JOB07:ANNOUNCEMENT:501"));
+        verifyNoMoreInteractions(notifications);
+    }
 }

@@ -34,8 +34,9 @@ import vn.edu.fpt.beefcare.service.dto.FarmCashFlowDtos.FarmCashFlowView;
 import vn.edu.fpt.beefcare.web.rest.FarmDashboardResource;
 
 class FarmCashFlowServiceUnitTest {
-    private static final Long FARM_ID = 86L;
+    private static final Long FARM_ID = 12L;
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 26);
+    private static final LocalDate FROM = LocalDate.of(2026, 11, 1);
     private static final Instant NOW = Instant.parse("2026-11-26T05:00:00Z");
 
     private EntityManager em;
@@ -114,8 +115,8 @@ class FarmCashFlowServiceUnitTest {
         assertThat(report.items()).isEmpty();
         verify(em, never()).createQuery(org.mockito.ArgumentMatchers.contains("BankTransferEvidence"), eq(Object[].class));
 
-        FarmCashFlowView selectedSubscription = service.cashFlow(FARM_ID, TODAY.minusDays(7), TODAY, "SUBSCRIPTION", null, 0, 20);
-        assertThat(selectedSubscription.totalElements()).isZero();
+        assertThatThrownBy(() -> service.cashFlow(FARM_ID, TODAY.minusDays(7), TODAY, "SUBSCRIPTION", null, 0, 20))
+            .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getStatus().value()).isEqualTo(403));
         verify(em, never()).createQuery(org.mockito.ArgumentMatchers.contains("BankTransferEvidence"), eq(Object[].class));
     }
 
@@ -149,6 +150,135 @@ class FarmCashFlowServiceUnitTest {
         assertThatThrownBy(() -> service.cashFlow(FARM_ID, TODAY.minusMonths(24).minusDays(1), TODAY, null, null, 0, 20)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> service.cashFlow(FARM_ID, TODAY.minusDays(1), TODAY, null, null, -1, 20)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> service.cashFlow(FARM_ID, TODAY.minusDays(1), TODAY, null, null, 0, 101)).isInstanceOf(DomainException.class);
+        verify(em, never()).createQuery(anyString(), eq(Object[].class));
+    }
+
+    @Test void utcid01_totalsAllRecordedOperatingCashFlow() {
+        fourOperatingPayments();
+        var report = run(null, null, 0, 20);
+        assertThat(report.totalIncome()).isEqualByComparingTo("5000000");
+        assertThat(report.totalExpense()).isEqualByComparingTo("2800000");
+        assertThat(report.netCashFlow()).isEqualByComparingTo("2200000");
+        assertThat(report.totalElements()).isEqualTo(4);
+    }
+
+    @Test void utcid02_keepsWholePeriodTotalsOnSecondPage() {
+        fourOperatingPayments();
+        var report = run(null, null, 1, 1);
+        assertThat(report.totalIncome()).isEqualByComparingTo("5000000");
+        assertThat(report.totalExpense()).isEqualByComparingTo("2800000");
+        assertThat(report.totalElements()).isEqualTo(4);
+        assertThat(report.items()).hasSize(1);
+    }
+
+    @Test void utcid03_managerCanFilterOperatingCashFlowByFeedReceipt() {
+        manager();
+        when(voucherRows.getResultList()).thenReturn(List.<Object[]>of(feedPayment(4L, 12L, "PNA-12", 300000L, TODAY)));
+        var report = run("FEED_RECEIPT", null, 0, 20);
+        assertThat(report.totalIncome()).isZero();
+        assertThat(report.totalExpense()).isEqualByComparingTo("300000");
+        assertThat(report.netCashFlow()).isEqualByComparingTo("-300000");
+        assertThat(report.items()).singleElement().satisfies(row -> assertThat(row.source()).isEqualTo("FEED_RECEIPT"));
+        verify(em).createQuery(contains("and p.feedReceipt is not null"), eq(Object[].class));
+    }
+
+    @Test void utcid04_directionInExcludesOperatingExpenses() {
+        manager();
+        fourOperatingPayments();
+        var report = run(null, "IN", 0, 20);
+        assertThat(report.totalIncome()).isEqualByComparingTo("5000000");
+        assertThat(report.totalExpense()).isZero();
+        assertThat(report.totalElements()).isEqualTo(1);
+    }
+
+    @Test void utcid05_usesVietnamLocalBankReceiptDateForSubscription() {
+        var date = LocalDate.of(2026, 11, 21);
+        when(subscriptionRows.getResultList()).thenReturn(List.<Object[]>of(new Object[] {
+            51L, BigDecimal.valueOf(700000), "BC-51", Instant.parse("2026-11-20T18:00:00Z")
+        }));
+        var report = service.cashFlow(FARM_ID, date, date, "SUBSCRIPTION", null, 0, 20);
+        assertThat(report.totalExpense()).isEqualByComparingTo("700000");
+        assertThat(report.items()).singleElement().satisfies(row -> {
+            assertThat(row.source()).isEqualTo("SUBSCRIPTION");
+            assertThat(row.cashDate()).isEqualTo(date);
+        });
+    }
+
+    @Test void utcid06_rejectsManagerSelectingOwnerOnlySubscriptionSource() {
+        manager();
+        rejected(FROM, TODAY, "SUBSCRIPTION", null, 20, MessageCodes.COM_01, 403, null);
+    }
+
+    @Test void utcid07_returnsZeroTotalsForEmptyPeriod() {
+        var report = run(null, null, 0, 20);
+        assertThat(report.totalIncome()).isZero();
+        assertThat(report.totalExpense()).isZero();
+        assertThat(report.netCashFlow()).isZero();
+        assertThat(report.totalElements()).isZero();
+        assertThat(report.items()).isEmpty();
+    }
+
+    @Test void utcid08_returnsEmptyPageWithTotalsForWholePeriod() {
+        when(voucherRows.getResultList()).thenReturn(List.<Object[]>of(exitPayment(2L, 45L, "PX-45", 5000000L, TODAY)));
+        var report = run(null, null, 1, 100);
+        assertThat(report.totalIncome()).isEqualByComparingTo("5000000");
+        assertThat(report.totalElements()).isEqualTo(1);
+        assertThat(report.items()).isEmpty();
+    }
+
+    @Test void utcid09_rejectsFutureEndDate() {
+        rejected(FROM, TODAY.plusDays(1), null, null, 20, MessageCodes.COM_07, 422, null);
+    }
+
+    @Test void utcid10_rejectsReversedDates() {
+        rejected(TODAY.minusDays(1), TODAY.minusDays(2), null, null, 20, MessageCodes.COM_10, 400, "to");
+    }
+
+    @Test void utcid11_rejectsPeriodBeyondTwentyFourMonths() {
+        rejected(TODAY.minusMonths(24).minusDays(1), TODAY, null, null, 20, MessageCodes.COM_10, 400, "from");
+    }
+
+    @Test void utcid12_rejectsUnknownSource() {
+        rejected(FROM, TODAY, "UNKNOWN", null, 20, MessageCodes.COM_10, 400, "source");
+    }
+
+    @Test void utcid13_rejectsUnknownDirection() {
+        rejected(FROM, TODAY, null, "SIDEWAYS", 20, MessageCodes.COM_10, 400, "direction");
+    }
+
+    @Test void utcid14_rejectsPageSizeOverOneHundred() {
+        rejected(FROM, TODAY, null, null, 101, MessageCodes.COM_10, 400, "size");
+    }
+
+    @Test void utcid15_deniesTechnicianBeforeReadingPaymentSources() {
+        when(access.require(FARM_ID, FarmAction.VIEW_REPORTS)).thenThrow(DomainException.forbidden(MessageCodes.COM_01));
+        rejected(FROM, TODAY, null, null, 20, MessageCodes.COM_01, 403, null);
+    }
+
+    private void fourOperatingPayments() {
+        when(voucherRows.getResultList()).thenReturn(List.of(
+            exitPayment(1L, 45L, "PX-45", 5000000L, TODAY),
+            entryPayment(2L, 31L, "PN-31", 1000000L, TODAY),
+            entryPayment(3L, 31L, "PN-31", 1500000L, TODAY),
+            feedPayment(4L, 12L, "PNA-12", 300000L, TODAY)
+        ));
+    }
+
+    private void manager() {
+        when(access.require(FARM_ID, FarmAction.VIEW_REPORTS)).thenReturn(new FarmContext(new Farm(), null, FarmRole.MANAGER));
+    }
+
+    private FarmCashFlowView run(String source, String direction, int page, int size) {
+        return service.cashFlow(FARM_ID, FROM, TODAY, source, direction, page, size);
+    }
+
+    private void rejected(LocalDate from, LocalDate to, String source, String direction, int size, String code, int status, String field) {
+        assertThatThrownBy(() -> service.cashFlow(FARM_ID, from, to, source, direction, 0, size))
+            .isInstanceOfSatisfying(DomainException.class, error -> {
+                assertThat(error.getCode()).isEqualTo(code);
+                assertThat(error.getStatus().value()).isEqualTo(status);
+                if (field != null) assertThat(error.getParams()).containsEntry("field", field);
+            });
         verify(em, never()).createQuery(anyString(), eq(Object[].class));
     }
 
