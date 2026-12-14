@@ -3,6 +3,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.fpt.beefcare.ServiceIntegrationTest;
@@ -33,7 +34,9 @@ class ScenarioSeedServiceTest {
     @org.junit.jupiter.api.BeforeEach void namedAccountsSeed() {
         seed = new ScenarioSeedService(em, clock, starters, reproduction, exitHistory, encoder, codes, subscriptions, audit, "", ScenarioAccountSeed.OWNER_EMAIL, SHARED_PASSWORD);
     }
-    @Test void appliesAndRevalidatesTheOwnedFoundation() {
+    @Test
+    @Timeout(60)
+    void appliesAndRevalidatesTheOwnedFoundation() {
         var result = seed.run("APPLY", false, true); em.flush(); em.clear();
         assertThat(result.status()).isEqualTo("APPLIED");
         // Named accounts: one shared password, farm roles on the demo farm, platform staff roles.
