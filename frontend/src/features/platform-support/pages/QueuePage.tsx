@@ -17,12 +17,13 @@ export default function QueuePage({ initialTab = 'all', title = TITLE }: { initi
   const me = useActor()
   const navigate = useNavigate()
   const demo = useDemoState()
-  const [filters, setFilters] = useState<QueueFilters>({ tab: initialTab, page: 1, size: PAGE_SIZE })
-  useEffect(() => {
-    setFilters({ tab: initialTab, page: 1, size: PAGE_SIZE })
-  }, [initialTab])
   const [m, , closeModal] = useModalParam()
   const [params] = useSearchParams()
+  const urlQuery = params.get('q') ?? ''
+  const [filters, setFilters] = useState<QueueFilters>({ tab: initialTab, q: urlQuery || undefined, page: 1, size: PAGE_SIZE })
+  useEffect(() => {
+    setFilters({ tab: initialTab, q: urlQuery || undefined, page: 1, size: PAGE_SIZE })
+  }, [initialTab, urlQuery])
   const claimCode = params.get('t')
   const [flash, showFlash] = useFlash()
   const { queue, farms: farmsQuery } = useSupportQueue(me, filters, demo)
@@ -67,7 +68,7 @@ export default function QueuePage({ initialTab = 'all', title = TITLE }: { initi
         <div role="region" aria-label="Bộ lọc hàng đợi" className="flex flex-nowrap items-end gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor="queue-search" className="text-[11px] font-medium text-ink">Tìm kiếm</label>
-            <SearchInput id="queue-search" className="w-full [&>input]:placeholder:text-[11px]" aria-label="Tìm kiếm" placeholder="Tên khách, mã yêu cầu…" value={filters.q ?? ''} onChange={(e) => patch({ q: e.target.value })} />
+            <SearchInput id="queue-search" className="w-full [&>input]:!h-[38px] [&>input]:!rounded-md [&>input]:!py-0 [&>input]:!text-xs [&>input]:placeholder:text-[11px]" aria-label="Tìm kiếm" placeholder="Tên khách, mã yêu cầu…" value={filters.q ?? ''} onChange={(e) => patch({ q: e.target.value })} />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor="queue-farm" className="text-[11px] font-medium text-ink">Trang trại</label>

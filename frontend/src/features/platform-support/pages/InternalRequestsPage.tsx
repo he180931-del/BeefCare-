@@ -55,7 +55,7 @@ export default function InternalRequestsPage() {
   if (loading && !all) return <Layout title={TITLE}><LoadingBlock variant="panel" /></Layout>
   if (error || !all) return <Layout title={TITLE}><ErrorBlock variant="panel" message={errText(error, 'Không tải được danh sách yêu cầu.')} onRetry={refetch} /></Layout>
 
-  const selectedFromUrl = code ? all.find((r) => r.code === code) : undefined
+  const selectedFromUrl = code ? all.find((r) => r.code === code || String(r.id) === code) : undefined
   const tab = selectedFromUrl ? selectedFromUrl.status : tabState
   const items = all.filter((r) => r.status === tab)
   const selected = selectedFromUrl
@@ -104,7 +104,7 @@ export default function InternalRequestsPage() {
           {code && !selected && access === 'NOT_FOUND' ? (
             <EmptyBlock variant="panel" title={`Không tìm thấy yêu cầu ${code}`} sub="Mã yêu cầu không tồn tại. Hãy chọn một yêu cầu trong danh sách." action={<Button size="bento" onClick={() => navigate(BASE)}>Về danh sách được giao</Button>} />
           ) : selected ? (
-            <Detail ir={selected} simulateFailure={demo === 'luu-loi'} onDone={done} onSaveFailed={saveFailed} />
+            <Detail key={selected.code} ir={selected} simulateFailure={demo === 'luu-loi'} onDone={done} onSaveFailed={saveFailed} />
           ) : (
             !code && <EmptyBlock variant="panel" title="Chưa chọn yêu cầu" sub="Chọn một yêu cầu bên trái để xem chi tiết." />
           )}
@@ -120,7 +120,7 @@ export default function InternalRequestsPage() {
       {selected && (m === 'hoan-thanh' || m === 'ket-thuc' || m === 'cho-cs') && <SummaryDialog ir={selected} finished={m === 'ket-thuc'} onClose={back} />}
       {selected && (m === 'gui-ket-qua' || m === 'khong-the') && (
         <Modal title={m === 'khong-the' ? 'Không thể thực hiện / Ngoài phạm vi' : `Gửi kết quả xử lý ${selected.code}`} width={640} onClose={closeModal}>
-          <ResultForm ir={selected} me={me} simulateFailure={demo === 'luu-loi'} onlyReasons={m === 'khong-the'} initialOutcome={m === 'khong-the' ? 'NOT_CONFIRMED' : undefined} onDone={done} onSaveFailed={saveFailed} />
+          <ResultForm key={`${selected.code}-${m}`} ir={selected} me={me} simulateFailure={demo === 'luu-loi'} onlyReasons={m === 'khong-the'} initialOutcome={m === 'khong-the' ? 'NOT_CONFIRMED' : undefined} onDone={done} onSaveFailed={saveFailed} />
         </Modal>
       )}
       {selected && m === 'thu-lai' && (
@@ -158,7 +158,7 @@ function Detail({ ir, simulateFailure, onDone, onSaveFailed }: { ir: RecipientIn
       <h3 className="m-0 text-sm font-semibold text-ink">Kết quả nội bộ</h3>
       {ir.status === 'OPEN' ? (
         <>
-          <ResultForm ir={ir} me={me} simulateFailure={simulateFailure} onDone={onDone} onSaveFailed={onSaveFailed} />
+          <ResultForm key={ir.code} ir={ir} me={me} simulateFailure={simulateFailure} onDone={onDone} onSaveFailed={onSaveFailed} />
         </>
       ) : ir.status === 'WAITING_CS' ? (
         <>

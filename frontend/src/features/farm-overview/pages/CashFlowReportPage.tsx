@@ -161,7 +161,7 @@ export default function CashFlowReportPage() {
             <Badge>{applied.from} – {applied.to}</Badge>
             <Badge>{applied.source ? SOURCE_OPTIONS.find(([source]) => source === applied.source)?.[1] : 'Tất cả nguồn'}</Badge>
             <Badge>{applied.direction === 'IN' ? 'Thu' : applied.direction === 'OUT' ? 'Chi' : 'Tất cả chiều'}</Badge>
-            {JSON.stringify(draft) !== JSON.stringify(applied) && <span className="text-warn-fg">Bộ lọc đang soạn chưa áp dụng.</span>}
+            {(draft.from !== applied.from || draft.to !== applied.to || draft.source !== applied.source || draft.direction !== applied.direction) && <span className="text-warn-fg">Bộ lọc đang soạn chưa áp dụng.</span>}
           </div>
         </Panel>
 

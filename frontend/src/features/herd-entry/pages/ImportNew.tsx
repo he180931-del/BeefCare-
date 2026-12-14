@@ -464,18 +464,18 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
               <Card variant="panel" title="2. Chọn bê chờ xác nhận" sub={`${picked.length} / ${calves.length} bê được chọn`}>
                 {deathNotice && <Note tone="ok">{deathNotice}</Note>}
                 {calves.length === 0 && <Note>Chưa có bê chờ xác nhận. Hãy ghi kết quả lần đẻ tại Sinh sản rồi quay lại chọn bê.</Note>}
-                <Table scroll>
+                <Table stack={false}>
                   <thead>
                     <tr>
                       <Th className={`${TH} w-[20px]`} />
-                      <Th className={`${TH} w-[88px]`}>Bê · thẻ tai</Th>
-                      <Th className={`${TH} w-[130px]`}>Mẹ</Th>
-                      <Th className={`${TH} w-[150px]`}>Bố / nguồn tinh</Th>
-                      <Th className={`${TH} w-[76px]`}>Ngày sinh</Th>
-                      <Th className={`${TH} w-[52px]`}>Giới tính</Th>
-                      <Th className={`${TH} w-[68px]`}>Cân sơ sinh</Th>
-                      <Th className={`${TH} w-[96px]`}>Chuồng nhận</Th>
-                      <Th className={`${TH} w-[86px]`}>Mục đích nuôi</Th>
+                      <Th className={TH}>Bê · thẻ tai</Th>
+                      <Th className={TH}>Mẹ</Th>
+                      <Th className={TH}>Bố / nguồn tinh</Th>
+                      <Th className={TH}>Ngày sinh</Th>
+                      <Th className={TH}>Giới tính</Th>
+                      <Th className={TH}>Cân sơ sinh</Th>
+                      <Th className={TH}>Chuồng nhận</Th>
+                      <Th className={TH}>Mục đích nuôi</Th>
                       <Th className={TH} />
                     </tr>
                   </thead>
@@ -510,7 +510,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
                         </Td>
                         <Td className={TH}>
                           {c.calfOutcomeId != null && (
-                            <button type="button" aria-label="Đánh dấu chết trước đăng ký" className="min-w-[120px] cursor-pointer border-0 bg-transparent p-1 text-left text-[11px] font-semibold text-err-fg [overflow-wrap:normal] hover:underline" onClick={() => setDeathCalf(c)}>
+                            <button type="button" aria-label="Đánh dấu chết trước đăng ký" className="max-w-[100px] cursor-pointer border-0 bg-transparent p-1 text-left text-[11px] font-semibold leading-tight text-err-fg hover:underline" onClick={() => setDeathCalf(c)}>
                               Đánh dấu chết trước đăng ký
                             </button>
                           )}

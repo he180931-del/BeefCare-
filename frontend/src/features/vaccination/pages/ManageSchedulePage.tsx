@@ -44,7 +44,7 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
   const finished = cards.filter((c) => c.schedule.completed)
   const started = detail?.hasDoneDoses === true
   const [name, setName] = useState(s?.name ?? '')
-  const [vaccineId, setVaccineId] = useState(String(s?.vaccineId ?? options.vaccines[0].id))
+  const [vaccineId, setVaccineId] = useState(String(s?.vaccineId ?? options.vaccines[0]?.id ?? ''))
   const [firstDue, setFirstDue] = useState(s?.firstDueDate ?? options.now.slice(0, 10))
   const [doseCount, setDoseCount] = useState(String(s?.doseCount ?? 1))
   const [interval, setInterval] = useState(s?.intervalDays ? String(s.intervalDays) : '')

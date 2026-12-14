@@ -32,7 +32,11 @@ export default function AnnouncementListPage() {
   const location = useLocation()
   const [params] = useSearchParams()
   const [m, openModal, closeModal] = useModalParam()
-  const [tab, setTab] = useState<Tab>((params.get('tab') as Tab | null) ?? (writer ? 'authored' : 'received'))
+  const paramTab = params.get('tab') as Tab | null
+  const [tab, setTab] = useState<Tab>(paramTab ?? (writer ? 'authored' : 'received'))
+  useEffect(() => {
+    if (paramTab === 'received' || paramTab === 'authored' || paramTab === 'drafts') setTab(paramTab)
+  }, [paramTab])
   const [toast, setToast] = useState((location.state as { toast?: string } | null)?.toast ?? '')
   const [refresh, setRefresh] = useState(0)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -126,7 +130,7 @@ export default function AnnouncementListPage() {
                     >
                       <span className={`text-[13px] text-ink-strong ${a.unread ? 'font-bold' : 'font-semibold'}`}>{a.title}</span>
                       <span className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
-                        <span>{metaOf(a, tab)}</span>
+                        <span>{metaOf(a, activeTab)}</span>
                         {a.state === 'DRAFT' ? <Badge tone="outline">Bản nháp</Badge> : <Badge tone="ok" icon="circle-check">Đã đăng</Badge>}
                       </span>
                     </button>

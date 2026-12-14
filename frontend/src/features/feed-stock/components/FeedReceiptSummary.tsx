@@ -18,7 +18,7 @@ export default function FeedReceiptSummary({ rows, suppliers, loading = false }:
     .sort((left, right) => (lastUsed.get(right.id) ?? '').localeCompare(lastUsed.get(left.id) ?? '') || left.name.localeCompare(right.name, 'vi'))
   const owingNote = summary && summary.owedAmount !== null
     ? summary.owingCodes.length ? `${summary.owingCodes.length} phiếu · ${summary.owingCodes.join(', ')}` : 'Không còn phiếu nào chưa trả đủ'
-    : 'Chưa có dữ liệu thanh toán trong danh sách receipt.'
+    : loading ? 'Đang tải…' : 'Chưa có dữ liệu thanh toán trong danh sách phiếu nhập kho.'
   const owing = summary?.owedAmount ?? 0
   const supplierSub = suppliers === null
     ? 'Không thể tải nhà cung cấp'

@@ -64,7 +64,12 @@ export function nowIso(): string {
   return businessDateTime().slice(0, 16) + ':00'
 }
 
-export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]).join('').toUpperCase()
+export const initials = (name: string) => {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  if (!words.length) return ''
+  const first = words[0].charAt(0)
+  return (words.length > 1 ? first + words[words.length - 1].charAt(0) : first).toLocaleUpperCase('vi')
+}
 
 export const isClosed = (t: Pick<Ticket, 'status'>) => t.status === 'CLOSED'
 export const openIrOf = (t: Pick<Ticket, 'internalRequests'>, role?: TargetRole): InternalView | undefined =>

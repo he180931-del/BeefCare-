@@ -47,7 +47,7 @@ export default function ExportList() {
         <div className="flex-1" />
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <FilterSelect className="w-[215px]" value={preset} onChange={(e) => choosePreset(e.target.value)} aria-label="Kỳ nhanh">
+            <FilterSelect className="w-[230px]" value={preset} onChange={(e) => choosePreset(e.target.value)} aria-label="Kỳ nhanh">
               {preset === 'custom' && <option value="custom">Tùy chọn</option>}
               <option value="default">Mặc định (từ đầu quý trước)</option>
               {presets.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -66,9 +66,9 @@ export default function ExportList() {
 
       {/* Bento (Figma Tab 16 ④b): số liệu do máy chủ tính theo kỳ và loại đang chọn (SCR-41 #5–#8). */}
       <div className="grid grid-cols-1 gap-4 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-        <Metric surface="panel" tone="emphasis" label={!(period.all && !period.from) ? `Con đã xuất (${dm(period.from)} – ${dm(period.to)})` : 'Con đã xuất (tất cả thời gian)'} value={tiles?.cattleExited ?? '—'} note={byType || 'Chưa có con nào xuất trong kỳ'} />
-        <Metric compact surface="panel" tone={(tiles?.salesRevenue ?? 0) > 0 ? 'ok' : 'default'} label="Doanh thu bán bò" value={`${money(tiles?.salesRevenue)} đ`} note="Phiếu Bán, Loại thải đã xuất" />
-        <Metric compact surface="panel" tone={(tiles?.toCollect ?? 0) > 0 ? 'warn' : 'default'} warn={(tiles?.toCollect ?? 0) > 0} label="Còn phải thu" value={`${money(tiles?.toCollect)} đ`} note={tiles?.vouchersToCollect ? `${tiles.vouchersToCollect} phiếu` : 'Không còn nợ'} />
+        <Metric surface="panel" tone="emphasis" label={!(period.all && !period.from) ? `Con đã xuất (${dm(period.from)} – ${dm(period.to)})` : 'Con đã xuất (tất cả thời gian)'} value={tiles?.cattleExited ?? '—'} note={tiles ? (byType || 'Chưa có con nào xuất trong kỳ') : loading ? 'Đang tải…' : '—'} />
+        <Metric compact surface="panel" tone={(tiles?.salesRevenue ?? 0) > 0 ? 'ok' : 'default'} label="Doanh thu bán bò" value={tiles ? `${money(tiles.salesRevenue)} đ` : '—'} note="Phiếu Bán, Loại thải đã xuất" />
+        <Metric compact surface="panel" tone={(tiles?.toCollect ?? 0) > 0 ? 'warn' : 'default'} warn={(tiles?.toCollect ?? 0) > 0} label="Còn phải thu" value={tiles ? `${money(tiles.toCollect)} đ` : '—'} note={tiles ? (tiles.vouchersToCollect ? `${tiles.vouchersToCollect} phiếu` : 'Không còn nợ') : loading ? 'Đang tải…' : '—'} />
         <Metric compact surface="panel" tone={(tiles?.awaitingOwner ?? 0) > 0 ? 'err' : 'default'} label="Chờ chủ trại xác nhận" value={tiles?.awaitingOwner ?? '—'} note="Đề xuất từ ca sức khỏe" />
       </div>
 

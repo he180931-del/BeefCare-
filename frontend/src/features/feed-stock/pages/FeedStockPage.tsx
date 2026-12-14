@@ -159,7 +159,7 @@ export default function FeedStockPage() {
               aria-label="Nhóm thức ăn"
               value={group}
               onChange={(event) => setGroup(event.target.value as FeedGroup | 'ALL')}
-              className="sm:w-[170px]"
+              className="sm:w-[195px]"
             >
               <option value="ALL">Nhóm: Tất cả</option>
               {groups.map((item) => (
@@ -172,7 +172,7 @@ export default function FeedStockPage() {
               aria-label="Trạng thái tồn kho"
               value={status}
               onChange={(event) => setStatus(event.target.value as FeedStockStatus | 'ALL')}
-              className="sm:w-[170px]"
+              className="sm:w-[195px]"
             >
               <option value="ALL">Trạng thái: Tất cả</option>
               {Object.entries(STATUS_LABELS).map(([value, label]) => (

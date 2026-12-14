@@ -29,7 +29,8 @@ export default function CatalogueShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const technician = useSession()?.role === 'TECHNICIAN'
-  const useMobileShell = technician && useIsMobileViewport()
+  const isMobileViewport = useIsMobileViewport()
+  const useMobileShell = technician && isMobileViewport
   const tab = TABS.find((t) => pathname.split('/')[2] === t.value)?.value ?? 'giong'
   const content = (
     <div className="flex min-w-0 flex-col gap-4">

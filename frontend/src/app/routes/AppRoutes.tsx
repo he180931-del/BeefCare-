@@ -133,8 +133,8 @@ export default function AppRoutes() {
     <RouteErrorBoundary>
       <Suspense fallback={<div className="p-6"><LoadingBlock /></div>}>
         <Routes>
-        <Route path="/terms" element={<Legal kind="terms" />} />
-        <Route path="/data-policy" element={<Legal kind="policy" />} />
+        <Route path="/terms" element={<Legal kind="terms" signedIn />} />
+        <Route path="/data-policy" element={<Legal kind="policy" signedIn />} />
         <Route path="/" element={<HomeRedirect />} />
         {/* Google sends a first sign-in here; SessionProvider shows the terms on top, then this picks the real destination. */}
         <Route path="/chap-nhan-dieu-khoan" element={<HomeRedirect />} />

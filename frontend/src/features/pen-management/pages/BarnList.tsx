@@ -34,7 +34,8 @@ export default function BarnList() {
   const navigate = useNavigate()
   const session = useSession()
   const technician = session?.role === 'TECHNICIAN'
-  const useMobileShell = technician && useIsMobileViewport()
+  const isMobileViewport = useIsMobileViewport()
+  const useMobileShell = technician && isMobileViewport
   // Không có session (vd. test từng trang) thì không ẩn nút; quyền thật do backend kiểm tra.
   const canManage = !session || session.role === 'OWNER' || session.role === 'MANAGER'
   const [params, setParams] = useSearchParams()

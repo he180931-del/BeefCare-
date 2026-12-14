@@ -80,12 +80,12 @@ function AccountsContent() {
         <div className="w-[300px] max-w-full">
           <SearchInput value={filters.q} maxLength={100} placeholder="Tên, email…" aria-label="Tìm tài khoản theo tên hoặc email" onChange={(e) => choose({ q: e.target.value })} />
         </div>
-        <FilterSelect size="lg" className="w-[210px] max-w-full" aria-label="Lọc theo trạng thái" value={filters.status} onChange={(e) => choose({ status: e.target.value as Filters['status'] })}>
+        <FilterSelect size="lg" className="w-[235px] max-w-full" aria-label="Lọc theo trạng thái" value={filters.status} onChange={(e) => choose({ status: e.target.value as Filters['status'] })}>
           <option value="">Trạng thái: Tất cả</option>
           <option value="ACTIVE">Trạng thái: Đang hoạt động</option>
           <option value="SUSPENDED">Trạng thái: Tạm ngưng</option>
         </FilterSelect>
-        <FilterSelect size="lg" className="w-[230px] max-w-full" aria-label="Lọc theo vai trò nền tảng" value={filters.role} onChange={(e) => choose({ role: e.target.value as Filters['role'] })}>
+        <FilterSelect size="lg" className="w-[310px] max-w-full" aria-label="Lọc theo vai trò nền tảng" value={filters.role} onChange={(e) => choose({ role: e.target.value as Filters['role'] })}>
           <option value="">Vai trò nền tảng: Tất cả</option>
           <option value="NONE">Vai trò nền tảng: Không có</option>
           <option value="CS">Vai trò nền tảng: Nhân viên hỗ trợ (CS)</option>

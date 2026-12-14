@@ -23,6 +23,7 @@ export default function RecordPage() {
         {loading && !data ? <LoadingBlock />
           : error || !data ? <ErrorBlock message={userFacingError(error, 'Không tải được thông tin ghi nhận tiêm.')} onRetry={refetch} />
           : data.rows.length === 0 ? <EmptyBlock title="Chưa chọn bò nào để ghi nhận"  action={<Link to={back} className="text-brand">Quay lại</Link>} />
+          : data.options.vaccines.length === 0 ? <EmptyBlock title="Trại chưa có vắc-xin trong danh mục" sub="Thêm ít nhất một vắc-xin ở Danh mục & Tham số trước khi ghi nhận mũi tiêm." action={<Link to="/danh-muc/vac-xin" className="text-brand">Mở danh mục vắc-xin</Link>} />
           : <RecordForm ctx={data} back={back} />}
       </Layout>
     </CareWriterOnly>
@@ -37,13 +38,13 @@ function RecordForm({ ctx, back }: { ctx: RecordContext; back: string }) {
   const { options, rows } = ctx
   const first = options.vaccines.find((v) => v.id === ctx.vaccineId) ?? options.vaccines[0]
   const names = options.members.map((m) => m.name)
-  const [vaccineId, setVaccineId] = useState(String(first.id))
+  const [vaccineId, setVaccineId] = useState(first ? String(first.id) : '')
   const [administeredAt, setAdministeredAt] = useState(options.now)
   // Vắc-xin không có liều tham chiếu (0): ô Liều để trống, liều không bắt buộc (spec FE-09 §3.3).
-  const [amount, setAmount] = useState(first.referenceDose > 0 ? String(first.referenceDose) : '')
-  const [route, setRoute] = useState<VaccineRoute>(first.route)
+  const [amount, setAmount] = useState((first?.referenceDose ?? 0) > 0 ? String(first!.referenceDose) : '')
+  const [route, setRoute] = useState<VaccineRoute>(first?.route ?? 'IM')
   const [routeOther, setRouteOther] = useState('')
-  const [withdrawal, setWithdrawal] = useState(String(first.withdrawalDays))
+  const [withdrawal, setWithdrawal] = useState(String(first?.withdrawalDays ?? 0))
   // Người tiêm mặc định là người đang đăng nhập; không có trong danh sách thành viên thì để trống (không bắt buộc).
   const [vaccinator, setVaccinator] = useState(session?.fullName && names.includes(session.fullName) ? session.fullName : '')
   const [other, setOther] = useState('')

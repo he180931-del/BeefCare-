@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { activateTableRow, activateTableRowByKey, Button, Card, EmptyBlock, ErrorBlock, FilterSelect, Icon, interactiveRowClass, LoadingBlock, Metric, Note, PageHeader, Pagination, SearchInput, Table, Td, Th } from '../../../shared/ui'
@@ -28,12 +28,18 @@ const TILES: Array<{ status: ServiceStatus | ''; label: string; value: (t: FarmT
 /** SCR-12 (UC-FE02-04): tổng quan dịch vụ các trại cho PM; không có dữ liệu bò hay chăm sóc (GBR-11). */
 export default function FarmServiceRoutes() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const urlQ = searchParams.get('q') ?? ''
   const canAct = usePmAccess()
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(urlQ)
   const [status, setStatus] = useState<ServiceStatus | ''>('')
   const [sort, setSort] = useState<FarmSort>('name')
   // Table III-1: 20 rows a page; a new search, filter or sort starts again at the first page.
   const [page, setPage] = useState(0)
+  useEffect(() => {
+    setQ(urlQ)
+    setPage(0)
+  }, [urlQ])
   const [tick, setTick] = useState(0)
   const [targetId, setTargetId] = useState<number | null>(null)
   const [message, setMessage] = useState<string | null>(null)

@@ -21,7 +21,7 @@ export function PasswordField({ label, id, value, onChange, error, autoComplete,
 
 export function GoogleButton({ client, label }: { client: AuthClient; label: string }) {
   const glyph = <span aria-hidden="true" className="absolute left-5 text-xl font-bold">G</span>
-  if (client.mode === 'mock') return <button type="button" disabled className={googleButtonClass} title="Google OAuth chỉ khả dụng khi nối máy chủ">{glyph}{label}</button>
+  if (client.mode === 'mock') return <button type="button" disabled className={`${googleButtonClass} disabled:cursor-not-allowed disabled:opacity-55`} title="Google OAuth chỉ khả dụng khi nối máy chủ">{glyph}{label}</button>
   return <a href={googleAuthorizationUrl()} className={`${googleButtonClass} no-underline`}>{glyph}{label}</a>
 }
 

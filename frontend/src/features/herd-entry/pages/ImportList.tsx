@@ -135,7 +135,7 @@ export default function ImportList() {
             tone="emphasis"
             label={from ? `Phiếu đã nhập (từ ${dm(from)})` : to ? `Phiếu đã nhập (đến ${dm(to)})` : 'Phiếu đã nhập (tất cả thời gian)'}
             value={shown(Number(tiles.postedVouchers ?? 0))}
-            note={`${Number(tiles.draftVouchers ?? 0)} phiếu nháp chưa lưu`}
+            note={ready ? `${Number(tiles.draftVouchers ?? 0)} phiếu nháp chưa lưu` : loading ? 'Đang tải…' : '—'}
           />
           <Metric
             compact
@@ -143,7 +143,7 @@ export default function ImportList() {
             tone={Number(tiles.cattleEntered ?? 0) > 0 ? 'ok' : 'default'}
             label="Số con đã nhập"
             value={shown(Number(tiles.cattleEntered ?? 0))}
-            note={`Mua ngoài ${Number(tiles.cattlePurchased ?? 0)} · Bê sinh tại trại ${Number(tiles.cattleFarmBorn ?? 0)}`}
+            note={ready ? `Mua ngoài ${Number(tiles.cattlePurchased ?? 0)} · Bê sinh tại trại ${Number(tiles.cattleFarmBorn ?? 0)}` : loading ? 'Đang tải…' : '—'}
           />
           <Metric compact surface="panel" label="Tiền mua bò" value={shown(`${money(Number(tiles.purchaseAmount ?? 0))} đ`)} note="Gồm phí vận chuyển" />
           <Metric
@@ -152,7 +152,7 @@ export default function ImportList() {
             tone={Number(tiles.owedToSellers ?? 0) > 0 ? 'warn' : 'default'}
             label="Còn nợ nguồn bán"
             value={shown(`${money(Number(tiles.owedToSellers ?? 0))} đ`)}
-            note={Number(tiles.owedToSellers ?? 0) > 0 ? `${owedVouchers} phiếu còn nợ` : 'Không còn nợ'}
+            note={ready ? (Number(tiles.owedToSellers ?? 0) > 0 ? `${owedVouchers} phiếu còn nợ` : 'Không còn nợ') : loading ? 'Đang tải…' : '—'}
           />
         </div>
         </div>
@@ -161,16 +161,16 @@ export default function ImportList() {
           <Table scroll>
             <thead>
               <tr>
-                {sortHeader('code', 'Mã phiếu', 'w-[110px]')}
-                {sortHeader('date', 'Ngày nhập', 'w-[95px]')}
-                <Th className={`${TH} w-[100px]`}>Loại nhập</Th>
-                <Th className={`${TH} w-[220px]`}>Nguồn / bò mẹ</Th>
-                <Th className={`${TH} w-[50px]`}>Số con</Th>
-                <Th className={`${TH} w-[70px]`}>Tổng cân</Th>
-                <Th className={`${TH} w-[100px]`}>Tổng tiền (đ)</Th>
-                <Th className={`${TH} w-[85px]`}>Còn nợ (đ)</Th>
-                <Th className={`${TH} w-[80px]`}>Trạng thái</Th>
-                <Th className={`${TH} w-[60px]`} />
+                {sortHeader('code', 'Mã phiếu', 'w-[96px]')}
+                {sortHeader('date', 'Ngày nhập', 'w-[84px]')}
+                <Th className={`${TH} w-[80px]`}>Loại nhập</Th>
+                <Th className={`${TH} w-[150px]`}>Nguồn / bò mẹ</Th>
+                <Th className={`${TH} w-[46px]`}>Số con</Th>
+                <Th className={`${TH} w-[64px]`}>Tổng cân</Th>
+                <Th className={`${TH} w-[86px]`}>Tổng tiền (đ)</Th>
+                <Th className={`${TH} w-[76px]`}>Còn nợ (đ)</Th>
+                <Th className={`${TH} w-[76px]`}>Trạng thái</Th>
+                <Th className={`${TH} w-[52px]`} />
               </tr>
             </thead>
             <tbody>
