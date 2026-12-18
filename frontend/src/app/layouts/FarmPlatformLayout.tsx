@@ -138,7 +138,7 @@ export default function Layout({ title, user = 'owner', children }: { title: str
  * Layout route giữ cố định sidebar + topbar xuyên suốt quá trình chuyển trang; chỉ phần nội dung trong `<main>`
  * (Suspense + Outlet) tải lại khi chuyển route. Trang onboarding transfer và giao diện điện thoại KTV đi thẳng ra `<Outlet />`.
  */
-export function PersistentAppShell() {
+export function PersistentAppShell({ onPreloadRoute }: { onPreloadRoute?: (path: string) => void } = {}) {
   const session = useSession()
   const isMobile = useIsMobileViewport()
   const location = useLocation()
@@ -166,7 +166,7 @@ export function PersistentAppShell() {
     : routeDefaultTitle(location.pathname, session?.role)
 
   return (
-    <FarmPlatformShell title={title}>
+    <FarmPlatformShell title={title} onPreloadRoute={onPreloadRoute}>
       <PersistentShellContext.Provider value={shellHandle}>
         <Suspense fallback={<LoadingBlock variant="panel" />}>
           <Outlet />
@@ -176,7 +176,7 @@ export function PersistentAppShell() {
   )
 }
 
-function FarmPlatformShell({ title, user = 'owner', children }: { title: string; user?: keyof typeof USERS; children: ReactNode }) {
+function FarmPlatformShell({ title, user = 'owner', onPreloadRoute, children }: { title: string; user?: keyof typeof USERS; onPreloadRoute?: (path: string) => void; children: ReactNode }) {
   const session = useSession()
   const isMobile = useIsMobileViewport()
   const navigate = useNavigate()
@@ -311,6 +311,8 @@ function FarmPlatformShell({ title, user = 'owner', children }: { title: string;
                     to={it.to}
                     // Mục cha cùng tiền tố với mục con (Hàng đợi / Ticket được giao) không được sáng cùng lúc.
                     end={it.to === '/kt' || g.items.some((other) => other !== it && other.to.startsWith(`${it.to}/`))}
+                    onMouseEnter={() => onPreloadRoute?.(it.to)}
+                    onFocus={() => onPreloadRoute?.(it.to)}
                     onClick={() => setOpen(false)}
                     className={({ isActive }) => `${NAV} ${lit(it.to, isActive) ? 'bg-side-active font-semibold text-white' : 'text-side-text'}`}
                   >

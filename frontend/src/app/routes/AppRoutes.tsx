@@ -27,6 +27,7 @@ import { LoadingBlock } from '../../shared/ui'
 import { PersistentAppShell } from '../layouts/FarmPlatformLayout'
 import { RequireFarm } from './RequireFarm'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
+import { preloadRoute } from './routePreload'
 import { loadLegalPage } from '../../features/authentication/routes'
 
 // Mỗi trang tải lazy: lỗi ở một trang không làm hỏng các trang khác.
@@ -163,7 +164,7 @@ export default function AppRoutes() {
         <Route path="/nen-tang/ho-so" element={<Navigate to="/" replace />} />
 
         {/* Các trang dùng khung menu (sidebar + topbar): giữ cố định khung, chỉ tải lại nội dung bên trong `<main>`. */}
-        <Route element={<PersistentAppShell />}>
+        <Route element={<PersistentAppShell onPreloadRoute={preloadRoute} />}>
           <Route path="/tong-quan" element={desk(<FarmDashboard />)} />
           <Route path="/nhac-viec" element={farmMember(<TechnicianAdaptive desktop={<Reminders />} mobile={<TechnicianReminders />} />)} />
           <Route path="/bao-cao" element={desk(<ManagementReport />)} />

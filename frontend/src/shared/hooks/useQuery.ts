@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type DependencyList } from 'react'
+import { clearSharedReadCache } from '../api/readCache'
 
 /** Loads data for a page. A newer request (or `setData`) wins: the answer of an older, stale request is ignored. */
 export function useQuery<T>(fetcher: () => Promise<T>, deps: DependencyList = []) {
@@ -21,12 +22,16 @@ export function useQuery<T>(fetcher: () => Promise<T>, deps: DependencyList = []
     requestId.current += 1
     setState({ data, loading: false, error: null })
   }, [])
-  useEffect(() => {
+  // Start before paint so cached reads settle immediately when returning to a visited page without a loading flash.
+  useLayoutEffect(() => {
     void run().catch(() => undefined)
     return () => { requestId.current += 1 }
   }, deps)
-  // Screens wire `onRetry={query.refetch}` and `await query.refetch()` after a command: a failure stays in `error` (shown by
-  // the screen) and never becomes an unhandled rejection. Resolves the data, or undefined when loading failed.
-  const refetch = useCallback((): Promise<T | undefined> => run().catch(() => undefined), [run])
+  // Screens wire `onRetry={query.refetch}` and `await query.refetch()` after a command: always read fresh from the
+  // server on explicit refetch, and keep failures in `error` (never an unhandled rejection).
+  const refetch = useCallback((): Promise<T | undefined> => {
+    clearSharedReadCache()
+    return run().catch(() => undefined)
+  }, [run])
   return { ...state, refetch, setData }
 }
