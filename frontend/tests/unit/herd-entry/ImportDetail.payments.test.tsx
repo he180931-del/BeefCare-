@@ -21,7 +21,7 @@ const first = { id: 11, version: 0, status: 'RECORDED' as const, date: '2026-10-
 const row: HerdEntry = { id: 'PN-1', version: 9, date: '2026-10-20', status: 'Đã nhập', total: 10000000, paid: 5000000, debt: 5000000,
   detail: { payments: [first, { ...first, id: 12, version: 2, amount: 2000000 }], cows: [], history: [] } }
 const latest: HerdEntry = { ...row, version: 10, paid: 2000000, debt: 8000000,
-  detail: { ...row.detail, payments: [{ ...first, status: 'VOIDED', voidReason: 'Nhập nhầm', voidedAt: '2026-11-22T18:05:00Z' }, row.detail!.payments![1]] } }
+  detail: { ...row.detail, cows: [{ code: 'BC-1', lineStatus: 'VALID', herdStatus: 'ACTIVE' }], payments: [{ ...first, status: 'VOIDED', voidReason: 'Nhập nhầm', voidedAt: '2026-11-22T18:05:00Z' }, row.detail!.payments![1]] } }
 beforeEach(() => { state.role = 'OWNER'; state.backend = true; state.get.mockReset().mockResolvedValue(structuredClone(row)); state.voidPayment.mockReset().mockResolvedValue({}) })
 function page() { return render(<MemoryRouter initialEntries={['/herd-entry/PN-1']}><Routes><Route path="/herd-entry/:id" element={<ImportDetail />} /></Routes></MemoryRouter>) }
 async function open() { const user = userEvent.setup(); page(); const buttons = await screen.findAllByRole('button', { name: 'Hủy' }); await user.click(buttons[0]); return user }
@@ -97,7 +97,8 @@ it('uses the same server paid amount in the recording and whole-voucher void dia
   expect(await screen.findByText(/Khoản đã thanh toán 2.000.000 đ vẫn giữ trong lịch sử/)).toBeInTheDocument()
 })
 it.each(['TECHNICIAN', ''])('hides entry payment commands from role %s', async role => {
-  state.role = role; page(); await screen.findByText('PN-1', { exact: false })
+  state.role = role; state.get.mockResolvedValue(latest); page(); await screen.findByText('PN-1', { exact: false })
+  expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Hủy' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Ghi thanh toán' })).not.toBeInTheDocument()
 })

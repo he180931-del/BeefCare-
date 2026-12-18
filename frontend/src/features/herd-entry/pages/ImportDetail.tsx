@@ -39,10 +39,10 @@ export default function ImportDetail() {
   const [demoHistoryLine, setDemoHistoryLine] = useState<EntryCattleDetail | null>(null)
   const [paymentToVoid, setPaymentToVoid] = useState<EntryPayment | null>(null)
   const [notice, setNotice] = useState('')
-  const paymentRole = role === 'OWNER' || role === 'MANAGER'
+  const canManageEntry = role === 'OWNER' || role === 'MANAGER'
   const closePaymentVoid = () => { setPaymentToVoid(null); closeModal() }
-  const detailQuery = useEntryDetail(recordId)
-  const { record: r, detail: d, loading, paymentError, voidError, documentError, canPay, canCancel, savePayment, cancelRecord, viewDocument } = detailQuery
+  const detailQuery = useEntryDetail(recordId, canManageEntry)
+  const { record: r, detail: d, loading, paymentError, voidError, documentError, canPay, canCancel, blockCancel, savePayment, cancelRecord, viewDocument } = detailQuery
 
   if (!r && loading) {
     return (
@@ -61,9 +61,9 @@ export default function ImportDetail() {
   }
 
   const { paid, outstanding } = entryPaymentTotals(r)
-  const paymentActions = entryPaymentVoidEnabled && paymentRole && r.status === 'Đã nhập'
-  const lineActions = entryLineCorrectionEnabled && (role === 'OWNER' || role === 'MANAGER') && r.status === 'Đã nhập'
-  const historyActions = !entryLineCorrectionEnabled && entryHistoryDemoEnabled && paymentRole && r.status === 'Đã nhập' && !isFarmBornEntry(r)
+  const paymentActions = entryPaymentVoidEnabled && canManageEntry && r.status === 'Đã nhập'
+  const lineActions = entryLineCorrectionEnabled && canManageEntry && r.status === 'Đã nhập'
+  const historyActions = !entryLineCorrectionEnabled && entryHistoryDemoEnabled && canManageEntry && r.status === 'Đã nhập' && !isFarmBornEntry(r)
   const selectedLine = lineActions ? d.cows?.find(line => line.lineStatus === 'VALID' && line.herdStatus === 'ACTIVE' && line.entryId != null && String(line.entryId) === params.get('entry')) : undefined
   const lineModal = (name?: 'line', entryId?: number) => {
     const next = new URLSearchParams(params)
@@ -78,7 +78,7 @@ export default function ImportDetail() {
       <div className="contents leading-[normal]">
         <PageHeader title={<span className="inline-flex flex-wrap items-center gap-3">{`Phiếu nhập ${r.id}`}<EntryStatusBadge status={r.status} /></span>}>
           <Button onClick={() => window.print()}><Icon name="printer" />In phiếu</Button>
-          {r.status === 'Đã nhập' && <Button disabled={!canCancel} onClick={() => openModal('cancel')}><Icon name="circle-x" />Hủy phiếu</Button>}
+          {canCancel && <Button onClick={() => openModal('cancel')}><Icon name="circle-x" />Hủy phiếu</Button>}
         </PageHeader>
         <div className="contents print:hidden">
           {Boolean(paymentError || voidError) && !isVersionConflict(paymentError || voidError) && !m && <Note tone="err">{herdEntryError(paymentError || voidError)}</Note>}
@@ -180,7 +180,7 @@ export default function ImportDetail() {
                 <VoucherPaymentTable payments={d.payments ?? []} onVoid={paymentActions ? payment => { setPaymentToVoid(payment); openModal('void-payment') } : undefined} />
                 {r.status === 'Đã hủy' && <Note>Phiếu đã hủy: {r.cancelReason}</Note>}
                 {r.status !== 'Đã hủy' && outstanding === 0 && <div className="print:hidden"><Note tone="ok">Đã thanh toán đủ – "Ghi thanh toán" chỉ hiện khi còn nợ.</Note></div>}
-                {canPay && paymentRole && outstanding > 0 && (
+                {canPay && canManageEntry && outstanding > 0 && (
                   <Button block className="rounded-[4px] text-[13px] font-semibold" onClick={() => openModal('pay')}>
                     Ghi thanh toán
                   </Button>
@@ -197,9 +197,9 @@ export default function ImportDetail() {
 
       </div>
 
-      {m === 'pay' && canPay && paymentRole && <PayModal record={r} saving={detailQuery.paymentSaving} error={paymentError} onReload={async () => { await detailQuery.reload(); closeModal() }} onSave={async (value) => { const message = await savePayment(value); setNotice(message ?? ''); closeModal() }} onClose={closeModal} />}
+      {m === 'pay' && canPay && canManageEntry && <PayModal record={r} saving={detailQuery.paymentSaving} error={paymentError} onReload={async () => { await detailQuery.reload(); closeModal() }} onSave={async (value) => { const message = await savePayment(value); setNotice(message ?? ''); closeModal() }} onClose={closeModal} />}
       {m === 'void-payment' && paymentActions && paymentToVoid && <VoidVoucherPaymentModal key={`${r.id}:${paymentToVoid.id}`} payment={paymentToVoid} onVoid={voidEntryPayment} onClose={closePaymentVoid} onReload={async () => { await detailQuery.reload(); closePaymentVoid() }} onSuccess={async payment => { setNotice(`Đã hủy khoản thanh toán ${money(payment.amount)} đ.`); closePaymentVoid(); await detailQuery.refetch() }} />}
-      {m === 'cancel' && canCancel && <CancelModal record={r} saving={detailQuery.voidSaving} error={voidError} onReload={async () => { await detailQuery.reload(); closeModal() }} onConfirm={async (reason) => { const message = await cancelRecord(reason); setNotice(message ?? ''); closeModal() }} onClose={closeModal} />}
+      {m === 'cancel' && canCancel && <CancelModal record={r} saving={detailQuery.voidSaving} error={voidError} onReload={async () => { await detailQuery.reload(); closeModal() }} onConfirm={async (reason) => { const message = await cancelRecord(reason); setNotice(message ?? ''); closeModal() }} onClose={blocked => { if (blocked) blockCancel(); closeModal() }} />}
       {m === 'line' && selectedLine && <EntryLineModal key={`${r.id}:${selectedLine.entryId}`} record={r} line={selectedLine} onClose={() => lineModal()} onReload={async () => { await detailQuery.reload(); lineModal() }} onSuccess={async result => { setLineResult(result); lineModal(); await detailQuery.refetch() }} />}
       {historyActions && demoHistoryLine && <EntryHistoryDemoModal record={r} line={demoHistoryLine} onClose={() => setDemoHistoryLine(null)} onSaved={async () => {
         setDemoHistoryLine(null); setLineResult({ notice: { code: 'MSG-FE06-06', params: {}, message: 'Đã sửa khai báo lịch sử.' }, overpaidNotice: null }); await detailQuery.refetch()

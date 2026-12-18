@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { downloadEntryAttachment, herdEntryApi, voidHerdEntry } from '../api'
+import { downloadEntryAttachment, entryVoucherVoidCheck, herdEntryApi, voidHerdEntry } from '../api'
 import { useMutation } from '../../../shared/hooks/useMutation'
 import { useQuery } from '../../../shared/hooks/useQuery'
 import type { CattleInput } from '../../cattle'
@@ -7,9 +7,10 @@ import type { EntryDetail, EntryPayment, EntryVoidOutcome, HerdEntry } from '../
 import { herdEntryError } from '../api/herdEntryError'
 import type { VoucherPaymentSnapshot, VoucherSnapshot } from '../../../shared/api/snapshotVersion'
 import { entryPaymentTotals } from '../domain/entryPaymentTotals'
+import { canVoidEntryVoucher } from './useEntryVoucherVoidCheck'
 import { money } from '../../../shared/lib/format'
 
-export function useEntryDetail(recordId: string) {
+export function useEntryDetail(recordId: string, canManageEntry: boolean) {
   const [documentError, setDocumentError] = useState<string | null>(null)
   const query = useQuery<HerdEntry>(() => herdEntryApi.get(recordId), [recordId])
   const payment = useMutation<{ recordId: string; payment: EntryPayment & { note?: string }; snapshot: VoucherPaymentSnapshot }, HerdEntry>(({ recordId: targetId, payment: value, snapshot }) => herdEntryApi.recordPayment(targetId, value, snapshot))
@@ -17,7 +18,15 @@ export function useEntryDetail(recordId: string) {
   const record = query.data
   const detail: EntryDetail = { cows: [], payments: [], docs: [], history: [], ...record?.detail }
   const canPay = Boolean(record && entryPaymentTotals(record).outstanding > 0 && record.status === 'Đã nhập')
-  const canCancel = Boolean(record && record.status === 'Đã nhập' && detail.cows?.length)
+  const candidate = canManageEntry && !query.loading && record?.status === 'Đã nhập' && detail.cows?.some(cow => cow.lineStatus !== 'VOID')
+    && (record.id === recordId || String(record.backendId) === recordId) ? record : null
+  const { data: allowedRecord, setData: setAllowedRecord, loading: checking } = useQuery(async () => {
+    if (!candidate) return null
+    const check = await entryVoucherVoidCheck(candidate)
+    return canVoidEntryVoucher(check) ? candidate : null
+  }, [candidate])
+  const canCancel = candidate !== null && !checking && allowedRecord === candidate
+  const blockCancel = () => setAllowedRecord(null)
 
   /** Records a payment and returns MSG-FE06-14 with the outstanding amount of the reloaded voucher. */
   const savePayment = async (value: EntryPayment): Promise<string | undefined> => {
@@ -30,7 +39,7 @@ export function useEntryDetail(recordId: string) {
 
   /** Voids the whole voucher and returns MSG-FE06-22. */
   const cancelRecord = async (reason: string): Promise<string | undefined> => {
-    if (!record) return undefined
+    if (!record || !canCancel) return undefined
     const outcome = await cancellation.mutate({
       recordId: record.id,
       snapshot: { expectedVersion: record.version, backendId: record.backendId },
@@ -78,6 +87,7 @@ export function useEntryDetail(recordId: string) {
     documentError,
     canPay,
     canCancel,
+    blockCancel,
     savePayment,
     cancelRecord,
     viewDocument,

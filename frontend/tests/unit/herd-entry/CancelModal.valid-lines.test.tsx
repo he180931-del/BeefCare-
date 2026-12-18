@@ -11,3 +11,11 @@ it('only previews still-valid cattle and places when another entry line was alre
   expect(dialog.queryByRole('row', { name: /BC-VOID/ })).not.toBeInTheDocument()
   expect(dialog.getByText(/giải phóng/)).toHaveTextContent('giải phóng 1 chỗ')
 })
+
+it('blocks an exited animal even without an event list in the demo data', async () => {
+  render(<CancelModal record={{ id: 'PN-1', status: 'Đã nhập', detail: { cows: [
+    { code: 'BC-EXITED', lineStatus: 'VALID', herdStatus: 'EXITED' },
+  ] } }} onClose={vi.fn()} onConfirm={vi.fn()} />)
+  expect(await screen.findByText('Bị chặn')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Hủy phiếu nhập' })).toBeDisabled()
+})
