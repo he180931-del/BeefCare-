@@ -22,3 +22,11 @@ export const backendMode: BackendMode = env.VITE_BEEFCARE_DATA_SOURCE === 'local
 /** Backend origin. Empty means relative `/api` paths through the Vite proxy. */
 export const backendBaseUrl = env.VITE_BEEFCARE_API_URL || ''
 
+/** Resolves a backend `/api/...` path against `VITE_BEEFCARE_API_URL` when frontend and backend live on different origins. */
+export function resolveBackendUrl(path: string | null | undefined): string | undefined {
+  if (!path) return undefined
+  if (!path.startsWith('/api/')) return path
+  const base = backendBaseUrl.replace(/\/$/, '')
+  return base ? `${base}${path}` : path
+}
+

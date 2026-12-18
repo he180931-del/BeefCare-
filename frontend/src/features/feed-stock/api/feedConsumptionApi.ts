@@ -30,7 +30,7 @@ function parseConsumptionReport(value: unknown): FeedConsumptionBackendReport {
     throw new Error('Dữ liệu báo cáo tiêu thụ từ máy chủ không hợp lệ.')
   }
   const rawRows: FeedConsumptionBackendRow[] = asRows(body.rawRows).map((row) => {
-    if (!isFiniteNumber(row.penId) || typeof row.penCode !== 'string' || typeof row.herdGroup !== 'string'
+    if (!isFiniteNumber(row.penId) || typeof row.penCode !== 'string' || (row.herdGroup !== null && typeof row.herdGroup !== 'string')
       || !isFiniteNumber(row.feedItemId) || typeof row.feedCode !== 'string'
       || !isFiniteNumber(row.plannedKg) || !isFiniteNumber(row.actualKg)
       || (row.varianceRatio !== null && !isFiniteNumber(row.varianceRatio))
@@ -40,7 +40,7 @@ function parseConsumptionReport(value: unknown): FeedConsumptionBackendReport {
     return {
       penId: row.penId,
       penCode: row.penCode,
-      herdGroup: row.herdGroup,
+      herdGroup: row.herdGroup ?? 'Unknown',
       feedItemId: row.feedItemId,
       feedCode: row.feedCode,
       plannedKg: row.plannedKg,

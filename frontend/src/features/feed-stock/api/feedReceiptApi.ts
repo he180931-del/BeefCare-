@@ -89,8 +89,22 @@ function mapAttachment(value: unknown): FeedReceiptAttachment {
   }
 }
 
+async function readFileBytes(file: File): Promise<Uint8Array> {
+  if (typeof file.arrayBuffer === 'function') return new Uint8Array(await file.arrayBuffer())
+  if (typeof FileReader !== 'undefined') {
+    const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as ArrayBuffer)
+      reader.onerror = () => reject(reader.error ?? new Error('Không thể đọc tệp đính kèm.'))
+      reader.readAsArrayBuffer(file)
+    })
+    return new Uint8Array(buffer)
+  }
+  return new Uint8Array(await new Response(file).arrayBuffer())
+}
+
 async function attachmentKey(receiptId: number, file: File) {
-  const bytes = new Uint8Array(await file.arrayBuffer())
+  const bytes = await readFileBytes(file)
   let digest = 2166136261
   for (const byte of bytes) digest = Math.imul(digest ^ byte, 16777619)
   const hash = (digest >>> 0).toString(16).padStart(8, '0')

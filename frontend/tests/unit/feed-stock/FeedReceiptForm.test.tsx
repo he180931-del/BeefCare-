@@ -211,4 +211,149 @@ describe('SCR-79 Feed Receipt form', () => {
     expect(screen.queryByRole('button', { name: 'Tăng số lượng dòng 1' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Đã thanh toán')).toHaveValue(20_000)
   })
+
+  it('posts a receipt when optional fee/paid fields are cleared and supports multiple lots of the same feed', async () => {
+    const user = userEvent.setup()
+    renderApp('/thuc-an/phieu-nhap/moi')
+    await screen.findByRole('heading', { name: 'Phiếu nhập kho mới' })
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Nhà cung cấp' }), '201')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Thức ăn dòng 1' }), '101')
+    await user.type(screen.getByLabelText('Số lô dòng 1'), 'LO-A')
+    await user.type(screen.getByLabelText('Số lượng dòng 1'), '10')
+    await user.type(screen.getByLabelText('Đơn giá dòng 1'), '12000')
+
+    await user.click(screen.getByRole('button', { name: 'Thêm mặt hàng' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Thức ăn dòng 2' }), '101')
+    await user.type(screen.getByLabelText('Số lô dòng 2'), 'LO-B')
+    await user.type(screen.getByLabelText('Số lượng dòng 2'), '5')
+    await user.type(screen.getByLabelText('Đơn giá dòng 2'), '13000')
+
+    await user.clear(screen.getByLabelText('Phí vận chuyển'))
+    await user.clear(screen.getByLabelText('Đã thanh toán'))
+    await user.click(screen.getByRole('button', { name: 'Lưu & cộng kho' }))
+
+    expect(await screen.findByRole('heading', { name: 'Phiếu nhập kho' })).toBeInTheDocument()
+    const created = (await listFeedReceipts()).find((row) => row.status === 'POSTED' && row.code.endsWith('0032'))
+    expect(created).toBeDefined()
+    expect(created?.lines).toHaveLength(2)
+    expect(created?.transportFee).toBe(0)
+    expect(created?.amountPaid).toBe(0)
+    expect((await listFeedStock()).find((row) => row.feedItemId === 101)?.onHandKg).toBe(FEED_STOCK_MOCK[0].onHandKg + 15)
+  })
+
+  it('requires a payment method when amountPaid > 0 and ignores stale hidden paymentDate when reset to 0', async () => {
+    const user = userEvent.setup()
+    renderApp('/thuc-an/phieu-nhap/moi')
+    await screen.findByRole('heading', { name: 'Phiếu nhập kho mới' })
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Nhà cung cấp' }), '201')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Thức ăn dòng 1' }), '101')
+    await user.type(screen.getByLabelText('Số lượng dòng 1'), '10')
+    await user.type(screen.getByLabelText('Đơn giá dòng 1'), '10000')
+    await user.clear(screen.getByLabelText('Đã thanh toán'))
+    await user.type(screen.getByLabelText('Đã thanh toán'), '50000')
+    expect(screen.getByText('Bắt buộc khi đã thanh toán > 0 đ.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Lưu & cộng kho' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chọn hình thức và ngày thanh toán.')
+
+    fireEvent.change(screen.getByLabelText('Ngày trả lần đầu'), { target: { value: '2020-01-01' } })
+    await user.clear(screen.getByLabelText('Đã thanh toán'))
+    await user.type(screen.getByLabelText('Đã thanh toán'), '0')
+    await user.click(screen.getByRole('button', { name: 'Lưu & cộng kho' }))
+
+    expect(await screen.findByRole('heading', { name: 'Phiếu nhập kho' })).toBeInTheDocument()
+  })
+})
+
+describe('SCR-79 Feed Receipt backend attachment workflow', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.stubEnv('VITE_BEEFCARE_DATA_SOURCE', 'backend')
+    sessionStorage.setItem('beefcare.currentFarmId', '9')
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    sessionStorage.removeItem('beefcare.currentFarmId')
+  })
+
+  it('normalizes image/jpg MIME, saves draft, uploads attachment, and posts; keeps draft open if upload fails', async () => {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    const calls: Array<{ method: string; path: string; uploadedType?: string }> = []
+    let failUpload = true
+    const draftView = {
+      id: 901, code: 'PNK-2026-0099', receiptDate: todayIso(), supplierId: 201, supplierName: 'NCC 1',
+      invoiceNumber: null, receivedBy: null, storageLocation: null, note: null, status: 'DRAFT',
+      goodsAmount: 100000, transportFee: 0, totalPayable: 100000, amountPaid: 0, outstandingAmount: 100000,
+      initialPaymentAmount: 0, initialPaymentMethod: null, initialPaymentDate: null, paymentDueDate: null,
+      paymentState: 'UNPAID', version: 0, createdById: 1, createdByName: 'Owner', createdAt: '2026-11-01T08:00:00Z',
+      postedById: null, postedByName: null, postedAt: null, voidReason: null, voidedById: null, voidedByName: null, voidedAt: null,
+      lines: [{ id: 1, feedItemId: 101, feedCode: 'TA-01', feedName: 'Cỏ voi', lotNumber: null, expiryDate: null, quantityPurchase: 10, purchaseUnit: 'kg', kgReceived: 10, unitPrice: 10000, lineAmount: 100000 }],
+    }
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://backend.test')
+      const method = init?.method ?? 'GET'
+      const path = url.pathname
+      let uploadedType: string | undefined
+      if (init?.body && typeof (init.body as FormData).get === 'function') {
+        const file = (init.body as FormData).get('file')
+        if (file && typeof file === 'object' && 'type' in file) uploadedType = String((file as Blob).type)
+      }
+      calls.push({ method, path, uploadedType })
+      if (path === '/api/csrf') return json({ token: 'csrf' })
+      if (path === '/api/farms/9/feed/stock') return json([{ feedItemId: 101, code: 'TA-01', name: 'Cỏ voi', group: 'GREEN_ROUGHAGE', onHandKg: 100, minimumStockKg: 20, averageDailyUseKg: 5, daysOfCover: 20, stockValue: 100000, status: 'SUFFICIENT', version: 0, nearestLotNumber: null, nearestLotExpiryDate: null }])
+      if (path === '/api/farms/9/feed/catalogue') return json([{ id: 101, code: 'TA-01', name: 'Cỏ voi', feedGroup: 'GREEN_ROUGHAGE', stockUnit: 'kg', purchaseUnit: null, kgPerPurchaseUnit: null, minimumStockKg: 20, nutritionNote: '', available: true, version: 0 }])
+      if (path === '/api/farms/9/trading-partners') return json([{ id: 201, name: 'NCC 1', phone: '', area: '', note: '', status: 'ACTIVE', version: 0, supplier: true, seller: false, buyer: false }])
+      if (path === '/api/farms/9/members') return json({ items: [] })
+      if (path === '/api/farms/9/feed/receipts' && method === 'GET') return json([])
+      if (path === '/api/farms/9/feed/receipts' && method === 'POST') return json(draftView)
+      if (path === '/api/farms/9/feed/receipts/901' && method === 'GET') return json(draftView)
+      if (path === '/api/farms/9/feed/receipts/901/draft' && method === 'PUT') return json({ ...draftView, version: 1 })
+      if (path === '/api/farms/9/feed/receipts/901/attachments' && method === 'POST') {
+        if (failUpload) return json({ message: 'Storage unavailable' }, 500)
+        return json({ id: 55, contentType: 'image/jpeg', fileSize: 12, originalFilename: 'bill.jpg', createdAt: '2026-11-01T08:01:00Z' })
+      }
+      if (path === '/api/farms/9/feed/receipts/901/attachments' && method === 'GET') {
+        return json([{ id: 55, contentType: 'image/jpeg', fileSize: 12, originalFilename: 'bill.jpg', createdAt: '2026-11-01T08:01:00Z' }])
+      }
+      if (path === '/api/farms/9/feed/receipts/901/post' && method === 'POST') return json({ ...draftView, status: 'POSTED', version: 2 })
+      throw new Error(`Unexpected ${method} ${path}`)
+    })
+
+    const { default: FeedReceiptFormPage } = await import('../../../src/features/feed-stock/pages/FeedReceiptFormPage')
+    const { Route, Routes } = await import('react-router-dom')
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/thuc-an/phieu-nhap/moi']}>
+        <Routes>
+          <Route path="/thuc-an/phieu-nhap/moi" element={<FeedReceiptFormPage />} />
+          <Route path="/thuc-an/phieu-nhap" element={<h1>Danh sách phiếu nhập</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await screen.findByRole('heading', { name: 'Phiếu nhập kho mới' })
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Nhà cung cấp' }), '201')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Thức ăn dòng 1' }), '101')
+    await user.type(screen.getByLabelText('Số lượng dòng 1'), '10')
+    await user.type(screen.getByLabelText('Đơn giá dòng 1'), '10000')
+
+    const jpgFile = new File(['\xff\xd8\xff\xe0jpg'], 'bill.jpg', { type: 'image/jpg' })
+    const fileInput = screen.getByLabelText('Chọn chứng từ đính kèm') as HTMLInputElement
+    expect(fileInput).toHaveAttribute('accept', 'application/pdf,image/jpeg,.pdf,.jpg,.jpeg')
+    await user.upload(fileInput, jpgFile)
+
+    await user.click(screen.getByRole('button', { name: 'Lưu & cộng kho' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('PNK-2026-0099 đã lưu nháp nhưng chưa cộng kho')
+    expect(calls.some((call) => call.path.endsWith('/post'))).toBe(false)
+    expect(calls.find((call) => call.path.endsWith('/attachments') && call.method === 'POST')?.uploadedType).toBe('image/jpeg')
+
+    failUpload = false
+    await user.click(screen.getByRole('button', { name: 'Lưu & cộng kho' }))
+    expect(await screen.findByRole('heading', { name: 'Danh sách phiếu nhập' })).toBeInTheDocument()
+    expect(calls.some((call) => call.path.endsWith('/901/post') && call.method === 'POST')).toBe(true)
+  })
 })

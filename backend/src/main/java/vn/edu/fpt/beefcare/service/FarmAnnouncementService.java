@@ -287,6 +287,19 @@ public class FarmAnnouncementService {
                 context.farmId(), lockRoles, lockIds.stream().distinct().sorted().toList()
             ));
             FarmMembership currentAuthor = requireCurrentAuthor(locked, author, context);
+            // UC-FE07-03 E1 takes precedence when all named members became inactive
+            // and the role selectors also resolve to nobody.
+            long inactiveNamedCount = locked.stream()
+                .filter(member -> selectedMemberIds.contains(member.getId()))
+                .filter(member -> !ACTIVE.equalsIgnoreCase(member.getStatus()))
+                .count();
+            if (
+                inactiveNamedCount > 0 &&
+                inactiveNamedCount == selectedMemberIds.size() &&
+                eligibleRecipients(currentAuthor, audience, List.of(), locked).isEmpty()
+            ) {
+                throw DomainException.unprocessable(FE07_NO_RECIPIENT, "field", "recipientRoles");
+            }
             List<FarmMembership> named = validateNamedRecipients(
                 context.farmId(), currentAuthor, context.role(), selectedMemberIds, locked
             );
@@ -422,6 +435,8 @@ public class FarmAnnouncementService {
     private void saveMemberSelectors(FarmAnnouncement announcement, List<FarmMembership> named) {
         memberSelectors.deleteByAnnouncement_Id(announcement.getId());
         if (named.isEmpty()) return;
+        // Flush the derived deletes before inserting selectors that may reuse the same unique keys.
+        memberSelectors.flush();
         List<AnnouncementMemberSelector> selection = named.stream().map(member -> {
             AnnouncementMemberSelector selector = new AnnouncementMemberSelector();
             selector.setAnnouncement(announcement);

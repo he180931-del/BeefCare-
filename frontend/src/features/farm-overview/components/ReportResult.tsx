@@ -70,7 +70,9 @@ const rowHeading = ({
 
 const hasNoRPT01EligibleCattle = (report: ReportView) => {
   if (report.reportType !== 'RPT-01') return false
-  return !reportHasRows(report) && report.tiles.find((tile) => tile.key === 'headAtEnd')?.value.trim() === '0'
+  return report.rows.length === 0
+    && !(report.sections ?? []).some((section) => section.rows.length > 0)
+    && report.tiles.find((tile) => tile.key === 'headAtEnd')?.value.trim() === '0'
 }
 
 function chartSample(bar: ReportMetricChart['bars'][number], chart: ReportMetricChart, reportType: ReportView['reportType']) {
@@ -215,7 +217,7 @@ function ReportPrintDocument({ report, farmName, appliedFilters }: { report: Rep
         <p>{EMPTY_REPORT_MESSAGE[report.reportType]}</p>
       </section>}
 
-      {showRPT01EmptyInfo(report) && <section className="report-print-empty" aria-label="Thông tin về phạm vi báo cáo">
+      {hasNoRPT01EligibleCattle(report) && <section className="report-print-empty" aria-label="Thông tin về phạm vi báo cáo">
         <h2>Điều kiện tính RPT-01</h2>
         <p>Báo cáo này chỉ tính những con có phiếu nhập đàn hợp lệ trước ngày kết thúc kỳ và vẫn còn trong đàn vào ngày đó. Vì vậy, bò hiển thị ở màn hình khác có thể chưa xuất hiện nếu hồ sơ nhập đàn của chúng chưa có trong dữ liệu đến ngày kết thúc kỳ đã chọn.</p>
       </section>}
@@ -227,11 +229,6 @@ function ReportPrintDocument({ report, farmName, appliedFilters }: { report: Rep
       <footer className="report-print-footer">BEEFCARE · {report.reportType} · Báo cáo quản lý · Tính lúc {formatDateTime(report.generatedAt, report.timeZone)} · Múi giờ {report.timeZone || 'chưa cung cấp'}</footer>
     </article>
   )
-}
-
-function showRPT01EmptyInfo(report: ReportView) {
-  if (report.reportType !== 'RPT-01') return false
-  return !reportHasRows(report) && report.tiles.find((tile) => tile.key === 'headAtEnd')?.value.trim() === '0'
 }
 
 export default function ReportResult({ report, farmName, appliedFilters }: { report: ReportView; farmName?: string | null; appliedFilters?: string[] }) {

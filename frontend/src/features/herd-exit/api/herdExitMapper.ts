@@ -1,4 +1,5 @@
 import { asRecord, asRows, nullableNumber, numberValue, textValue } from '../../../shared/api/parse'
+import { resolveBackendUrl } from '../../../shared/config/runtime'
 import type { ExitCommandOutcome, ExitDetail, ExitDraft, ExitHistoryEntry, ExitListResult, ExitPayment, ExitReviewItem, ExitStatus, ExitStatusCountKey, ExitType, ExitVoidOutcome, HerdExit, LossKind } from '../types'
 import type { ExitChecks, ExitVoidCheck } from './herdExitBackendApi'
 import { mapVoucherPayments } from '../../../shared/api/voucherPayments'
@@ -50,7 +51,7 @@ export const mapDocument = (value: unknown, root: string, voucherId: number) => 
     name: filename,
     ext: contentType === 'application/pdf' || filename.toLowerCase().endsWith('.pdf') ? 'PDF' : 'JPG',
     size: numberValue(document.fileSize),
-    url: `${root}/${voucherId}/attachments/${numberValue(document.id)}`,
+    url: resolveBackendUrl(`${root}/${voucherId}/attachments/${numberValue(document.id)}`) ?? `${root}/${voucherId}/attachments/${numberValue(document.id)}`,
   }
 }
 

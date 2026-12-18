@@ -73,4 +73,15 @@ describe('SCR-85 consumption report API boundary', () => {
     await expect(api.load(range)).rejects.toThrow('report unavailable')
     expect(loadDemoData).not.toHaveBeenCalled()
   })
+
+  it('keeps consumption for a pen whose herd group was not assigned', async () => {
+    const row = {
+      penId: 8, penCode: 'A-01', herdGroup: null, feedItemId: 2, feedCode: 'TA-01',
+      plannedKg: 60, actualKg: 54, varianceRatio: -0.1, totalCost: 540000,
+    }
+    const http = transport({ command: vi.fn(async () => ({ ...reportPayload, groupBy: 'PEN', rawRows: [row] })) })
+    const api = createFeedConsumptionApi({ mode: 'backend', farmId: 32, transport: http, loadBackendData: async () => emptyData })
+
+    expect((await api.load({ ...range, groupBy: 'PEN' })).backendReport?.rawRows).toEqual([{ ...row, herdGroup: 'Unknown' }])
+  })
 })

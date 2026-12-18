@@ -1,4 +1,5 @@
 import { businessDate, toFarmLocal } from '../../../shared/lib/date/farmTime'
+import { resolveBackendUrl } from '../../../shared/config/runtime'
 import type { CattleViewModel as CowSeed } from '../types'
 import type { Pen } from '../../pen-management'
 import type { BarnHistoryRow, CattleCare, CattleEvent, CattleStatus, QrHistoryRow, StatusChip, Tone } from '../types'
@@ -161,7 +162,7 @@ export function mapBackendCattle(profile: BackendProfile, penHistory: BackendPen
     damCode: profile.damCode ?? undefined, sireCode: profile.sireCode ?? undefined,
     purposeType: text(profile.purposeType), sexCode: text(profile.sex), entryDate: profile.entry?.entryDate ?? undefined,
     entryId: profile.entry?.id ?? undefined, entryVoucherCode: profile.entry?.voucherCode ?? undefined,
-    photoUrl: profile.photoUrl ?? undefined, quarantineUntil: profile.quarantineUntil ?? undefined,
+    photoUrl: resolveBackendUrl(profile.photoUrl), quarantineUntil: profile.quarantineUntil ?? undefined,
     entrySource: profile.entry?.source ?? undefined, entryDeclarations: entryDeclarationLines(profile.entry?.declarations),
     description: text(profile.colourMarkings || profile.notes, '—'), birthDateAccuracy: text(profile.birthDateAccuracy), colourMarkings: text(profile.colourMarkings), notes: text(profile.notes), care, events, importRecord: null, exitStatusLabel: exitLabel(profile), exitTypeLabel: exitTypeLabel(profile), exitDateLabel: profile.exitDate ? dateLabel(profile.exitDate) : undefined, backendId: profile.id, backendVersion: profile.version,
     suspectedContagious: profile.suspectedContagious ?? undefined, expectedCalvingDate: profile.expectedCalvingDate ?? undefined, expectedBasis: profile.expectedBasis ?? undefined,
