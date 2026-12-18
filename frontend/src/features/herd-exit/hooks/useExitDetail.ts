@@ -1,18 +1,27 @@
 import { useState } from 'react'
-import { downloadExitAttachment, exitCancelLinks, herdExitApi } from '../api/index'
+import { downloadExitAttachment, exitCancelLinks, exitVoidCheck, herdExitApi } from '../api/index'
 import { useQuery } from '../../../shared/hooks/useQuery'
 import type { ExitDetail, HerdExit } from '../types'
 
 export type ExitCancelLinks = Awaited<ReturnType<typeof exitCancelLinks>>
 
-export function canCancelExit(record: HerdExit, detail: ExitDetail, links?: ExitCancelLinks): boolean {
+export function canCancelExit(record: HerdExit, detail: ExitDetail, links?: ExitCancelLinks, voidable = false): boolean {
   if (record.status !== 'Đã xuất' || !(detail.cows ?? []).length || !links) return false
-  return links.serverChecked ? true : detail.cows!.every((row) => links.cattle.some((cow) => cow.code === row.code && cow.exitVoucherId === record.id))
+  return links.serverChecked ? voidable : detail.cows!.every((row) => links.cattle.some((cow) => cow.code === row.code && cow.exitVoucherId === record.id))
 }
 
-export function useExitDetail(recordId: string) {
+export function useExitDetail(recordId: string, isOwner: boolean) {
   const { data: record, loading, refetch, setData } = useQuery<HerdExit>(() => herdExitApi.get(recordId), [recordId])
-  const { data: links } = useQuery<ExitCancelLinks>(() => exitCancelLinks(), [])
+  const candidate = isOwner && !loading && record?.status === 'Đã xuất' && !record.detail?.death && record.detail?.cows?.length
+    && (record.id === recordId || String(record.backendId) === recordId) ? record : null
+  const { data: allowedRecord, setData: setAllowedRecord } = useQuery(async () => {
+    if (!candidate) return null
+    const links = await exitCancelLinks()
+    const check = links.serverChecked ? await exitVoidCheck(candidate.id, candidate.backendId) : null
+    return canCancelExit(candidate, candidate.detail ?? {}, links, check?.voidable) ? candidate : null
+  }, [candidate])
+  const canCancel = candidate !== null && allowedRecord === candidate
+  const blockCancel = () => setAllowedRecord(null)
   const [documentError, setDocumentError] = useState('')
 
   const viewDocument = async (index: number) => {
@@ -33,5 +42,5 @@ export function useExitDetail(recordId: string) {
   }
 
   const reload = async () => { const latest = await herdExitApi.get(recordId); setData(latest) }
-  return { record, loading, refetch, reload, links, documentError, canCancel: record ? canCancelExit(record, record.detail ?? {}, links ?? undefined) : false, viewDocument }
+  return { record, loading, refetch, reload, documentError, canCancel, blockCancel, viewDocument }
 }

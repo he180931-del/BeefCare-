@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { HerdExit } from '../../../src/features/herd-exit/types'
 
-const state = vi.hoisted(() => ({ get: vi.fn(), cancel: vi.fn(), role: 'OWNER' }))
+const state = vi.hoisted(() => ({ get: vi.fn(), cancel: vi.fn(), check: vi.fn(), role: 'OWNER' }))
 vi.mock('../../../src/app/layouts/FarmPlatformLayout', () => ({ default: ({ children }: { children: ReactNode }) => <div>{children}</div> }))
 vi.mock('../../../src/app/session/sessionContext', async original => ({ ...(await original<typeof import('../../../src/app/session/sessionContext')>()), useSession: () => ({ role: state.role }) }))
 vi.mock('../../../src/features/herd-exit/api/index', async original => ({
   ...(await original<typeof import('../../../src/features/herd-exit/api/index')>()),
   exitPaymentVoidEnabled: true, herdExitApi: { get: state.get }, cancelHerdExit: state.cancel,
-  exitCancelLinks: async () => ({ serverChecked: true }), exitVoidCheck: async () => null, listExitCancelPens: async () => [], exitCancelDefaults: () => ({ reason: '' }),
+  exitCancelLinks: async () => ({ serverChecked: true }), exitVoidCheck: state.check, listExitCancelPens: async () => [], exitCancelDefaults: () => ({ reason: '' }),
 }))
 import ExportDetail from '../../../src/features/herd-exit/pages/ExportDetail'
 
@@ -26,8 +26,47 @@ const sold: HerdExit = {
     history: [{ time: '2026-10-14T13:30:00Z', actor: 'An', text: 'Tạo phiếu' }, { time: '2026-10-14T13:30:00Z', actor: 'An', text: 'Tạo phiếu' }],
   },
 }
-beforeEach(() => { state.role = 'OWNER'; state.get.mockReset().mockResolvedValue(structuredClone(sold)); state.cancel.mockReset() })
-const open = () => render(<MemoryRouter initialEntries={['/herd-exit/PX-2026-0007']}><Routes><Route path="/herd-exit/:id" element={<ExportDetail />} /></Routes></MemoryRouter>)
+const eligible = { voucherId: 7, code: sold.id, version: 4, voidable: true, cattle: [], occupancyAfter: [] }
+beforeEach(() => {
+  state.role = 'OWNER'
+  state.get.mockReset().mockResolvedValue(structuredClone(sold))
+  state.cancel.mockReset()
+  state.check.mockReset().mockResolvedValue(eligible)
+})
+const open = (query = '') => render(<MemoryRouter initialEntries={['/herd-exit/PX-2026-0007' + query]}><Routes><Route path="/herd-exit/:id" element={<ExportDetail />} /></Routes></MemoryRouter>)
+
+it('only shows cancellation after a positive check, including when a replacement pen is required', async () => {
+  let finish!: (value: unknown) => void
+  state.check.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  open()
+  await waitFor(() => expect(state.check).toHaveBeenCalledWith(sold.id, sold.backendId))
+  expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).not.toBeInTheDocument()
+  await act(async () => finish({ ...eligible, cattle: [{ cattleId: 1, needsPenOverride: true }] }))
+  expect(await screen.findByRole('button', { name: 'Hủy phiếu' })).toBeEnabled()
+})
+
+it.each(['blocked', 'failed'])('hides cancellation and prevents a direct popup when the check is %s', async result => {
+  if (result === 'failed') state.check.mockRejectedValue(new Error('offline'))
+  else state.check.mockResolvedValue({ ...eligible, voidable: false })
+  open('?m=cancel')
+  await screen.findByRole('button', { name: 'In phiếu' })
+  await waitFor(() => expect(state.check).toHaveBeenCalledTimes(1))
+  expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+it('removes the action when the dialog recheck finds the voucher is no longer voidable', async () => {
+  const user = userEvent.setup()
+  state.check.mockResolvedValueOnce(eligible).mockResolvedValue({
+    ...eligible, voidable: false, message: { text: 'Phiếu không còn đủ điều kiện hủy.' },
+  })
+  open()
+  await user.click(await screen.findByRole('button', { name: 'Hủy phiếu' }))
+  await screen.findByText('Phiếu không còn đủ điều kiện hủy.')
+  expect(screen.queryByRole('button', { name: 'Hủy phiếu xuất' })).not.toBeInTheDocument()
+  await user.click(within(screen.getByRole('dialog')).getByText('Đóng'))
+  expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).not.toBeInTheDocument()
+})
 
 it('shows buyer, creation and confirmation times, cattle links, weight basis and history with actor', async () => {
   open()
@@ -70,6 +109,7 @@ it('hides the void button from a Manager', async () => {
   open()
   await screen.findByText('Phiếu xuất PX-2026-0007')
   expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).not.toBeInTheDocument()
+  expect(state.check).not.toHaveBeenCalled()
 })
 
 it('after voiding shows MSG-FE13-05 and the review list per cattle', async () => {

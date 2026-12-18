@@ -24,7 +24,7 @@ export default function ExportDetail() {
   const recordId = id ?? ''
   const [m, openModal, closeModal] = useModalParam()
   const isOwner = useIsOwner()
-  const { record: r, loading, refetch, reload, documentError, links, canCancel, viewDocument } = useExitDetail(recordId)
+  const { record: r, loading, refetch, reload, documentError, canCancel, blockCancel, viewDocument } = useExitDetail(recordId, isOwner)
   const [reloadRevision, setReloadRevision] = useState(0)
   const [paymentToVoid, setPaymentToVoid] = useState<ExitPayment | null>(null)
   const [paymentNotice, setPaymentNotice] = useRouteNotice()
@@ -68,7 +68,7 @@ export default function ExportDetail() {
         <div className="flex-1" />
         <div className="flex flex-wrap gap-2.5 print:hidden">
           <Button onClick={() => window.print()}><Icon name="printer" />In phiếu</Button>
-          {isOwner && isSold && <Button disabled={!canCancel} onClick={() => openModal('cancel')}><Icon name="circle-x" />Hủy phiếu</Button>}
+          {canCancel && <Button onClick={() => openModal('cancel')}><Icon name="circle-x" />Hủy phiếu</Button>}
         </div>
       </div>
 
@@ -166,7 +166,7 @@ export default function ExportDetail() {
       </div>
 
 
-      {m === 'cancel' && canCancel && <CancelModal row={r} onReload={reloadRecord} onClose={closeModal} onCancelled={cancelled} />}
+      {m === 'cancel' && canCancel && <CancelModal row={r} onReload={reloadRecord} onClose={blocked => { if (blocked) blockCancel(); closeModal() }} onCancelled={cancelled} />}
       {m === 'collect' && isOwner && isSold && owed > 0 && <CollectModal row={r} onReload={reloadRecord} onClose={closeModal} onSaved={(message) => { setPaymentNotice(message); void refetch() }} />}
       {m === 'void-payment' && paymentActions && paymentToVoid && <VoidVoucherPaymentModal key={`${r.id}:${paymentToVoid.id}`} payment={paymentToVoid} onVoid={voidExitPayment} onClose={closePaymentVoid} onReload={async () => { await reload(); closePaymentVoid() }} onSuccess={async payment => { setPaymentNotice(`Đã hủy khoản thanh toán ${money(payment.amount)} đ.`); closePaymentVoid(); await refetch() }} />}
     </Layout>

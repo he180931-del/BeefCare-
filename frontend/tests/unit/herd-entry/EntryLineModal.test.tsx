@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -103,13 +103,16 @@ it('translates backend event codes in the void preflight', async () => {
   expect(screen.getByText(/BC-001 đã có sự kiện: Cân nặng/)).toBeInTheDocument()
 })
 
-it('directs the last VALID line to the existing whole-voucher popup, excluding VOID lines from eligibility', async () => {
-  state.get.mockResolvedValue({ ...voucher, count: 1, detail: { cows: voucher.detail!.cows!.map((line, index) => index ? { ...line, lineStatus: 'VOID' } : line) } })
-  const user = await openLine()
-  expect(screen.queryByRole('radio', { name: 'Hủy bản ghi' })).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Hủy cả phiếu' }))
-  expect(await screen.findByRole('button', { name: 'Hủy phiếu nhập' })).toBeInTheDocument()
-  expect(screen.getByTestId('address')).toHaveTextContent('m=cancel')
+it('keeps voucher controls out of the editor even for the last valid animal', async () => {
+  state.get.mockResolvedValue({ ...voucher, count: 1, detail: { ...voucher.detail, cows: voucher.detail!.cows!.slice(0, 1) } })
+  await openLine()
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByText(/Sửa .* bản ghi nhập · BC-001/)).toBeInTheDocument()
+  expect(dialog.queryByText(/Mã phiếu|Ngày nhập|Người ghi|Người bán|Số giấy kiểm dịch|Biển số xe|PN-1|Người ghi thử/)).not.toBeInTheDocument()
+  expect(dialog.queryByRole('radio', { name: 'Hủy bản ghi' })).not.toBeInTheDocument()
+  expect(dialog.queryByRole('button', { name: 'Hủy cả phiếu' })).not.toBeInTheDocument()
+  expect(state.sellers).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Hủy phiếu' })).toBeInTheDocument()
 })
 
 it('confirms a line void inside the popup, preserves the reason on Back and leaves the VOID row visible after refresh', async () => {
@@ -118,7 +121,7 @@ it('confirms a line void inside the popup, preserves the reason on Back and leav
   await user.type(screen.getByLabelText('Lý do'), 'Ghi nhầm con')
   await user.click(screen.getByRole('button', { name: 'Lưu' }))
   expect(state.voidLine).not.toHaveBeenCalled()
-  expect(screen.getByText(/Hủy bản ghi nhập của BC-001 trên PN-1/)).toBeInTheDocument()
+  expect(screen.getByText(/Hủy bản ghi nhập của BC-001/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Quay lại' }))
   expect(screen.getByLabelText('Lý do')).toHaveValue('Ghi nhầm con')
   await user.click(screen.getByRole('button', { name: 'Lưu' }))
@@ -131,15 +134,15 @@ it('confirms a line void inside the popup, preserves the reason on Back and leav
   expect(within(row).queryByRole('button', { name: 'Sửa / Hủy' })).not.toBeInTheDocument()
 })
 
-it('keeps entered values on FE06-07 and explains the event date', async () => {
-  state.correct.mockRejectedValue(new BackendError(422, { code: 'MSG-FE06-07', params: { reason: 'EVENT_BEFORE_ENTRY_DATE', date: '2026-11-01', cattle_code: 'BC-001' } }))
+it('keeps the selected sex and reason when reproductive history prevents the change', async () => {
+  state.correct.mockRejectedValue(new BackendError(422, { code: 'MSG-FE06-07', params: { reason: 'SEX_CHANGE_WITH_REPRODUCTIVE_EVENTS' } }))
   const user = await openLine()
-  fireEvent.change(screen.getByLabelText('Ngày nhập mới'), { target: { value: '2026-11-02' } })
-  await user.type(screen.getByLabelText('Lý do'), 'Sửa ngày')
+  await user.selectOptions(screen.getByLabelText('Giới tính mới'), 'MALE')
+  await user.type(screen.getByLabelText('Lý do'), 'Sửa giới tính')
   await user.click(screen.getByRole('button', { name: 'Lưu' }))
-  await screen.findByText(/Không thể sửa:.*01\/11\/2026.*BC-001/)
-  expect(screen.getByLabelText('Ngày nhập mới')).toHaveValue('2026-11-02')
-  expect(screen.getByLabelText('Lý do')).toHaveValue('Sửa ngày')
+  await screen.findByText(/Không thể sửa:.*sự kiện sinh sản/)
+  expect(screen.getByLabelText('Giới tính mới')).toHaveValue('MALE')
+  expect(screen.getByLabelText('Lý do')).toHaveValue('Sửa giới tính')
   expect(state.get).toHaveBeenCalledTimes(1)
 })
 

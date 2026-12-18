@@ -20,7 +20,7 @@ const line: EntryCattleDetail = { entryId: 91, lineVersion: 0, code: 'BC-001', s
 const record: HerdEntry = { id: 'PN-H', version: 3, status: 'Đã nhập', entryType: 'PURCHASE', date: '2026-10-20', detail: { cows: [line] } }
 function open(r = record, l = line) {
   const success = vi.fn().mockResolvedValue(undefined)
-  render(<EntryLineModal record={r} line={l} onSuccess={success} onClose={vi.fn()} onReload={vi.fn()} onVoidVoucher={vi.fn()} />)
+  render(<EntryLineModal record={r} line={l} onSuccess={success} onClose={vi.fn()} onReload={vi.fn()} />)
   return success
 }
 

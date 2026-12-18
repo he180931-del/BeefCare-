@@ -18,6 +18,7 @@ export function herdEntryError(error: unknown, fallback = 'Không thể hoàn t�
         EVENT_BEFORE_ENTRY_DATE: `ngày nhập mới sau sự kiện đã ghi ngày ${dmy(String(p.date ?? ''))} của ${cattle}`,
         PAYMENT_BEFORE_ENTRY_DATE: `đã có thanh toán ngày ${dmy(String(p.date ?? ''))} trước ngày nhập mới`,
         ENTRY_DATE_AFTER_FIRST_PLACEMENT_END: 'ngày nhập mới sau ngày kết thúc lần xếp chuồng đầu',
+        VOUCHER_FIELDS_NOT_EDITABLE: 'chỉ được sửa thông tin của từng con bò',
         SEX_CHANGE_WITH_REPRODUCTIVE_EVENTS: 'bò đã có sự kiện sinh sản nên không thể đổi giới tính',
         FARM_BORN_DATA_COMES_FROM_THE_CALVING: 'dữ liệu bê sinh tại trại lấy từ lần đẻ; chỉ được sửa cân nhập và cơ sở cân',
       }

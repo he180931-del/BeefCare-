@@ -146,7 +146,7 @@ test('entry line commands retain opened versions, trim reasons, map notices and 
     get: async () => { throw new Error('Commands must not fetch newer versions') },
     command: async (path, body, options) => { calls.push({ path, body, ...options }); return { notice: { code: 'MSG-FE06-06', message: 'Đã sửa bản ghi.' }, overpaidNotice: { code: 'MSG-FE06-23', message: 'Đã trả vượt tổng mới: 123 đ.' } } },
   } })
-  const first = await api.correctEntryLine(91, { reason: '  Sửa cân  ', expectedVersion: 0, voucherVersion: 3, changes: { entryWeightKg: 260, weightBasis: 'MEASURED', sellerId: null, vehiclePlate: undefined } })
+  const first = await api.correctEntryLine(91, { reason: '  Sửa cân  ', expectedVersion: 0, voucherVersion: 3, changes: { entryWeightKg: 260, weightBasis: 'MEASURED', breedId: null, sex: undefined } })
   assert.deepEqual(calls[0].body, { reason: 'Sửa cân', expectedVersion: 0, voucherVersion: 3, changes: { entryWeightKg: 260, weightBasis: 'MEASURED' } })
   assert.equal(calls[0].method, 'PATCH')
   assert.equal(calls[0].path, '/api/farms/9/herd-entries/91')

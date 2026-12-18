@@ -65,15 +65,6 @@ public class EntryReminderService {
         return repository.save(r);
     }
 
-    /** Moves the open REM-03 of the entry to its new due date (entry date corrected). */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void rescheduleEntryReminder(HerdEntry entry) {
-        for (Reminder r : repository.findAllByRuleTypeAndSourceRecordAndStatusIn(REM_03, entrySource(entry), ACTIVE_STATES)) {
-            r.setDueTime(dueAt(entry.getEntryDate().plusDays(7)));
-            repository.save(r);
-        }
-    }
-
     @Transactional(propagation = Propagation.MANDATORY)
     public void cancelEntryReminders(HerdEntry entry) {
         for (Reminder r : repository.findAllByRuleTypeAndSourceRecordAndStatusIn(REM_03, entrySource(entry), ACTIVE_STATES)) {

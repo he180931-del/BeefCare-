@@ -21,11 +21,9 @@ import vn.edu.fpt.beefcare.domain.ReproductionEvent;
 import vn.edu.fpt.beefcare.domain.enumeration.AssignmentSource;
 import vn.edu.fpt.beefcare.domain.enumeration.DeclarationStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.EntryLineStatus;
-import vn.edu.fpt.beefcare.domain.enumeration.EntryType;
 import vn.edu.fpt.beefcare.domain.enumeration.EntryVoucherStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.HerdStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.PaymentMethod;
-import vn.edu.fpt.beefcare.domain.enumeration.PricingBasis;
 import vn.edu.fpt.beefcare.domain.enumeration.QrTagStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.Sex;
 import vn.edu.fpt.beefcare.domain.enumeration.WeightBasis;
@@ -34,7 +32,6 @@ import vn.edu.fpt.beefcare.repository.RecordRevisionRepository;
 import vn.edu.fpt.beefcare.service.dto.EntryActionRequests;
 import vn.edu.fpt.beefcare.service.dto.EntryDtos;
 import vn.edu.fpt.beefcare.service.dto.EntryLineRequest;
-import vn.edu.fpt.beefcare.service.dto.EntryVoucherRequest;
 import vn.edu.fpt.beefcare.service.dto.RecordPaymentRequest;
 import vn.edu.fpt.beefcare.service.dto.VoidPaymentRequest;
 import vn.edu.fpt.beefcare.support.HerdEntryTestBase;
@@ -61,12 +58,6 @@ class HerdEntryCorrectionServiceTest extends HerdEntryTestBase {
 
     private EntryDtos.PostResult postThree() {
         return createAndPost(List.of(line("T1", penA, "300", 50_000), line("T2", penA, "250", 50_000), line("T3", penB, "200", 40_000)), 1_000_000L, 20_000_000L);
-    }
-
-    private EntryDtos.PostResult postOn(LocalDate date, List<EntryLineRequest> lines, long fee, long paid) {
-        EntryVoucherRequest req = new EntryVoucherRequest(EntryType.PURCHASE, date, seller.getId(), null, "QC", null, null, PricingBasis.PER_KG, fee, paid, paid > 0 ? PaymentMethod.CASH : null, null, lines, null);
-        EntryDtos.Voucher draft = vouchers.create(farm.getId(), req);
-        return postDraft(farm.getId(), draft.id());
     }
 
     private Long cattleId(EntryDtos.PostResult r, int index) {
@@ -296,33 +287,24 @@ class HerdEntryCorrectionServiceTest extends HerdEntryTestBase {
     }
 
     @Test
-    void entryDateCorrectionAppliesToAllCattleOfAPurchaseVoucher() {
-        LocalDate entry = TODAY.minusDays(10);
-        EntryDtos.PostResult posted = postOn(entry, List.of(line("D1", penA, "300", 1), line("D2", penA, "300", 1)), 0, 0);
-        // a weighing 8 days after entry: the entry date may not move past it
-        weigh(cattleId(posted, 0), TODAY.minusDays(8));
-        var later = new EntryActionRequests.Changes(TODAY.minusDays(5), null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        DomainException blocked = thrown(() -> correct(entryId(posted, 1), new EntryActionRequests.CorrectEntryRequest("later", null, null, later)));
-        assertThat(blocked.getCode()).isEqualTo(MessageCodes.FE06_07);
-        assertThat(blocked.getParams()).containsEntry("reason", "EVENT_BEFORE_ENTRY_DATE");
-        var future = new EntryActionRequests.Changes(TODAY.plusDays(1), null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        assertThat(thrown(() -> correct(entryId(posted, 1), new EntryActionRequests.CorrectEntryRequest("future", null, null, future))).getCode()).isEqualTo(MessageCodes.FE06_03);
+    void aCorrectionOnlyChangesTheSelectedCattleAndDerivedTotals() {
+        EntryDtos.PostResult posted = postThree();
+        em.flush();
+        em.clear();
+        var original = vouchers.get(farm.getId(), posted.voucher().id());
+        var price = new EntryActionRequests.Changes(null, null, null, null, null, null, 60_000L, null, null, null, null, null, null, null, null);
+        correct(entryId(posted, 0), new EntryActionRequests.CorrectEntryRequest("Price correction", null, null, price));
 
-        var earlier = new EntryActionRequests.Changes(TODAY.minusDays(12), null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        EntryDtos.CorrectionResult result = correct(entryId(posted, 1), new EntryActionRequests.CorrectEntryRequest("typo", null, null, earlier));
-        assertThat(result.voucher().entryDate()).isEqualTo(TODAY.minusDays(12));
-        assertThat(result.voucher().lines()).allSatisfy(l -> assertThat(l.entryDate()).isEqualTo(TODAY.minusDays(12)));
-        assertThat(em.createQuery("select a from PenAssignment a where a.farm.id = :f", PenAssignment.class).setParameter("f", farm.getId()).getResultList()).allSatisfy(a -> assertThat(a.getFromDate()).isEqualTo(TODAY.minusDays(12)));
-    }
-
-    @Test
-    void entryDateCannotMoveBeforeAPaymentDate() {
-        LocalDate entry = TODAY.minusDays(10);
-        EntryDtos.PostResult posted = postOn(entry, List.of(line("PD1", penA, "300", 1), line("PD2", penA, "300", 1)), 0, 0);
-        payments.record(farm.getId(), VoucherKind.ENTRY, posted.voucher().id(), new RecordPaymentRequest(TODAY.minusDays(9), 100L, PaymentMethod.CASH, null, null, entryVoucherVersion(posted.voucher().id())));
-        var later = new EntryActionRequests.Changes(TODAY.minusDays(5), null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        DomainException e = thrown(() -> correct(entryId(posted, 0), new EntryActionRequests.CorrectEntryRequest("later", null, null, later)));
-        assertThat(e.getParams()).containsEntry("reason", "PAYMENT_BEFORE_ENTRY_DATE");
+        em.flush();
+        em.clear();
+        var saved = vouchers.get(farm.getId(), original.id());
+        assertThat(saved.entryDate()).isEqualTo(original.entryDate());
+        assertThat(saved.sellerId()).isEqualTo(original.sellerId());
+        assertThat(saved.quarantineCertNo()).isEqualTo(original.quarantineCertNo());
+        assertThat(saved.vehiclePlate()).isEqualTo(original.vehiclePlate());
+        assertThat(saved.lines().get(0).unitPrice()).isEqualTo(60_000L);
+        assertThat(saved.lines().subList(1, 3)).isEqualTo(original.lines().subList(1, 3));
+        assertThat(saved.totalPayable()).isEqualTo(original.totalPayable() + 3_000_000L);
     }
 
     @Test

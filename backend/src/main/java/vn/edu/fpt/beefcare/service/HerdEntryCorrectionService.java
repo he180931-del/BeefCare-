@@ -14,27 +14,19 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.fpt.beefcare.domain.Breed;
 import vn.edu.fpt.beefcare.domain.Cattle;
 import vn.edu.fpt.beefcare.domain.CalfOutcome;
 import vn.edu.fpt.beefcare.domain.CattleQrTag;
 import vn.edu.fpt.beefcare.domain.HerdEntry;
 import vn.edu.fpt.beefcare.domain.HerdEntryVoucher;
-import vn.edu.fpt.beefcare.domain.PenAssignment;
 import vn.edu.fpt.beefcare.domain.PreEntryHistoryDeclaration;
-import vn.edu.fpt.beefcare.domain.TradingPartner;
-import vn.edu.fpt.beefcare.domain.VoucherPayment;
 import vn.edu.fpt.beefcare.domain.Vaccination;
-import vn.edu.fpt.beefcare.domain.enumeration.ActiveStatus;
-import vn.edu.fpt.beefcare.domain.enumeration.AssignmentSource;
-import vn.edu.fpt.beefcare.domain.enumeration.BirthDateAccuracy;
 import vn.edu.fpt.beefcare.domain.enumeration.DeclarationCategory;
 import vn.edu.fpt.beefcare.domain.enumeration.DeclarationStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.EntryLineStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.EntryType;
 import vn.edu.fpt.beefcare.domain.enumeration.EntryVoucherStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.HerdStatus;
-import vn.edu.fpt.beefcare.domain.enumeration.PaymentRecordStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.PricingBasis;
 import vn.edu.fpt.beefcare.domain.enumeration.QrTagStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.Sex;
@@ -44,10 +36,7 @@ import vn.edu.fpt.beefcare.repository.CattleQrTagRepository;
 import vn.edu.fpt.beefcare.repository.CattleRepository;
 import vn.edu.fpt.beefcare.repository.HerdEntryRepository;
 import vn.edu.fpt.beefcare.repository.HerdEntryVoucherRepository;
-import vn.edu.fpt.beefcare.repository.PenAssignmentRepository;
 import vn.edu.fpt.beefcare.repository.PreEntryHistoryDeclarationRepository;
-import vn.edu.fpt.beefcare.repository.TradingPartnerRepository;
-import vn.edu.fpt.beefcare.repository.VoucherPaymentRepository;
 import vn.edu.fpt.beefcare.service.EntryLineValidator.Header;
 import vn.edu.fpt.beefcare.service.EntryLineValidator.Resolved;
 import vn.edu.fpt.beefcare.service.EntryLineValidator.Result;
@@ -70,17 +59,13 @@ public class HerdEntryCorrectionService {
     private final HerdEntryRepository entryRepository;
     private final CattleRepository cattleRepository;
     private final CattleQrTagRepository qrRepository;
-    private final PenAssignmentRepository assignmentRepository;
     private final PreEntryHistoryDeclarationRepository declarationRepository;
-    private final TradingPartnerRepository partnerRepository;
-    private final VoucherPaymentRepository paymentRepository;
     private final FarmAccessService access;
     private final CattleGuardService guard;
     private final CattleEventProbe probe;
     private final PenAssignmentService penAssignments;
     private final HerdEntryPostingService posting;
     private final EntryLineValidator lineValidator;
-    private final EntryCatalogLookup catalog;
     private final EntryReminderService reminders;
     private final RecordRevisionService revisions;
     private final AuditService audit;
@@ -93,17 +78,13 @@ public class HerdEntryCorrectionService {
         HerdEntryRepository entryRepository,
         CattleRepository cattleRepository,
         CattleQrTagRepository qrRepository,
-        PenAssignmentRepository assignmentRepository,
         PreEntryHistoryDeclarationRepository declarationRepository,
-        TradingPartnerRepository partnerRepository,
-        VoucherPaymentRepository paymentRepository,
         FarmAccessService access,
         CattleGuardService guard,
         CattleEventProbe probe,
         PenAssignmentService penAssignments,
         HerdEntryPostingService posting,
         EntryLineValidator lineValidator,
-        EntryCatalogLookup catalog,
         EntryReminderService reminders,
         RecordRevisionService revisions,
         AuditService audit,
@@ -115,17 +96,13 @@ public class HerdEntryCorrectionService {
         this.entryRepository = entryRepository;
         this.cattleRepository = cattleRepository;
         this.qrRepository = qrRepository;
-        this.assignmentRepository = assignmentRepository;
         this.declarationRepository = declarationRepository;
-        this.partnerRepository = partnerRepository;
-        this.paymentRepository = paymentRepository;
         this.access = access;
         this.guard = guard;
         this.probe = probe;
         this.penAssignments = penAssignments;
         this.posting = posting;
         this.lineValidator = lineValidator;
-        this.catalog = catalog;
         this.reminders = reminders;
         this.revisions = revisions;
         this.audit = audit;
@@ -319,14 +296,14 @@ public class HerdEntryCorrectionService {
         EntryActionRequests.Changes ch = req.changes();
         boolean purchase = v.getEntryType() == EntryType.PURCHASE;
 
-        List<HerdEntry> validLines = entryRepository.findAllByVoucherIdOrderByLineNoAsc(v.getId()).stream().filter(l -> l.getStatus() == EntryLineStatus.VALID).toList();
-        boolean dateChange = purchase && ch.entryDate() != null && !ch.entryDate().equals(v.getEntryDate());
-        Map<Long, Cattle> locked = dateChange ? lockCattle(farmId, validLines) : lockCattle(farmId, List.of(entry));
-        Cattle cattle = locked.get(entry.getCattle().getId());
+        if (ch.entryDate() != null || ch.sellerId() != null || ch.quarantineCertNo() != null || ch.vehiclePlate() != null) {
+            throw DomainException.unprocessable(MessageCodes.FE06_07, "reason", "VOUCHER_FIELDS_NOT_EDITABLE");
+        }
+        Cattle cattle = lockCattle(farmId, List.of(entry)).get(entry.getCattle().getId());
         guard.assertActive(cattle);
 
         if (!purchase) {
-            boolean other = ch.entryDate() != null || ch.sellerId() != null || ch.quarantineCertNo() != null || ch.vehiclePlate() != null || ch.unitPrice() != null || ch.breedId() != null || ch.sex() != null || ch.birthDate() != null || ch.birthDateAccuracy() != null || ch.ageMonths() != null || ch.vaccination() != null || ch.disease() != null || ch.reproduction() != null;
+            boolean other = ch.unitPrice() != null || ch.breedId() != null || ch.sex() != null || ch.birthDate() != null || ch.birthDateAccuracy() != null || ch.ageMonths() != null || ch.vaccination() != null || ch.disease() != null || ch.reproduction() != null;
             if (other) {
                 throw DomainException.unprocessable(MessageCodes.FE06_07, "reason", "FARM_BORN_DATA_COMES_FROM_THE_CALVING");
             }
@@ -338,18 +315,13 @@ public class HerdEntryCorrectionService {
         if (purchase && effectiveSex == Sex.MALE && ch.reproduction() != null) {
             throw DomainException.invalid("reproduction");
         }
-        LocalDate newEntryDate = dateChange ? ch.entryDate() : v.getEntryDate();
-        if (dateChange) {
-            checkEntryDateChange(v, validLines, locked, newEntryDate, cattle, ch);
-        }
-
         // merge the requested changes into the stored line and run the same line rules as at posting
         Map<String, Object> before = new LinkedHashMap<>();
         Map<String, Object> after = new LinkedHashMap<>();
         EntryLineRequest merged = purchase ? merge(current, cattle, entry, ch) : null;
         Resolved res = null;
         if (purchase) {
-            Header header = new Header(farmId, EntryType.PURCHASE, newEntryDate, v.getPricingBasis() == null ? PricingBasis.PER_KG : v.getPricingBasis());
+            Header header = new Header(farmId, EntryType.PURCHASE, v.getEntryDate(), v.getPricingBasis() == null ? PricingBasis.PER_KG : v.getPricingBasis());
             Result result = lineValidator.validate(header, entry.getLineNo(), merged, new HashSet<>(), true, false);
             if (result.hasErrors()) {
                 EntryLineValidator.Issue first = result.firstError();
@@ -377,30 +349,7 @@ public class HerdEntryCorrectionService {
         Long newPrice = purchase ? res.unitPrice() : null;
         long newAmount = purchase ? res.lineAmount() : 0L;
 
-        if (dateChange) {
-            before.put("entryDate", v.getEntryDate());
-            after.put("entryDate", newEntryDate);
-        }
         if (purchase) {
-            if (ch.sellerId() != null && (v.getSeller() == null || !ch.sellerId().equals(v.getSeller().getId()))) {
-                TradingPartner seller = partnerRepository
-                    .findByIdAndFarmId(ch.sellerId(), farmId)
-                    .filter(p -> p.isSeller() && p.getStatus() == ActiveStatus.ACTIVE)
-                    .orElseThrow(() -> DomainException.unprocessable(MessageCodes.COM_08, "field", "seller"));
-                before.put("sellerId", v.getSeller() == null ? null : v.getSeller().getId());
-                after.put("sellerId", seller.getId());
-                v.setSeller(seller);
-            }
-            if (ch.quarantineCertNo() != null && !Objects.equals(HerdEntryVoucherService.clean(ch.quarantineCertNo()), v.getQuarantineCertNo())) {
-                before.put("quarantineCertNo", v.getQuarantineCertNo());
-                after.put("quarantineCertNo", HerdEntryVoucherService.clean(ch.quarantineCertNo()));
-                v.setQuarantineCertNo(HerdEntryVoucherService.clean(ch.quarantineCertNo()));
-            }
-            if (ch.vehiclePlate() != null && !Objects.equals(HerdEntryVoucherService.clean(ch.vehiclePlate()), v.getVehiclePlate())) {
-                before.put("vehiclePlate", v.getVehiclePlate());
-                after.put("vehiclePlate", HerdEntryVoucherService.clean(ch.vehiclePlate()));
-                v.setVehiclePlate(HerdEntryVoucherService.clean(ch.vehiclePlate()));
-            }
             if (!sameWeight(newWeight, entry.getEntryWeightKg()) || newBasis != entry.getWeightBasis()) {
                 before.put("entryWeightKg", entry.getEntryWeightKg());
                 before.put("weightBasis", entry.getWeightBasis());
@@ -449,16 +398,6 @@ public class HerdEntryCorrectionService {
         long totalBefore = v.getTotalPayable();
         long cattleAmountBefore = v.getCattleAmount();
 
-        // apply
-        if (dateChange) {
-            for (HerdEntry l : validLines) {
-                l.setEntryDate(newEntryDate);
-                entryRepository.save(l);
-                shiftFirstPlacement(l.getCattle().getId(), newEntryDate);
-                reminders.rescheduleEntryReminder(l);
-            }
-            v.setEntryDate(newEntryDate);
-        }
         entry.setEntryWeightKg(newWeight);
         entry.setWeightBasis(newBasis);
         if (purchase) {
@@ -492,11 +431,7 @@ public class HerdEntryCorrectionService {
             v.setCattleAmount(entryRepository.findAllByVoucherIdOrderByLineNoAsc(v.getId()).stream().filter(l -> l.getStatus() == EntryLineStatus.VALID).mapToLong(HerdEntry::getLineAmount).sum());
         }
         voucherRepository.saveAndFlush(v);
-        // D92: "Cân lúc nhập" theo cân, cơ sở và ngày mới của dòng; đổi ngày nhập thì dời cả các dòng khác của phiếu.
-        for (HerdEntry l : dateChange ? validLines : List.of(entry)) {
-            Cattle owner = locked.get(l.getCattle().getId());
-            growth.syncEntryWeighing(ctx, l, owner, l.getEntryDate(), l.getEntryWeightKg(), l.getWeightBasis(), reason);
-        }
+        growth.syncEntryWeighing(ctx, entry, cattle, entry.getEntryDate(), newWeight, newBasis, reason);
 
         if (v.getCattleAmount() != cattleAmountBefore || v.getTotalPayable() != totalBefore) {
             before.put("voucherCattleAmount", cattleAmountBefore);
@@ -544,44 +479,6 @@ public class HerdEntryCorrectionService {
                 ? new EntryLineRequest.ReproductionDeclaration(DeclarationStatus.UNKNOWN, null, null, null, null) : current.reproduction()),
             null
         );
-    }
-
-    private void checkEntryDateChange(HerdEntryVoucher v, List<HerdEntry> validLines, Map<Long, Cattle> locked, LocalDate newDate, Cattle target, EntryActionRequests.Changes ch) {
-        if (newDate.isAfter(clock.today())) {
-            throw DomainException.unprocessable(MessageCodes.FE06_03);
-        }
-        for (HerdEntry l : validLines) {
-            Cattle c = locked.get(l.getCattle().getId());
-            guard.assertActive(c);
-            LocalDate birth = c.getId().equals(target.getId()) && (ch.birthDate() != null || ch.ageMonths() != null) ? ch.birthDate() : c.getBirthDate();
-            if (birth != null && newDate.isBefore(birth)) {
-                throw DomainException.unprocessable(MessageCodes.FE06_07, "reason", "ENTRY_DATE_BEFORE_BIRTH_DATE", "cattle_code", c.getDisplayCode());
-            }
-            LocalDate earliest = probe.earliestEventDate(c.getId());
-            if (earliest != null && newDate.isAfter(earliest)) {
-                throw DomainException.unprocessable(MessageCodes.FE06_07, "reason", "EVENT_BEFORE_ENTRY_DATE", "cattle_code", c.getDisplayCode(), "date", earliest);
-            }
-        }
-        for (VoucherPayment p : paymentRepository.findAllByEntryVoucherIdOrderByPaymentDateAscIdAsc(v.getId())) {
-            if (p.getStatus() == PaymentRecordStatus.RECORDED && p.getPaymentDate().isBefore(newDate)) {
-                throw DomainException.unprocessable(MessageCodes.FE06_07, "reason", "PAYMENT_BEFORE_ENTRY_DATE", "date", p.getPaymentDate());
-            }
-        }
-    }
-
-    private void shiftFirstPlacement(Long cattleId, LocalDate newDate) {
-        penAssignments
-            .history(cattleId)
-            .stream()
-            .filter(a -> a.getSource() == AssignmentSource.HERD_ENTRY)
-            .findFirst()
-            .ifPresent(a -> {
-                if (a.getToDate() != null && a.getToDate().isBefore(newDate)) {
-                    throw DomainException.unprocessable(MessageCodes.FE06_07, "reason", "ENTRY_DATE_AFTER_FIRST_PLACEMENT_END");
-                }
-                a.setFromDate(newDate);
-                assignmentRepository.saveAndFlush(a);
-            });
     }
 
     // ------------------------------------------------------------------ histories

@@ -98,11 +98,13 @@ class HerdEntryCorrectionHistoryTest extends HerdEntryTestBase {
     }
 
     @Test
-    void duplicateUndatedItemsRemainMatchedAfterAnEarlierEntryDateCorrection() {
+    void duplicateUndatedItemsRemainMatchedOnLegacyVouchersWithAnEarlierEntryDate() {
         Vaccine a = vaccine(); var old = declaration(item(a, null), item(a, null)); HerdEntry entry = posted(old, null);
         var owned = vaccinations(entry);
-        // These undated rows retain the original entry date after the date-only correction.
-        correct(entry, changes(null, null, null, null, TODAY.minusDays(1)));
+        // Older vouchers could have a corrected entry date and undated declarations still stamped with the original date.
+        entry.setEntryDate(TODAY.minusDays(1));
+        entry.getVoucher().setEntryDate(entry.getEntryDate());
+        em.flush();
         assertThat(vaccinations(entry)).extracting(Vaccination::getId).containsExactlyElementsOf(owned.stream().map(Vaccination::getId).toList());
         Vaccination unmatched = other(entry, a, "Pre-entry declaration", false, "VALID", TODAY);
         correct(entry, changes(new EntryLineRequest.VaccinationDeclaration(DeclarationStatus.NONE, null, null), null, null, null, null));

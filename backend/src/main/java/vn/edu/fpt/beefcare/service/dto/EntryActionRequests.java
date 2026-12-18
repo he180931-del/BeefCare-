@@ -1,5 +1,6 @@
 package vn.edu.fpt.beefcare.service.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -29,11 +30,7 @@ public final class EntryActionRequests {
     ) {}
 
 
-    /**
-     * Correction of one herd entry (popup "Correct / Void Herd Entry"). Only the fields that differ from the current
-     * values are saved. entryDate of a PURCHASE voucher applies to all its cattle; seller / certificate / plate are the
-     * "source information" of the voucher.
-     */
+    /** Correct only the selected cattle on a posted voucher. */
     public record CorrectEntryRequest(
         @NotBlank @Size(max = 500) String reason,
         Integer expectedVersion,
@@ -42,10 +39,11 @@ public final class EntryActionRequests {
     ) {}
 
     public record Changes(
-        LocalDate entryDate,
-        Long sellerId,
-        @Size(max = 50) String quarantineCertNo,
-        @Size(max = 20) String vehiclePlate,
+        // Bind legacy header fields so a mixed payload is rejected atomically instead of partially applied.
+        @Schema(hidden = true) LocalDate entryDate,
+        @Schema(hidden = true) Long sellerId,
+        @Schema(hidden = true) String quarantineCertNo,
+        @Schema(hidden = true) String vehiclePlate,
         @DecimalMin("1") @DecimalMax("1500") BigDecimal entryWeightKg,
         WeightBasis weightBasis,
         @PositiveOrZero Long unitPrice,
