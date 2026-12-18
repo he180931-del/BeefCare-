@@ -11,7 +11,7 @@ vi.mock('../../../src/app/session/sessionContext', async original => ({ ...(awai
 vi.mock('../../../src/features/herd-exit/api/index', async original => ({
   ...(await original<typeof import('../../../src/features/herd-exit/api/index')>()),
   get exitPaymentVoidEnabled() { return state.backend }, herdExitApi: { get: state.get }, voidExitPayment: state.voidPayment,
-  exitCancelLinks: async () => ({ serverChecked: true }), exitVoidCheck: async () => null, listExitCancelPens: async () => [],
+  exitCancelLinks: async () => ({ serverChecked: true }), exitVoidCheck: async () => ({ voidable: true, cattle: [], occupancyAfter: [] }), listExitCancelPens: async () => [],
 }))
 import ExportDetail from '../../../src/features/herd-exit/pages/ExportDetail'
 

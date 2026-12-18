@@ -95,6 +95,7 @@ public class HerdExitVoucherService {
 
     static final String REMINDER_RULE = HerdExitCheckService.REM_12;
     static final String TARGET = "HerdExitVoucher";
+    private static final List<ExitLineStatus> OPEN_EXIT_STATUSES = List.of(ExitLineStatus.DRAFT, ExitLineStatus.PENDING, ExitLineStatus.CONFIRMED);
     private static final BigDecimal MIN_WEIGHT = BigDecimal.ONE;
     private static final BigDecimal MAX_WEIGHT = new BigDecimal("1500");
 
@@ -648,13 +649,28 @@ public class HerdExitVoucherService {
         access.require(farmId, FarmAction.VIEW_EXIT_VOUCHERS);
         HerdExitVoucher v = find(farmId, id);
         List<HerdExit> ls = activeLines(v);
-        boolean voidable = v.getStatus() == ExitVoucherStatus.CONFIRMED && ls.stream().allMatch(l -> l.getCattle().getHerdStatus() == HerdStatus.EXITED);
+        boolean voidable = v.getStatus() == ExitVoucherStatus.CONFIRMED && !ls.isEmpty() && ls.stream().allMatch(l -> l.getCattle().getHerdStatus() == HerdStatus.EXITED);
         Map<Long, Pen> pens = loadPens(farmId, penIdsOf(ls, Map.of()), false);
         VoidPlan plan = planVoid(ls, Map.of(), pens, occupancy.headcounts(pens.keySet()));
-        Message message = !voidable
-            ? checks.message(MessageCodes.COM_05)
-            : plan.failing().isEmpty() ? null : checks.message(MessageCodes.FE13_09, "pen", plan.firstFailingPen());
+        Message message = voidable ? null : checks.message(MessageCodes.COM_05);
+        if (voidable) {
+            List<Long> cattleIds = ls.stream().map(l -> l.getCattle().getId()).toList();
+            Optional<HerdExit> other = lines.findFirstByCattleIdInAndVoucherIdNotAndStatusIn(cattleIds, id, OPEN_EXIT_STATUSES);
+            if (other.isPresent()) {
+                voidable = false;
+                message = checks.message(MessageCodes.FE13_08, "cattle_code", other.get().getCattle().getDisplayCode(), "voucher_code", other.get().getVoucher().getCode());
+            } else if (!plan.failing().isEmpty()) {
+                voidable = hasReturnCapacity(farmId, ls.size());
+                message = checks.message(MessageCodes.FE13_09, "pen", plan.firstFailingPen());
+            }
+        }
         return new VoidCheck(v.getId(), v.getCode(), v.getVersion(), voidable, plan.info(), plan.occupancyAfter(), reviewList(ls), message);
+    }
+
+    private boolean hasReturnCapacity(Long farmId, int returning) {
+        List<Pen> active = penRepository.findAllByFarmIdOrderByCodeAsc(farmId).stream().filter(p -> p.getStatus() == ActiveStatus.ACTIVE).toList();
+        Map<Long, Integer> counts = occupancy.headcounts(active.stream().map(Pen::getId).toList());
+        return active.stream().mapToLong(p -> Math.max(0, p.getCapacity() - counts.get(p.getId()))).sum() >= returning;
     }
 
     /** GBR-36: every cattle back to ACTIVE with a new placement from today; closed items are listed, never restored. */
@@ -690,7 +706,7 @@ public class HerdExitVoucherService {
                 throw DomainException.conflict(MessageCodes.COM_05, "cattle_code", l.getCattle().getDisplayCode());
             }
             Optional<HerdExit> other = lines
-                .findAllByCattleIdAndStatusIn(c.getId(), List.of(ExitLineStatus.DRAFT, ExitLineStatus.PENDING, ExitLineStatus.CONFIRMED))
+                .findAllByCattleIdAndStatusIn(c.getId(), OPEN_EXIT_STATUSES)
                 .stream()
                 .filter(x -> !x.getVoucher().getId().equals(v.getId()))
                 .findFirst();

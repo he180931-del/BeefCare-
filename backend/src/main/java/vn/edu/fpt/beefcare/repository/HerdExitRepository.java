@@ -19,6 +19,8 @@ public interface HerdExitRepository extends JpaRepository<HerdExit, Long> {
 
     List<HerdExit> findAllByCattleIdAndStatusIn(Long cattleId, Collection<ExitLineStatus> statuses);
 
+    Optional<HerdExit> findFirstByCattleIdInAndVoucherIdNotAndStatusIn(Collection<Long> cattleIds, Long voucherId, Collection<ExitLineStatus> statuses);
+
     List<HerdExit> findAllByVoucherIdAndStatusNotOrderByLineNoAsc(Long voucherId, ExitLineStatus status);
 
     @Query("select l from HerdExit l where l.voucher.id in :voucherIds and l.status <> :excluded order by l.voucher.id, l.lineNo")

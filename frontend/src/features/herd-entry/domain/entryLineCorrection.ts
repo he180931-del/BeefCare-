@@ -3,7 +3,7 @@ import type { EntryBirthAccuracy, EntryCattleDetail, EntryLineChanges, EntrySexC
 import { historyDeclarations, unknownEntryHistory, validateEntryHistory, type EntryHistory } from './entryHistory'
 
 export type EntryLineForm = Record<Exclude<keyof EntryLineChanges, 'vaccination' | 'disease' | 'reproduction'>, string>
-export const emptyEntryLineForm = (): EntryLineForm => ({ entryDate: '', sellerId: '', quarantineCertNo: '', vehiclePlate: '', entryWeightKg: '', weightBasis: '', unitPrice: '', breedId: '', sex: '', birthDate: '', birthDateAccuracy: '' })
+export const emptyEntryLineForm = (): EntryLineForm => ({ entryWeightKg: '', weightBasis: '', unitPrice: '', breedId: '', sex: '', birthDate: '', birthDateAccuracy: '' })
 export const isFarmBornEntry = (record: HerdEntry) => record.entryType === 'FARM_BORN' || record.type === 'Bê sinh tại trại'
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
 
@@ -25,22 +25,10 @@ export function buildEntryLineChanges(record: HerdEntry, line: EntryCattleDetail
   }
   if (isFarmBornEntry(record)) return { changes, error }
 
-  const entryDate = form.entryDate.trim()
-  if (entryDate) {
-    if (!validDate(entryDate)) fail('Ngày nhập không hợp lệ.')
-    else if (entryDate > businessDate()) fail('Ngày nhập không được ở tương lai.')
-    else if (entryDate !== record.date) changes.entryDate = entryDate
-  }
-  for (const [key, current] of [['sellerId', record.sellerId], ['breedId', line.breedId]] as const) {
-    if (!form[key]) continue
-    const id = Number(form[key])
-    if (!Number.isSafeInteger(id) || id <= 0) fail('Vui lòng chọn giá trị trong danh mục.')
-    else if (id !== current) changes[key] = id
-  }
-  for (const [key, current, limit] of [['quarantineCertNo', record.detail?.quarantine, 50], ['vehiclePlate', record.detail?.plate, 20]] as const) {
-    const text = form[key].trim()
-    if (text.length > limit) fail(`${key === 'vehiclePlate' ? 'Biển số xe' : 'Số giấy kiểm dịch'} tối đa ${limit} ký tự.`)
-    else if (text && text !== (current ?? '').trim()) changes[key] = text
+  if (form.breedId) {
+    const id = Number(form.breedId)
+    if (!Number.isSafeInteger(id) || id <= 0) fail('Vui lòng chọn giống trong danh mục.')
+    else if (id !== line.breedId) changes.breedId = id
   }
   const price = form.unitPrice.trim()
   if (price) {
@@ -65,10 +53,10 @@ export function buildEntryLineChanges(record: HerdEntry, line: EntryCattleDetail
     changes.birthDate = birth || undefined
     changes.birthDateAccuracy = accuracy as EntryBirthAccuracy
   }
-  if (birth && birth > (entryDate || record.date || businessDate())) fail('Ngày sinh không được sau ngày nhập.')
+  if (birth && birth > (record.date || businessDate())) fail('Ngày sinh không được sau ngày nhập.')
   if (history) {
     const female = (form.sex || line.sexCode) === 'FEMALE'
-    const validation = validateEntryHistory(history, female, entryDate || record.date)
+    const validation = validateEntryHistory(history, female, record.date)
     if (validation) fail(validation)
     const original = historyDeclarations(line.hist ?? unknownEntryHistory())
     const next = historyDeclarations(history)

@@ -175,6 +175,15 @@ class HerdEntryResourceTest extends HerdEntryTestBase {
         long entry2 = voucher.lines().get(1).id();
         int postedVersion = voucher.version();
 
+        for (String header : List.of("\"entryDate\":\"2026-01-01\"", "\"sellerId\":8", "\"quarantineCertNo\":\"QC\"", "\"vehiclePlate\":\"ABC\"")) {
+            String body = """
+                {"reason":"mixed edit","expectedVersion":%d,"voucherVersion":%d,"changes":{"unitPrice":1,%s}}
+                """.formatted(voucher.lines().get(0).version(), postedVersion, header);
+            mvc.perform(patch(base() + "/herd-entries/" + entry1).with(as(owner.getEmail())).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.params.reason").value("VOUCHER_FIELDS_NOT_EDITABLE"));
+        }
+
         mvc
             .perform(patch(base() + "/herd-entries/" + entry1).with(as(owner.getEmail())).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"price fix\",\"expectedVersion\":" + versionOf(vn.edu.fpt.beefcare.domain.HerdEntry.class, entry1) + ",\"voucherVersion\":" + postedVersion + ",\"changes\":{\"unitPrice\":60000}}"))
             .andExpect(status().isOk())

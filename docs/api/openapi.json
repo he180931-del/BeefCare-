@@ -21365,24 +21365,6 @@
       "Changes" : {
         "type" : "object",
         "properties" : {
-          "entryDate" : {
-            "type" : "string",
-            "format" : "date"
-          },
-          "sellerId" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "quarantineCertNo" : {
-            "type" : "string",
-            "maxLength" : 50,
-            "minLength" : 0
-          },
-          "vehiclePlate" : {
-            "type" : "string",
-            "maxLength" : 20,
-            "minLength" : 0
-          },
           "entryWeightKg" : {
             "type" : "number",
             "maximum" : 1500,

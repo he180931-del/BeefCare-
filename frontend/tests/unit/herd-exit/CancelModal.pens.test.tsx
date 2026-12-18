@@ -91,7 +91,7 @@ describe('exit cancellation replacement pens', () => {
     api.pens.mockResolvedValue(pens().map((pen) => ({ ...pen, count: pen.capacity })))
     renderModal()
     expect(await screen.findByText('Không còn chuồng ACTIVE đủ chỗ. Hãy mở thêm chuồng hoặc tăng sức chứa trước khi hủy.')).toBeInTheDocument()
-    expect(submit()).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Hủy phiếu xuất' })).not.toBeInTheDocument()
   })
 
   it('shows and focuses the warning reason for the failing cow, retains other choices and retries with its reason', async () => {
@@ -181,6 +181,6 @@ describe('exit cancellation replacement pens', () => {
     renderModal()
     expect(await screen.findByText('Phiếu này không còn hủy được.')).toBeInTheDocument()
     await user.type(screen.getByRole('textbox'), 'Khách trả lại')
-    expect(submit()).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Hủy phiếu xuất' })).not.toBeInTheDocument()
   })
 })

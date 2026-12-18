@@ -51,7 +51,6 @@ import vn.edu.fpt.beefcare.domain.Pen;
 import vn.edu.fpt.beefcare.domain.PenAssignment;
 import vn.edu.fpt.beefcare.domain.ProductionPurpose;
 import vn.edu.fpt.beefcare.domain.RecordRevision;
-import vn.edu.fpt.beefcare.domain.VoucherPayment;
 import vn.edu.fpt.beefcare.domain.enumeration.AssignmentSource;
 import vn.edu.fpt.beefcare.domain.enumeration.BirthDateAccuracy;
 import vn.edu.fpt.beefcare.domain.enumeration.DeclarationStatus;
@@ -61,7 +60,6 @@ import vn.edu.fpt.beefcare.domain.enumeration.EntryVoucherStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.enumeration.HerdStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.LifeStage;
-import vn.edu.fpt.beefcare.domain.enumeration.PaymentRecordStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.PricingBasis;
 import vn.edu.fpt.beefcare.domain.enumeration.QrTagStatus;
 import vn.edu.fpt.beefcare.domain.enumeration.Sex;
@@ -71,10 +69,7 @@ import vn.edu.fpt.beefcare.repository.CattleRepository;
 import vn.edu.fpt.beefcare.repository.HerdEntryRepository;
 import vn.edu.fpt.beefcare.repository.HerdEntryVoucherRepository;
 import vn.edu.fpt.beefcare.repository.HerdExitRepository;
-import vn.edu.fpt.beefcare.repository.PenAssignmentRepository;
 import vn.edu.fpt.beefcare.repository.PreEntryHistoryDeclarationRepository;
-import vn.edu.fpt.beefcare.repository.TradingPartnerRepository;
-import vn.edu.fpt.beefcare.repository.VoucherPaymentRepository;
 import vn.edu.fpt.beefcare.service.EntryLineValidator.Header;
 import vn.edu.fpt.beefcare.service.EntryLineValidator.Issue;
 import vn.edu.fpt.beefcare.service.EntryLineValidator.Resolved;
@@ -103,17 +98,13 @@ class HerdEntryCorrectionServiceUnitTest {
     @Mock HerdEntryRepository entries;
     @Mock CattleRepository cattleRepository;
     @Mock CattleQrTagRepository qrTags;
-    @Mock PenAssignmentRepository assignments;
     @Mock PreEntryHistoryDeclarationRepository declarations;
-    @Mock TradingPartnerRepository partners;
-    @Mock VoucherPaymentRepository payments;
     @Mock FarmAccessService access;
     @Mock HerdExitRepository exits;
     @Mock CattleEventProbe probe;
     @Mock PenAssignmentService penAssignments;
     @Mock HerdEntryPostingService posting;
     @Mock EntryLineValidator lineValidator;
-    @Mock EntryCatalogLookup catalog;
     @Mock EntryReminderService reminders;
     @Mock RecordRevisionService revisions;
     @Mock AuditService audit;
@@ -131,16 +122,14 @@ class HerdEntryCorrectionServiceUnitTest {
     private final List<HerdEntry> lines = new ArrayList<>();
     private final Map<Long, Cattle> cattleById = new HashMap<>();
     private final Map<Long, List<CattleEventProbe.Event>> events = new HashMap<>();
-    private final Map<Long, LocalDate> earliest = new HashMap<>();
     private final Map<Long, PenAssignment> firstPlacement = new HashMap<>();
-    private final List<VoucherPayment> recordedPayments = new ArrayList<>();
     private List<Issue> lineIssues = List.of();
 
     @BeforeEach
     void setUp() {
         FarmClock clock = new FarmClock(Clock.fixed(NOW, ZoneOffset.UTC));
-        service = new HerdEntryCorrectionService(vouchers, entries, cattleRepository, qrTags, assignments, declarations, partners, payments, access,
-            new CattleGuardService(exits, cattleRepository, clock), probe, penAssignments, posting, lineValidator, catalog, reminders, revisions, audit,
+        service = new HerdEntryCorrectionService(vouchers, entries, cattleRepository, qrTags, declarations, access,
+            new CattleGuardService(exits, cattleRepository, clock), probe, penAssignments, posting, lineValidator, reminders, revisions, audit,
             mapper, clock, growth);
         ReflectionTestUtils.setField(service, "em", em);
         farm = new Farm();
@@ -171,9 +160,6 @@ class HerdEntryCorrectionServiceUnitTest {
             return new EntryLineValidator.Result(resolved, lineIssues);
         });
         when(probe.events(anyLong())).thenAnswer(inv -> events.getOrDefault(inv.<Long>getArgument(0), List.of()));
-        when(probe.earliestEventDate(anyLong())).thenAnswer(inv -> earliest.get(inv.<Long>getArgument(0)));
-        when(penAssignments.history(anyLong())).thenAnswer(inv -> List.of(firstPlacement.get(inv.<Long>getArgument(0))));
-        when(payments.findAllByEntryVoucherIdOrderByPaymentDateAscIdAsc(81L)).thenReturn(recordedPayments);
         RecordRevision revision = new RecordRevision();
         revision.setId(555L);
         when(revisions.record(any(), anyString(), anyLong(), anyString(), anyString(), any(), any())).thenReturn(revision);
@@ -300,30 +286,18 @@ class HerdEntryCorrectionServiceUnitTest {
     }
 
     @Test
-    void tc0628ChangingThePurchaseEntryDateMovesEveryCattleOfTheVoucher() {
-        LocalDate newDate = LocalDate.of(2026, 11, 8);
-
-        correct(91L, changes(newDate, null, null, null));
-
-        assertThat(lines).allSatisfy(l -> assertThat(l.getEntryDate()).isEqualTo(newDate));
-        assertThat(voucher.getEntryDate()).isEqualTo(newDate);
-        assertThat(firstPlacement.values()).allSatisfy(a -> assertThat(a.getFromDate()).isEqualTo(newDate));
-        verify(assignments, times(3)).saveAndFlush(any(PenAssignment.class));
-        verify(reminders, times(3)).rescheduleEntryReminder(any(HerdEntry.class));
-    }
-
-    @Test
-    void tc0625AnEntryDateAfterAnExistingEventIsRejected() {
-        earliest.put(302L, LocalDate.of(2026, 11, 10));
-
-        Throwable thrown = catchThrowable(() -> correct(91L, changes(LocalDate.of(2026, 11, 11), null, null, null)));
-
-        assertDomain(thrown, HttpStatus.UNPROCESSABLE_ENTITY, MessageCodes.FE06_07);
-        assertThat(((DomainException) thrown).getParams())
-            .containsEntry("reason", "EVENT_BEFORE_ENTRY_DATE")
-            .containsEntry("cattle_code", "BO-0302")
-            .containsEntry("date", LocalDate.of(2026, 11, 10));
-        assertNothingCorrected();
+    void tc0628RejectsVoucherFieldsEvenAlongsideAValidWeightCorrection() {
+        for (var change : List.of(
+            changes(ENTRY_DATE.minusDays(1), "320", null, null),
+            new EntryActionRequests.Changes(null, 12L, null, null, null, null, null, null, null, null, null, null, null, null, null),
+            new EntryActionRequests.Changes(null, null, "QC-2", null, null, null, null, null, null, null, null, null, null, null, null),
+            new EntryActionRequests.Changes(null, null, null, "51A-123", null, null, null, null, null, null, null, null, null, null, null)
+        )) {
+            Throwable thrown = catchThrowable(() -> correct(91L, change));
+            assertDomain(thrown, HttpStatus.UNPROCESSABLE_ENTITY, MessageCodes.FE06_07);
+            assertThat(((DomainException) thrown).getParams()).containsEntry("reason", "VOUCHER_FIELDS_NOT_EDITABLE");
+            assertNothingCorrected();
+        }
     }
 
     @Test
@@ -339,39 +313,8 @@ class HerdEntryCorrectionServiceUnitTest {
     }
 
     @Test
-    void tcAnnt060301AnEntryDateInTheFutureIsRejected() {
-        assertDomain(catchThrowable(() -> correct(91L, changes(TODAY.plusDays(1), null, null, null))), HttpStatus.UNPROCESSABLE_ENTITY, MessageCodes.FE06_03);
-        assertNothingCorrected();
-    }
-
-    @Test
-    void tcAnnt060302AnEntryDateBeforeTheBirthOfACattleIsRejected() {
-        cattleById.get(303L).setBirthDate(LocalDate.of(2026, 11, 3));
-
-        Throwable thrown = catchThrowable(() -> correct(91L, changes(LocalDate.of(2026, 11, 2), null, null, null)));
-
-        assertDomain(thrown, HttpStatus.UNPROCESSABLE_ENTITY, MessageCodes.FE06_07);
-        assertThat(((DomainException) thrown).getParams()).containsEntry("reason", "ENTRY_DATE_BEFORE_BIRTH_DATE").containsEntry("cattle_code", "BO-0303");
-        assertNothingCorrected();
-    }
-
-    @Test
-    void tcAnnt060303AnEntryDateAfterARecordedPaymentIsRejected() {
-        VoucherPayment paid = new VoucherPayment();
-        paid.setStatus(PaymentRecordStatus.RECORDED);
-        paid.setPaymentDate(LocalDate.of(2026, 11, 6));
-        recordedPayments.add(paid);
-
-        Throwable thrown = catchThrowable(() -> correct(91L, changes(LocalDate.of(2026, 11, 8), null, null, null)));
-
-        assertDomain(thrown, HttpStatus.UNPROCESSABLE_ENTITY, MessageCodes.FE06_07);
-        assertThat(((DomainException) thrown).getParams()).containsEntry("reason", "PAYMENT_BEFORE_ENTRY_DATE");
-        assertNothingCorrected();
-    }
-
-    @Test
     void tcAnnt060304AChangeThatChangesNothingIsRejected() {
-        Throwable thrown = catchThrowable(() -> correct(91L, changes(ENTRY_DATE, "300.0", 21L, Sex.FEMALE)));
+        Throwable thrown = catchThrowable(() -> correct(91L, changes(null, "300.0", 21L, Sex.FEMALE)));
 
         assertDomain(thrown, HttpStatus.BAD_REQUEST, MessageCodes.COM_06);
         assertThat(((DomainException) thrown).getParams()).containsEntry("field", "changes");
@@ -426,10 +369,10 @@ class HerdEntryCorrectionServiceUnitTest {
     }
 
     @Test
-    void tcAnnt060308TheEntryDateOfAFarmBornCalfComesFromTheCalvingAndCannotBeChanged() {
+    void tcAnnt060308TheBreedOfAFarmBornCalfComesFromTheCalvingAndCannotBeChanged() {
         farmBornVoucher();
 
-        Throwable thrown = catchThrowable(() -> correct(91L, changes(LocalDate.of(2026, 11, 8), null, null, null)));
+        Throwable thrown = catchThrowable(() -> correct(91L, changes(null, null, 22L, null)));
 
         assertDomain(thrown, HttpStatus.UNPROCESSABLE_ENTITY, MessageCodes.FE06_07);
         assertThat(((DomainException) thrown).getParams()).containsEntry("reason", "FARM_BORN_DATA_COMES_FROM_THE_CALVING");
@@ -618,7 +561,6 @@ class HerdEntryCorrectionServiceUnitTest {
         voidIt("Nhap nham", 5);
 
         assertThat(voucher.getAmountPaid()).isEqualTo(10_000_000L);
-        verifyNoInteractions(payments);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> details = ArgumentCaptor.forClass(Map.class);
         verify(audit).log(any(FarmContext.class), eq("ENTRY_VOID"), eq("HerdEntryVoucher"), eq(81L), details.capture());

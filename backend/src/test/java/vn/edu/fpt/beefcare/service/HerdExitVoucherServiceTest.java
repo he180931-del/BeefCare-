@@ -622,8 +622,21 @@ class HerdExitVoucherServiceTest extends ExitTestSupport {
         Confirmed s = confirmedSale();
         HerdExitVoucher other = exitVoucher(farm, owner, buyer, 0, 0, ExitVoucherStatus.DRAFT);
         exitLine(other, s.c1(), 1, ExitLineStatus.DRAFT);
+        assertThat(service.voidCheck(farmId(), s.voucher().id()).voidable()).isFalse();
         expect(() -> voidVoucher(s.voucher().id(), new ExitVoucherRequests.Void("x", null, null, null)), MessageCodes.FE13_08, HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(s.c1().getHerdStatus()).isEqualTo(HerdStatus.EXITED);
+    }
+
+    @Test
+    void voidCheckRequiresEnoughActivePlacesForAllReturningCattle() {
+        Confirmed s = confirmedSale();
+        penA.setStatus(ActiveStatus.INACTIVE);
+        penB.setCapacity(1);
+        em.flush();
+        assertThat(service.voidCheck(farmId(), s.voucher().id()).voidable()).isFalse();
+        penB.setCapacity(2);
+        em.flush();
+        assertThat(service.voidCheck(farmId(), s.voucher().id()).voidable()).isTrue();
     }
 
     @Test

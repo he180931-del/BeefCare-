@@ -142,8 +142,8 @@ Cần trại ACTIVE, có ít nhất 1 giống, 1 mục đích, 1 chuồng ACTIVE
 | R-06-09 | Tính tiền: tiền dòng theo kg = đơn giá × cân; theo con = thành tiền của con (lưu `unitPrice`); số nguyên VND, **> 0** với phiếu mua (D87). Tính theo kg thì mọi dòng phải có cân. Cân ước tính gắn nhãn "UT". Đổi cách tính giá đặt giá mọi dòng về 0 và cảnh báo nhập lại. | GBR-91, 92, D76, D87 |
 | R-06-10 | Đã trả ≤ tổng phải trả (MSG-FE06-13); có tiền đã trả thì bắt buộc hình thức. | GBR-91 |
 | R-06-11 | Sau ghi sổ hệ thống **liệt kê** lịch tiêm có tiêu chí khớp bò mới (MSG-FE06-05); **không** tự thêm bò vào lịch. Backend trả `matchingSchedules` ở A6; giao diện **chưa hiện** MSG-FE06-05 (việc còn lại, D87). | GBR-32 |
-| R-06-12 | Sửa bản ghi nhập 1 con (ngày nhập, thông tin nguồn, cân + cơ sở, đơn giá, giống, giới tính, ngày sinh + độ chính xác, khai báo lịch sử): bắt buộc lý do; lưu giá trị cũ / mới, người, thời điểm (Record Revision); tính lại tổng phiếu; Internal ID không đổi. Ngày nhập của phiếu mua áp cho **mọi** bò của phiếu. D92: "Cân lúc nhập" đổi theo cân / cơ sở / ngày nhập mới (có lịch sử sửa kèm lý do), bỏ cân thì loại trừ bản ghi. | GBR-33, D92 |
-| R-06-13 | Sửa không được làm sai thứ tự ngày (ngày nhập không sau sự kiện đã ghi của bò; ngày sinh không sau ngày nhập) và không đổi giới tính bò đã có sự kiện sinh sản → MSG-FE06-07. | UC-03 bước 4, E1 |
+| R-06-12 | Sửa bản ghi nhập 1 con (cân + cơ sở, đơn giá, giống, giới tính, ngày sinh + độ chính xác, khai báo lịch sử): bắt buộc lý do; lưu giá trị cũ / mới, người, thời điểm (Record Revision); tính lại tổng phiếu; Internal ID không đổi. Ẩn mã phiếu, ngày nhập, người ghi, người bán, số giấy kiểm dịch và biển số xe trong popup sửa bò. API từ chối toàn bộ yêu cầu nếu có thay đổi thông tin chung của phiếu. D92: "Cân lúc nhập" đổi theo cân / cơ sở mới (có lịch sử sửa kèm lý do), bỏ cân thì loại trừ bản ghi. | GBR-33, D92 |
+| R-06-13 | Ngày sinh phải bằng hoặc trước ngày nhập đã ghi. Giữ nguyên giới tính bò đã có sự kiện sinh sản → MSG-FE06-07. | UC-03 bước 4, E1 |
 | R-06-14 | Hủy bản ghi nhập 1 con chỉ khi bò **không có sự kiện nào** ngoài nhập và lần xếp chuồng đầu → nếu có: MSG-FE06-09. Hủy: dòng VOID, bò VOIDED (cuối cùng), "Cân lúc nhập" VOIDED (D92; bản ghi này không tính là sự kiện chặn hủy), đóng phân chuồng, thẻ RETIRED, bỏ khỏi danh sách / đếm / báo cáo, trừ tiền dòng khỏi tổng phiếu; ID và mã không tái sử dụng. Dòng VALID cuối cùng → chuyển sang hủy cả phiếu. | GBR-33, UC-03 AF1 |
 | R-06-15 | Hủy cả phiếu chỉ khi **mọi** bò thỏa R-06-14; có bò không thỏa → nút bị khóa, MSG-FE06-21 nêu tên các bò đó. Hủy: phiếu VOIDED + mọi dòng VOID + bò VOIDED + phân chuồng đóng + thẻ RETIRED + audit trong một transaction; thanh toán đã ghi **giữ trong lịch sử** (hoàn tiền xử lý ngoài hệ thống); bê sinh tại trại quay về PENDING_CONFIRMATION và REM-09 được tạo lại. | GBR-33, UC-05 |
 | R-06-16 | Sau sửa / hủy, đã trả > tổng mới → vẫn lưu, hiện MSG-FE06-23 (chênh lệch xử lý ngoài hệ thống). | UC-03 AF2 |
@@ -332,9 +332,9 @@ SCR-75 → **Hủy phiếu** → popup hiện từng con: sự kiện sau nhập
 
 | # | Trường | Loại | Bắt buộc | Ràng buộc | Lỗi |
 |---|---|---|---|---|---|
-| 1 | Record / Bản ghi | Chỉ đọc | — | Bò, mã phiếu, ngày nhập, người ghi | — |
+| 1 | Record / Bản ghi | Chỉ đọc | — | Mã bò | — |
 | 2 | Action / Hành động | Radio | * | Sửa bản ghi (mặc định) / Hủy bản ghi (chỉ hiện khi bò chưa có sự kiện khác) | MSG-FE06-09 |
-| 3 | Field / Current value / New value – Trường / Hiện tại / Mới | Bảng | — | Dòng: Ngày nhập (phiếu mua: áp mọi bò của phiếu), Thông tin nguồn, Cân + cơ sở, Đơn giá, Giống, Giới tính, Ngày sinh + độ chính xác, Khai báo lịch sử ("Sửa" mở form lịch sử của popup Dòng bò); chỉ lưu dòng có thay đổi | MSG-FE06-07, MSG-COM-10 |
+| 3 | Field / Current value / New value – Trường / Hiện tại / Mới | Bảng | — | Dòng: Cân + cơ sở, Đơn giá, Giống, Giới tính, Ngày sinh + độ chính xác, Khai báo lịch sử ("Sửa" mở form lịch sử của popup Dòng bò); chỉ lưu dòng có thay đổi | MSG-FE06-07, MSG-COM-10 |
 | 4 | Reason / Lý do | Ô chữ dài | * | ≤ 500 | MSG-COM-06 |
 | 5 | Cancel / Save | Nút | — | Hủy cần xác nhận MSG-FE06-08 | MSG-COM-05, MSG-COM-02; thành công MSG-FE06-06 / MSG-FE06-12; MSG-FE06-23 |
 
@@ -381,7 +381,7 @@ SCR-75 → **Hủy phiếu** → popup hiện từng con: sự kiện sau nhập
 | A10 | Chi tiết phiếu | — | Mọi trường SCR-75 | COM-08 | `GET …/entry-vouchers/{id}` |
 | A11 | Bê chờ xác nhận | — | `[{calfOutcomeId, calfNo, tagCode, damCode, sire, birthDate, sex, birthWeight, estimated, proposedPenId}]` | — | `GET /api/farms/{farmId}/pending-calves` |
 | A12 | Bê chết trước khi đăng ký; UI phải xác nhận không hoàn tác (D55) | `reason` bắt buộc ≤ 500 ký tự + `Idempotency-Key` | Bê | COM-06 | `POST …/pending-calves/{calfId}/died-before-registration` |
-| A13 | Sửa bản ghi nhập một con | `changes {entryDate?, source?, weightKg?, weightBasis?, unitPrice?, breedId?, sex?, birthDate?, birthAccuracy?, declarations?}, reason, version` + `Idempotency-Key` | `{entry, voucherTotals, overpaidBy?}` | FE06-07, COM-06, COM-05, COM-02 | `PATCH /api/farms/{farmId}/herd-entries/{entryId}` |
+| A13 | Sửa bản ghi nhập một con | `changes {entryWeightKg?, weightBasis?, unitPrice?, breedId?, sex?, birthDate?, birthDateAccuracy?, ageMonths?, vaccination?, disease?, reproduction?}, reason, expectedVersion, voucherVersion` + `Idempotency-Key` | `{voucher, line, notice, overpaidNotice?, overpaid, revisionId}` | FE06-07, COM-06, COM-05, COM-02 | `PATCH /api/farms/{farmId}/herd-entries/{entryId}` |
 | A14 | Kiểm tra / hủy bản ghi một con | — / `reason, version` | `{canVoid, events[]}` / `{cattleId, voucherTotals, lastLine}` | FE06-09, COM-06 | `GET …/herd-entries/{entryId}/void-check` · `POST …/void` |
 | A15 | Kiểm tra / hủy cả phiếu | — / `reason, version` | `{rows[{cattleId, code, events[], result}], paidAmount}` / phiếu | FE06-21, COM-06, COM-05 | `GET …/entry-vouchers/{id}/void-check` · `POST …/void` |
 | A16 | Thanh toán | `paymentDate, amount, method, reference?, note?` + đính kèm + `Idempotency-Key` | `{payments[], total, paid, outstanding}` | FE06-13, COM-07, COM-06 | `GET` / `POST /api/farms/{farmId}/vouchers/ENTRY/{voucherId}/payments` |
@@ -452,10 +452,10 @@ SCR-75 → **Hủy phiếu** → popup hiện từng con: sự kiện sau nhập
 | TC-06-22 | Bê sống PENDING, mẹ M, bố từ lần phối; có thể còn assigned_* cũ khác nguồn | Lập phiếu FARM_BORN, kể cả payload cố ghi đè cha mẹ | A11 và bò sau ghi sổ lấy cha mẹ nguồn, không đọc assigned_*; ngày nhập = ngày sinh; UNWEANED_CALF; mục đích mặc định UNDECIDED đầu tiên; cha mẹ, giới tính, ngày sinh, cân sơ sinh **không sửa được**; không có tiền (D55) | I, E | R-06-18 |
 | TC-06-23 | Bê đã đăng ký | Đưa vào phiếu khác | MSG-FE06-02 | I | R-06-19 |
 | TC-06-24 | Bê chờ xác nhận | Mở modal đánh dấu chết trước khi đăng ký, Hủy hoặc nhập lý do rồi Xác nhận | Thiếu lý do không gửi; Hủy giữ bê; xác nhận hợp lệ rời danh sách chờ, REM-09 giải quyết, kết quả vẫn LIVE, không tạo bò/phiếu xuất; khóa gửi lặp, lỗi giữ trong modal (D55) | I, E | R-06-20 |
-| TC-06-25 | Bò đã có lần cân ngày 10/11 | Sửa ngày nhập phiếu thành 11/11 | MSG-FE06-07 | I | R-06-13 |
+| TC-06-25 | Phiếu mua đã ghi sổ | Gửi thay đổi ngày nhập, người bán, số giấy kiểm dịch hoặc biển số xe kèm đơn giá | MSG-FE06-07, từ chối toàn bộ thay đổi | I | R-06-12 |
 | TC-06-26 | Bò cái có lần phối | Sửa giới tính thành Đực | MSG-FE06-07 | I | R-06-13 |
 | TC-06-27 | Sửa cân 300 → 320 (giá theo kg 80.000) | Lưu có lý do | Tiền dòng 25.600.000; tổng phiếu tính lại; revision giữ 300 | I | R-06-12 |
-| TC-06-28 | Sửa ngày nhập phiếu mua 3 con | Lưu | Ngày nhập của cả 3 con đổi | I | R-06-12 |
+| TC-06-28 | Phiếu mua 3 con | Sửa đơn giá của 1 con | Chỉ đơn giá, thành tiền của con đó và tổng tiền liên quan thay đổi. Thông tin chung và 2 con còn lại giữ nguyên | I | R-06-12 |
 | TC-06-29 | Bò chưa có sự kiện khác | Hủy bản ghi nhập | Bò VOIDED, thẻ RETIRED, phân chuồng đóng, tiền dòng trừ khỏi tổng; không còn trong danh sách ACTIVE | I | R-06-14 |
 | TC-06-30 | Bò đã có 1 lần cân | Hủy bản ghi nhập | MSG-FE06-09 | I | R-06-14 |
 | TC-06-31 | Đã trả 24.500.000; hủy 1 con giá 8.000.000 | Lưu | MSG-FE06-23 vượt 8.000.000 | I | R-06-16 |

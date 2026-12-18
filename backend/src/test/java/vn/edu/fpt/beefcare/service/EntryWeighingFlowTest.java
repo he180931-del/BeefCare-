@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +14,7 @@ import vn.edu.fpt.beefcare.domain.HerdEntry;
 import vn.edu.fpt.beefcare.domain.RecordRevision;
 import vn.edu.fpt.beefcare.domain.enumeration.WeightBasis;
 import vn.edu.fpt.beefcare.service.dto.EntryActionRequests;
+import vn.edu.fpt.beefcare.service.dto.EntryVoucherRequest;
 import vn.edu.fpt.beefcare.service.dto.GrowthDtos;
 import vn.edu.fpt.beefcare.support.HerdEntryTestBase;
 
@@ -41,9 +41,8 @@ class EntryWeighingFlowTest extends HerdEntryTestBase {
         return em.createQuery("select g from Growth g where g.cattle.id=:c order by g.id", Growth.class).setParameter("c", cattleId).getResultList();
     }
 
-    /** Thay đổi chỉ gồm ngày nhập, cân và cơ sở cân của dòng. */
-    private static EntryActionRequests.Changes weightChange(LocalDate entryDate, String kg, WeightBasis basis) {
-        return new EntryActionRequests.Changes(entryDate, null, null, null, kg == null ? null : new BigDecimal(kg), basis, null, null, null, null, null, null,
+    private static EntryActionRequests.Changes weightChange(String kg, WeightBasis basis) {
+        return new EntryActionRequests.Changes(null, null, null, null, new BigDecimal(kg), basis, null, null, null, null, null, null,
             null, null, null);
     }
 
@@ -72,9 +71,14 @@ class EntryWeighingFlowTest extends HerdEntryTestBase {
     }
 
     @Test
-    void adgStartsFromTheEntryWeighingAndMovesWithTheEntryDate() {
-        HerdEntry entry = post("W2", "300");
-        correct(entry.getId(), new EntryActionRequests.CorrectEntryRequest("Ghi nhầm ngày nhập", null, null, weightChange(TODAY.minusDays(30), null, null)));
+    void adgStartsFromTheOriginalEntryWeighing() {
+        var request = purchase(List.of(line("W2", penA, "300", 1)), 0L, 0L);
+        var draft = vouchers.create(farm.getId(), new EntryVoucherRequest(
+            request.entryType(), TODAY.minusDays(30), request.sellerId(), null, request.quarantineCertNo(), request.vehiclePlate(),
+            null, request.pricingBasis(), 0L, 0L, null, null, request.lines(), null
+        ));
+        var posted = postDraft(farm.getId(), draft.id());
+        HerdEntry entry = em.find(HerdEntry.class, posted.voucher().lines().get(0).id());
         assertThat(weighings(entry.getCattle().getId()).get(0).getCheckDate()).isEqualTo(TODAY.minusDays(30));
 
         actAs(manager);
@@ -89,7 +93,7 @@ class EntryWeighingFlowTest extends HerdEntryTestBase {
         HerdEntry entry = post("W3", "300");
         Long id = weighings(entry.getCattle().getId()).get(0).getId();
 
-        correct(entry.getId(), new EntryActionRequests.CorrectEntryRequest("Cân lại trên xe", null, null, weightChange(null, "320", WeightBasis.ESTIMATED)));
+        correct(entry.getId(), new EntryActionRequests.CorrectEntryRequest("Cân lại trên xe", null, null, weightChange("320", WeightBasis.ESTIMATED)));
 
         assertThat(weighings(entry.getCattle().getId())).singleElement().satisfies(g -> {
             assertThat(g.getId()).isEqualTo(id);

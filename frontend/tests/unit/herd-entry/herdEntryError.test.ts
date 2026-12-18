@@ -12,6 +12,7 @@ it.each([
 })
 
 it.each([
+  ['VOUCHER_FIELDS_NOT_EDITABLE', 'chỉ được sửa thông tin của từng con bò'],
   ['BIRTH_DATE_AFTER_ENTRY_DATE', 'ngày sinh không được sau ngày nhập'],
   ['ENTRY_DATE_BEFORE_BIRTH_DATE', 'ngày nhập mới trước ngày sinh'],
   ['EVENT_BEFORE_ENTRY_DATE', 'ngày nhập mới sau sự kiện đã ghi'],

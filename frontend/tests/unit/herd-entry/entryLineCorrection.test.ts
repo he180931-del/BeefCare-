@@ -6,7 +6,7 @@ const record: HerdEntry = { id: 'PN-1', status: 'Đã nhập', entryType: 'PURCH
 const line: EntryCattleDetail = { weight: 250, weightBasis: 'MEASURED', unitPrice: 1000, breedId: 21, sexCode: 'FEMALE', birthDate: '2023-02-01', birthDateAccuracy: 'ESTIMATED' }
 
 it('ignores blanks and normalized unchanged values, including zero prices', () => {
-  const result = buildEntryLineChanges(record, { ...line, unitPrice: 0 }, { ...emptyEntryLineForm(), entryWeightKg: '250.00', unitPrice: '0', quarantineCertNo: '   ' })
+  const result = buildEntryLineChanges(record, { ...line, unitPrice: 0 }, { ...emptyEntryLineForm(), entryWeightKg: '250.00', unitPrice: '0' })
   expect(result).toEqual({ changes: {}, error: null })
 })
 it('requires an explicit basis for a changed weight and sends it even when unchanged', () => {
@@ -32,17 +32,13 @@ it('sends the birth pair when only accuracy changes, preserving the date', () =>
 it('requires a known date when selecting exact/estimated accuracy for an unknown birth', () => {
   expect(buildEntryLineChanges(record, { ...line, birthDate: undefined, birthDateAccuracy: 'UNKNOWN' }, { ...emptyEntryLineForm(), birthDateAccuracy: 'EXACT' }).error).toContain('ngày sinh')
 })
-it('rejects a future entry date and a birth date after the effective entry date', () => {
-  expect(buildEntryLineChanges(record, line, { ...emptyEntryLineForm(), entryDate: '2099-01-01' }).error).toContain('tương lai')
+it('rejects a birth date after the original entry date', () => {
   expect(buildEntryLineChanges(record, line, { ...emptyEntryLineForm(), birthDate: '2026-10-21', birthDateAccuracy: 'EXACT' }).error).toContain('ngày nhập')
 })
 it('normalizes an estimated birth date to the month before comparing changes', () => {
   expect(buildEntryLineChanges(record, line, { ...emptyEntryLineForm(), birthDate: '2023-02-20' })).toEqual({ changes: {}, error: null })
 })
-it.each([['quarantineCertNo', 51], ['vehiclePlate', 21]] as const)('limits %s', (field, length) => {
-  expect(buildEntryLineChanges(record, line, { ...emptyEntryLineForm(), [field]: 'a'.repeat(length) }).error).not.toBeNull()
-})
-it('normalizes source text and sends changed catalogue ids, sex and a zero price without extra fields', () => {
-  const result = buildEntryLineChanges(record, line, { ...emptyEntryLineForm(), sellerId: '8', breedId: '22', sex: 'MALE', quarantineCertNo: ' KD-2 ', vehiclePlate: ' 29C-123 ', unitPrice: '0' })
-  expect(result).toEqual({ changes: { sellerId: 8, breedId: 22, sex: 'MALE', quarantineCertNo: 'KD-2', vehiclePlate: '29C-123', unitPrice: 0 }, error: null })
+it('ignores stale voucher inputs and sends only cattle data, including a zero price', () => {
+  const form = { ...emptyEntryLineForm(), entryDate: '2026-12-01', sellerId: '8', quarantineCertNo: 'KD-2', vehiclePlate: '29C-123', breedId: '22', sex: 'MALE', unitPrice: '0' }
+  expect(buildEntryLineChanges(record, line, form)).toEqual({ changes: { breedId: 22, sex: 'MALE', unitPrice: 0 }, error: null })
 })

@@ -5,7 +5,6 @@ import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The recorded events of a cattle other than its herd entry and its first pen placement (GBR-33): weights, health,
  * doses, reproduction, pen moves, QR replacement, profile changes, exit lines and offspring. Used to decide whether
- * an entry may be voided and to validate the date order of a correction.
+ * an entry may be voided and whether reproductive events prevent a sex correction.
  */
 @Component
 public class CattleEventProbe {
@@ -64,11 +63,6 @@ public class CattleEventProbe {
     /** Distinct event labels, in a stable order, for display. */
     public List<String> labels(List<Event> events) {
         return events.stream().map(Event::type).distinct().sorted().toList();
-    }
-
-    /** The earliest dated event (an entry date must not be after it), or null when there is none. */
-    public LocalDate earliestEventDate(Long cattleId) {
-        return events(cattleId).stream().map(Event::date).filter(d -> d != null).min(Comparator.naturalOrder()).orElse(null);
     }
 
     private void add(List<Event> events, String type, String jpql, Long cattleId) {

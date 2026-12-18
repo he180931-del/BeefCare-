@@ -184,10 +184,6 @@ export type EntryWeightBasis = 'MEASURED' | 'ESTIMATED'
 export type EntrySexCode = 'MALE' | 'FEMALE'
 export type EntryBirthAccuracy = 'EXACT' | 'ESTIMATED' | 'UNKNOWN'
 export type EntryLineChanges = {
-  entryDate?: string | null
-  sellerId?: number | null
-  quarantineCertNo?: string | null
-  vehiclePlate?: string | null
   entryWeightKg?: number | null
   weightBasis?: EntryWeightBasis | null
   unitPrice?: number | null
