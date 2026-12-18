@@ -104,9 +104,10 @@ export const voidHerdEntry = (id: string, cattleRows: CattleInput[], patch: Part
 const localVoucherVoidCheck = (record: HerdEntry): EntryVoucherVoidCheck => {
   const rows = (record.detail?.cows ?? []).filter(cow => cow.lineStatus !== 'VOID').map((cow): EntryLineVoidCheck => {
     const events = cow.events ?? []
-    return { entryId: cow.entryId, cattleCode: String(cow.code ?? ''), eventsAfterEntry: events, canVoid: !events.length, reason: events.length ? 'HAS_EVENTS' : null }
+    const reason = cow.herdStatus && cow.herdStatus !== 'ACTIVE' ? `CATTLE_${cow.herdStatus}` : events.length ? 'HAS_EVENTS' : null
+    return { entryId: cow.entryId, cattleCode: String(cow.code ?? ''), eventsAfterEntry: events, canVoid: !reason, reason }
   })
-  return { canVoid: record.status === 'Đã nhập' && rows.every(row => row.canVoid), paid: entryPaymentTotals(record).paid, rows, confirm: null, blocked: null }
+  return { canVoid: record.status === 'Đã nhập' && rows.length > 0 && rows.every(row => row.canVoid), paid: entryPaymentTotals(record).paid, rows, confirm: null, blocked: null }
 }
 // GET /api/farms/{farmId}/entry-vouchers/{id}/void-check
 export const entryVoucherVoidCheck = (record: HerdEntry): Promise<EntryVoucherVoidCheck> => usingBackend

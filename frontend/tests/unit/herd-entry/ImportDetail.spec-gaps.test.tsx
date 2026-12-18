@@ -13,6 +13,7 @@ vi.mock('../../../src/features/herd-entry/api/index', async original => ({
   entryLineCorrectionEnabled: true, entryPaymentVoidEnabled: true, entryHistoryDemoEnabled: false,
   herdEntryApi: { get: state.get, recordPayment: state.recordPayment }, voidHerdEntry: state.voidEntry, entryVoucherVoidCheck: state.check,
 }))
+import { initialImports } from '../../../src/features/herd-entry/data/importsData'
 import ImportDetail from '../../../src/features/herd-entry/pages/ImportDetail'
 
 const posted: HerdEntry = {
@@ -23,11 +24,52 @@ const posted: HerdEntry = {
     { entryId: 2, lineStatus: 'VALID', herdStatus: 'EXITED', code: 'BC-2', tag: 'VN2', barn: 'A1', weight: 310, weightBasis: 'MEASURED', current: 'EXITED · A1' },
   ] },
 }
+const eligible = { ...posted, count: 1, detail: { ...posted.detail, cows: posted.detail!.cows!.slice(0, 1) } }
+const allowed = { canVoid: true, paid: 0, confirm: null, blocked: null, rows: [
+  { entryId: 1, cattleCode: 'BC-1', eventsAfterEntry: [], canVoid: true, reason: null },
+] }
+const blocked = { ...allowed, canVoid: false, rows: [
+  ...allowed.rows, { entryId: 2, cattleCode: 'BC-2', eventsAfterEntry: ['EXIT'], canVoid: false, reason: 'HAS_EVENTS' },
+] }
 beforeEach(() => {
   state.get.mockReset().mockResolvedValue(structuredClone(posted))
-  state.recordPayment.mockReset(); state.voidEntry.mockReset(); state.check.mockReset()
+  state.recordPayment.mockReset(); state.voidEntry.mockReset(); state.check.mockReset().mockResolvedValue(blocked)
 })
-const page = () => render(<MemoryRouter initialEntries={['/herd-entry/PN-2026-0041']}><Routes><Route path="/herd-entry/:id" element={<ImportDetail />} /></Routes></MemoryRouter>)
+const page = (path = '/herd-entry/PN-2026-0041') => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/herd-entry/:id" element={<ImportDetail />} /></Routes></MemoryRouter>)
+
+it('hides Hủy phiếu when a posted voucher has no cattle details', async () => {
+  state.get.mockResolvedValue(initialImports.find(row => row.id === 'PN-2026-0007'))
+  page('/herd-entry/PN-2026-0007')
+  await screen.findByRole('button', { name: 'In phiếu' })
+  expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).not.toBeInTheDocument()
+  expect(state.check).not.toHaveBeenCalled()
+})
+
+it.each(['blocked', 'empty', 'failed', 'blocked row'])('hides Hủy phiếu and prevents direct modal access when the check is %s', async outcome => {
+  if (outcome === 'blocked row') state.check.mockResolvedValue({ ...blocked, canVoid: true })
+  if (outcome === 'failed') state.check.mockRejectedValue(new Error('Network error'))
+  if (outcome === 'empty') state.check.mockResolvedValue({ ...allowed, rows: [] })
+  page('/herd-entry/PN-2026-0041?m=cancel')
+  await waitFor(() => expect(state.check).toHaveBeenCalledTimes(1))
+  expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+it('waits for approval, then hides the action if the modal recheck blocks cancellation', async () => {
+  state.get.mockResolvedValue(eligible)
+  let approve!: (value: typeof allowed) => void
+  state.check.mockReturnValueOnce(new Promise(resolve => { approve = resolve }))
+  const user = userEvent.setup()
+  page()
+  await screen.findByRole('button', { name: 'In phiếu' })
+  expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).not.toBeInTheDocument()
+  approve(allowed)
+  await user.click(await screen.findByRole('button', { name: 'Hủy phiếu' }))
+  await screen.findByText('Bị chặn')
+  await user.click(screen.getByText('Đóng'))
+  expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).not.toBeInTheDocument()
+  expect(state.voidEntry).not.toHaveBeenCalled()
+})
 
 it('links cattle codes, marks estimated weights and offers Sửa / Hủy only for ACTIVE cattle', async () => {
   page()
@@ -76,9 +118,8 @@ it('shows MSG-FE06-14 with the outstanding amount of the reloaded voucher', asyn
 })
 
 it('shows MSG-FE06-22 after the voucher is voided', async () => {
-  state.check.mockResolvedValue({ canVoid: true, paid: 0, confirm: null, blocked: null, rows: [
-    { entryId: 1, cattleCode: 'BC-1', eventsAfterEntry: [], canVoid: true, reason: null },
-  ] })
+  state.get.mockResolvedValue(eligible)
+  state.check.mockResolvedValue(allowed)
   state.voidEntry.mockResolvedValue({ record: { ...posted, status: 'Đã hủy' }, notice: 'Đã hủy phiếu PN-2026-0041.' })
   const user = userEvent.setup()
   page()

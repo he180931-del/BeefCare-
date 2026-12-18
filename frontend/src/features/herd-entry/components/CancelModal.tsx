@@ -6,7 +6,7 @@ import { VoucherCommandError } from '../../../shared/ui/VoucherCommandError'
 import { entryEventLabel } from '../domain/entryEventLabel'
 import { isFarmBornEntry } from '../domain/entryLineCorrection'
 import { herdEntryError } from '../api/herdEntryError'
-import { useEntryVoucherVoidCheck } from '../hooks/useEntryVoucherVoidCheck'
+import { canVoidEntryVoucher, useEntryVoucherVoidCheck } from '../hooks/useEntryVoucherVoidCheck'
 
 const TH = 'px-1! first:pl-3! last:pr-3!'
 const REASON_MAX = 500
@@ -24,7 +24,7 @@ export const voidConfirmMessage = (code: string, check: EntryVoucherVoidCheck) =
  * GET …/void-check; the button stays locked while any cattle is blocked, and the
  * void is only sent after the MSG-FE06-20 confirmation step.
  */
-export default function CancelModal({ record, onConfirm, onClose, error, saving, onReload }: { record: HerdEntry; onConfirm: (reason: string) => void | Promise<void>; onClose: () => void; error?: unknown; saving?: boolean; onReload?: () => Promise<unknown> }) {
+export default function CancelModal({ record, onConfirm, onClose, error, saving, onReload }: { record: HerdEntry; onConfirm: (reason: string) => void | Promise<void>; onClose: (blocked: boolean) => void; error?: unknown; saving?: boolean; onReload?: () => Promise<unknown> }) {
   const check = useEntryVoucherVoidCheck(record)
   const [reason, setReason] = useState('')
   const [reasonError, setReasonError] = useState('')
@@ -35,7 +35,8 @@ export default function CancelModal({ record, onConfirm, onClose, error, saving,
   const sourceName = farmBorn ? 'Bê sinh tại trại' : record.detail?.sourceName || record.source || '—'
   const pens = [...new Set((record.detail?.cows ?? []).filter(cow => cow.lineStatus !== 'VOID').map(cow => (cow.barn ?? '').split(' ')[0]).filter(Boolean))]
   const codes = rows.map(row => row.cattleCode).filter(Boolean).join(', ')
-  const blocked = Boolean(result && !result.canVoid)
+  const blocked = Boolean(result && !canVoidEntryVoucher(result))
+  const close = () => onClose(blocked || Boolean(check.error))
 
   const requestVoid = () => {
     if (!reason.trim()) { setReasonError('Lý do hủy là bắt buộc.'); return }
@@ -48,7 +49,7 @@ export default function CancelModal({ record, onConfirm, onClose, error, saving,
       title={`Hủy phiếu nhập ${record.id}`}
       sub={`${record.type ?? ''} · ${dmy(record.date)} · ${record.count ?? rows.length} con · ${sourceName}`}
       topTitle="Hủy phiếu nhập"
-      onClose={onClose}
+      onClose={close}
     >
       <div className="flex flex-col gap-2">
         <h3 className="m-0 text-sm font-semibold">Kiểm tra trước khi hủy</h3>
@@ -125,7 +126,7 @@ export default function CancelModal({ record, onConfirm, onClose, error, saving,
           </>
         ) : (
           <>
-            <ModalButton onClick={onClose}>Đóng</ModalButton>
+            <ModalButton onClick={close}>Đóng</ModalButton>
             <ModalButton variant="danger" disabled={!result || blocked || saving} onClick={requestVoid}>
               <Icon name="circle-x" />Hủy phiếu nhập
             </ModalButton>
