@@ -1,4 +1,5 @@
 import { asRecord, asRows, nullableNumber, numberValue, textValue } from '../../../shared/api/parse'
+import { resolveBackendUrl } from '../../../shared/config/runtime'
 import type { EntryCalf, EntryDetail, EntryDocument, EntryDraft, EntryPayment, EntryStatus, EntryType, HerdEntry } from '../types'
 import { formatEntryHistoryItem } from '../domain/entryVoucherHistory'
 import { entryLifeStageCode } from '../domain/entryLifeStage'
@@ -36,7 +37,7 @@ export const mapDocuments = (value: unknown, root: string, voucherId: number) =>
   name: textValue(document.originalFilename, 'Tài liệu'),
   ext: textValue(document.contentType) === 'application/pdf' ? 'PDF' : 'JPG',
   size: numberValue(document.fileSize),
-  url: `${root}/${voucherId}/attachments/${numberValue(document.id)}`,
+  url: resolveBackendUrl(`${root}/${voucherId}/attachments/${numberValue(document.id)}`) ?? `${root}/${voucherId}/attachments/${numberValue(document.id)}`,
 }))
 
 export const mergeDocuments = (...groups: Array<ReadonlyArray<EntryDocument> | undefined>): EntryDocument[] => {

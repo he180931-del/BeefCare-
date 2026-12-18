@@ -20,7 +20,9 @@ FROM eclipse-temurin:25-jre-noble
 
 WORKDIR /app
 
-RUN useradd --system --uid 10001 beefcare
+RUN useradd --system --uid 10001 beefcare \
+    && mkdir -p /app/.local-storage \
+    && chown -R beefcare:beefcare /app/.local-storage
 COPY --from=builder /workspace/target/*.jar /app/beefcare.jar
 
 USER beefcare

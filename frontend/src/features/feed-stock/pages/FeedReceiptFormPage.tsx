@@ -15,6 +15,7 @@ import { toFeedReceiptDraftInput } from '../api/feedReceiptPayload'
 import { validateFeedReceiptForm } from '../validation/feedReceiptValidation'
 import { deriveFeedStockStatus } from '../domain/feedStockStatus'
 import { feedReceiptError } from '../domain/feedReceiptErrors'
+import { FEED_DOCUMENT_ACCEPT, prepareFeedDocumentFile } from '../domain/feedDocumentFile'
 import { feedGroupLabel, formatDate, formatKg, formatMoney, formatNumber, formatVnd } from '../domain/feedLabels'
 import type { FeedSupplier } from '../types/feedCatalogue'
 import type { FeedReceipt, FeedReceiptAttachment, FeedReceiptPayment, FeedReceiptPaymentResult } from '../types/feedReceipt'
@@ -36,6 +37,11 @@ const withPaymentResult = (receipt: FeedReceipt, result: FeedReceiptPaymentResul
 })
 
 const unitText = (unit: string | undefined, kgPer: number | undefined) => (!unit || unit.toLocaleLowerCase('vi') === 'kg') ? 'kg' : `${unit.toLocaleLowerCase('vi')} ${formatNumber(kgPer ?? 1)} kg`
+
+const normalizePurchaseUnit = (unit: string | undefined) => {
+  const trimmed = unit?.trim()
+  return !trimmed || trimmed.toLocaleLowerCase('vi') === 'kg' ? 'kg' : trimmed
+}
 
 function lineKg(line: FeedReceiptFormLine, feed?: { kgPerPurchaseUnit?: number; purchaseUnit?: string } | null) {
   const amount = Number(line.quantityPurchase)
@@ -152,7 +158,7 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
     const initial = initialFeedReceiptForm(record, initialFeedItemId, session?.fullName ?? '')
     if (!record && initialFeedItemId) {
       const feed = stockRows.find((row) => row.feedItemId === Number(initialFeedItemId))
-      if (initial.lines[0] && feed) initial.lines[0].purchaseUnit = feed.purchaseUnit ?? 'kg'
+      if (initial.lines[0] && feed) initial.lines[0].purchaseUnit = normalizePurchaseUnit(feed.purchaseUnit)
     }
     return initial
   })
@@ -163,6 +169,7 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
   const [paymentToVoid, setPaymentToVoid] = useState<FeedReceiptPayment | null>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const errorRef = useRef<HTMLDivElement>(null)
   const savingRef = useRef(false)
   const saveCommandKey = useRef('')
   const pendingPost = useRef<{ id: number; version: number; key: string } | null>(null)
@@ -175,6 +182,10 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
       ? 'Phiếu đã ghi chỉ xem. Ghi trả nhà cung cấp, in phiếu, hoặc hủy phiếu khi tồn kho còn đủ để trừ lại.'
       : status === 'VOIDED' ? 'Phiếu đã hủy chỉ xem. Lý do hủy được lưu trong lịch sử phiếu.' : 'Phiếu nháp chưa cộng kho; sửa rồi lưu hoặc cộng kho khi đã nhận đủ hàng.'
   const supplier = suppliers.find((item) => item.id === Number(values.supplierId))
+
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  }, [error])
 
   useEffect(() => {
     if (readOnly) return
@@ -217,11 +228,18 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
   const stockSummary = summary.selected.filter((item, index, rows) => item.feed && rows.findIndex((other) => other.feed?.feedItemId === item.feed?.feedItemId) === index)
   const recovered = readOnly ? [] : stockSummary.filter((item) => item.feed && item.feed.status !== 'SUFFICIENT'
     && deriveFeedStockStatus(item.after, item.feed.minimumStockKg, item.feed.averageDailyUseKg) === 'SUFFICIENT')
+  const paidAmount = Number(values.amountPaid.trim() || '0')
+  const needsPaymentMethod = Number.isFinite(paidAmount) && paidAmount > 0
   const checks = {
-    feeds: values.lines.every((line) => !line.feedItemId || stockRows.find((row) => row.feedItemId === Number(line.feedItemId))?.available !== false),
-    quantities: values.lines.every((line) => Number(line.quantityPurchase) > 0 && line.unitPrice !== '' && Number(line.unitPrice) >= 0),
+    supplier: Boolean(supplier && (supplier.active || supplier.id === currentRecord?.supplierId)),
+    feeds: values.lines.length > 0 && values.lines.every((line) => {
+      const feed = stockRows.find((row) => row.feedItemId === Number(line.feedItemId))
+      return Boolean(feed) && (feed?.available !== false || Boolean(currentRecord?.lines.some((savedLine) => savedLine.feedItemId === feed?.feedItemId)))
+    }),
+    quantities: values.lines.every((line) => Number(line.quantityPurchase) >= 0.001 && line.unitPrice.trim() !== '' && Number(line.unitPrice) >= 0),
     expiry: values.lines.every((line) => !line.expiryDate || line.expiryDate > values.receiptDate),
     date: Boolean(values.receiptDate) && values.receiptDate <= todayIso(),
+    paymentMethod: !needsPaymentMethod || Boolean(values.paymentMethod),
   }
 
   const update = <K extends keyof Omit<FeedReceiptFormValues, 'lines'>,>(key: K, value: FeedReceiptFormValues[K]) => {
@@ -244,7 +262,7 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
     setValues((current) => ({
       ...current,
       lines: current.lines.map((line, itemIndex) => itemIndex === index
-        ? { ...line, feedItemId, purchaseUnit: feed?.purchaseUnit ?? 'kg' }
+        ? { ...line, feedItemId, purchaseUnit: normalizePurchaseUnit(feed?.purchaseUnit) }
         : line),
     }))
     saveCommandKey.current = ''
@@ -265,12 +283,32 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
     updateLine(index, 'quantityPurchase', String(Number((current + amount).toFixed(decimals))))
   }
 
+  const selectNewFiles = (files: File[]) => {
+    const accepted: File[] = []
+    let firstError = ''
+    for (const file of files) {
+      const prepared = prepareFeedDocumentFile(file)
+      if (prepared.error !== null) {
+        if (!firstError) firstError = prepared.error
+      } else {
+        accepted.push(prepared.file)
+      }
+    }
+    if (accepted.length > 0) {
+      saveCommandKey.current = ''
+      pendingPost.current = null
+      setNewFiles((current) => [...current, ...accepted])
+    }
+    setError(firstError)
+  }
+
   const uploadPendingFiles = async (receiptId: number) => {
-    if (!feedReceiptServerBacked) return
+    if (!feedReceiptServerBacked || newFiles.length === 0) return
     for (const file of newFiles) {
-      if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name}: tệp vượt quá 10 MB.`)
-      if (!['application/pdf', 'image/jpeg'].includes(file.type)) throw new Error(`${file.name}: chỉ chấp nhận PDF hoặc JPG.`)
-      await uploadFeedReceiptAttachment(receiptId, file)
+      const prepared = prepareFeedDocumentFile(file)
+      if (prepared.error !== null) throw new Error(prepared.error)
+      const uploaded = await uploadFeedReceiptAttachment(receiptId, prepared.file)
+      setAttachments((current) => current.some((item) => item.id === uploaded.id) ? current : [...current, uploaded])
       setNewFiles((current) => current.filter((item) => item !== file))
     }
     setAttachments(await listFeedReceiptAttachments(receiptId))
@@ -343,7 +381,8 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
     }
     const existingFeedIds = currentRecord?.lines.map((line) => line.feedItemId) ?? []
     // The backend uses the receipt date when an initial payment has no separate date.
-    const submitValues = { ...values, paymentDate: values.paymentDate || (Number(values.amountPaid) > 0 ? values.receiptDate : '') }
+    const submitPaid = Number(values.amountPaid.trim() || '0')
+    const submitValues = { ...values, paymentDate: submitPaid > 0 ? (values.paymentDate || values.receiptDate) : '' }
     const validation = validateFeedReceiptForm(submitValues, stockRows, suppliers, undefined, currentRecord?.supplierId, existingFeedIds)
     if (validation) {
       setError(validation)
@@ -366,13 +405,18 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
       const saved = await saveDraft({ input, options: { key: saveCommandKey.current } })
       saveCommandKey.current = ''
       setCurrentRecord(saved)
-      let attachmentWarning = ''
       try {
         await uploadPendingFiles(saved.id)
       } catch (attachmentError) {
-        // Attachments are optional: keep the saved receipt usable and let the user retry from it.
-        attachmentWarning = `Không thể tải chứng từ đính kèm: ${feedReceiptError(attachmentError, 'vui lòng thử lại từ phiếu đã lưu.')}`
-        setError(attachmentWarning)
+        const detail = feedReceiptError(attachmentError, 'vui lòng thử lại hoặc bỏ tệp rồi bấm lưu lại.')
+        if (postNow) {
+          setError(`Phiếu ${saved.code} đã lưu nháp nhưng chưa cộng kho vì không thể tải chứng từ đính kèm: ${detail}`)
+          return
+        }
+        navigate('/thuc-an/phieu-nhap', {
+          state: { receiptMessage: `${saved.code} đã lưu nháp. Tồn kho chưa thay đổi. Không thể tải chứng từ đính kèm: ${detail}` },
+        })
+        return
       }
       if (postNow) {
         const key = newReceiptCommandKey()
@@ -380,9 +424,9 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
         const posted = await postReceipt({ id: saved.id, version: saved.version, options: { key } })
         pendingPost.current = null
         setCurrentRecord(posted)
-        navigate('/thuc-an/phieu-nhap', { state: { receiptMessage: `Phiếu ${posted.code} đã ghi. ${formatNumber(summary.totalKg)} kg đã cộng vào kho.${attachmentWarning ? ` ${attachmentWarning}` : ''}` } })
+        navigate('/thuc-an/phieu-nhap', { state: { receiptMessage: `Phiếu ${posted.code} đã ghi. ${formatNumber(summary.totalKg)} kg đã cộng vào kho.` } })
       } else {
-        navigate('/thuc-an/phieu-nhap', { state: { receiptMessage: `${saved.code} đã lưu nháp. Tồn kho chưa thay đổi.${attachmentWarning ? ` ${attachmentWarning}` : ''}` } })
+        navigate('/thuc-an/phieu-nhap', { state: { receiptMessage: `${saved.code} đã lưu nháp. Tồn kho chưa thay đổi.` } })
       }
     } catch (saveError) {
       setError(feedReceiptError(saveError, 'Không thể lưu phiếu. Vui lòng thử lại.'))
@@ -405,7 +449,7 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
     <Layout title={TITLE} user="manager">
       <PageHeader title={title} sub={sub} />
       <FeedManagementTabs />
-      {error && <div role="alert" className="rounded-2xl border border-err-bg bg-white p-3 text-sm text-err-fg">{error}</div>}
+      {error && <div ref={errorRef} role="alert" className="rounded-2xl border border-err-bg bg-white p-3 text-sm text-err-fg">{error}</div>}
 
       {/* Bento §1: form chính 8 cột, tóm tắt và kiểm tra 4 cột; vùng nội dung 880–1.023 px (laptop 1.280 px) chia 5+3. */}
       <div className="@container">
@@ -462,7 +506,8 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
                 {values.lines.map((line, index) => {
                   const lineNumber = index + 1
                   const selected = stockRows.find((row) => row.feedItemId === Number(line.feedItemId))
-                  const chosenUnit = line.purchaseUnit || selected?.purchaseUnit || 'kg'
+                  const selectedUnit = normalizePurchaseUnit(selected?.purchaseUnit)
+                  const chosenUnit = normalizePurchaseUnit(line.purchaseUnit || selected?.purchaseUnit)
                   const unit = unitText(chosenUnit, selected?.kgPerPurchaseUnit)
                   const perUnit = chosenUnit.toLocaleLowerCase('vi') === 'kg' ? 'kg' : chosenUnit.toLocaleLowerCase('vi')
                   return (
@@ -507,7 +552,7 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
                           ? <span aria-label={`Đơn vị dòng ${lineNumber}`}>{unit}</span>
                           : (
                             <Select aria-label={`Đơn vị dòng ${lineNumber}`} className="w-fit min-w-[88px] max-w-[260px]" style={{ width: `${Math.min(260, Math.max(88, chosenUnit.length * 9 + 48))}px` }} value={chosenUnit} onChange={(event) => updateLine(index, 'purchaseUnit', event.target.value)}>
-                              {selected?.purchaseUnit && selected.purchaseUnit.toLocaleLowerCase('vi') !== 'kg' && <option value={selected.purchaseUnit}>{selected.purchaseUnit}</option>}
+                              {selectedUnit !== 'kg' && <option value={selectedUnit}>{selectedUnit}</option>}
                               <option value="kg">kg</option>
                             </Select>
                           )}
@@ -548,7 +593,7 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
             <Card variant="panel" title="3. Chứng từ đính kèm">
               {feedReceiptServerBacked ? (
                 <>
-                  {!readOnly && <FileDropzone label="Chọn chứng từ đính kèm" hint="Hóa đơn, phiếu giao · PDF, JPG ≤ 10MB · tải lên khi lưu nháp" onFiles={(files) => { saveCommandKey.current = ''; pendingPost.current = null; setNewFiles((current) => [...current, ...files]) }} />}
+                  {!readOnly && <FileDropzone accept={FEED_DOCUMENT_ACCEPT} label="Chọn chứng từ đính kèm" hint="Hóa đơn, phiếu giao · PDF, JPG ≤ 10MB · tải lên khi lưu nháp" onFiles={selectNewFiles} />}
                   <AttachmentList items={attachmentDocs.map((doc, index) => ({ key: `saved:${index}`, name: doc.name, extension: doc.ext }))} onView={(key) => { const item = attachments[Number(key.split(':')[1])]; if (item) void viewAttachment(item) }} onRemove={readOnly ? undefined : (key) => { const item = attachments[Number(key.split(':')[1])]; if (item) void removeAttachment(item) }} />
                   {newFiles.map((file, index) => (
                     <div className="flex items-center gap-2 text-xs" key={`${file.name}-${index}`}>
@@ -560,7 +605,7 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
                 </>
               ) : (
                 <>
-                  {!readOnly && <FileDropzone label="Chọn chứng từ đính kèm" hint="Hóa đơn, phiếu giao · PDF, JPG ≤ 10MB" onFiles={(files) => setDocs((current) => [...current, ...files.map((file) => ({ name: file.name, ext: file.name.split('.').pop()?.toUpperCase() ?? 'TỆP' }))])} />}
+                  {!readOnly && <FileDropzone accept={FEED_DOCUMENT_ACCEPT} label="Chọn chứng từ đính kèm" hint="Hóa đơn, phiếu giao · PDF, JPG ≤ 10MB" onFiles={(files) => setDocs((current) => [...current, ...files.map((file) => ({ name: file.name, ext: file.name.split('.').pop()?.toUpperCase() ?? 'TỆP' }))])} />}
                   <AttachmentList items={docs.map((doc, index) => ({ key: `new:${index}`, name: doc.name, extension: doc.ext }))} onRemove={readOnly ? undefined : (key) => setDocs((current) => current.filter((_, itemIndex) => itemIndex !== Number(key.split(':')[1])))} />
                   {docs.length > 0 && <p className="m-0 text-[11px] text-muted">Tệp chưa được lưu lên máy chủ trong bản demo.</p>}
                   {readOnly && docs.length === 0 && <p className="m-0 text-xs text-muted">Phiếu không có chứng từ đính kèm.</p>}
@@ -583,8 +628,12 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
                   </div>
                 </Field>
                 <Field label="Còn nợ" id="feed-receipt-owed"><MoneyBox id="feed-receipt-owed" label="Còn nợ" value={formatMoney(owedShown)} /></Field>
-                <Field label="Phương thức" id="feed-receipt-payment-method">
-                  <Select id="feed-receipt-payment-method" aria-label="Phương thức thanh toán" disabled={readOnly} value={values.paymentMethod} onChange={(event) => update('paymentMethod', event.target.value as FeedReceiptFormValues['paymentMethod'])}>
+                <Field
+                  label={needsPaymentMethod ? 'Phương thức *' : 'Phương thức'}
+                  id="feed-receipt-payment-method"
+                  hint={needsPaymentMethod && !values.paymentMethod ? <span className="text-err-fg">Bắt buộc khi đã thanh toán &gt; 0 đ.</span> : undefined}
+                >
+                  <Select id="feed-receipt-payment-method" aria-label="Phương thức thanh toán" aria-invalid={needsPaymentMethod && !values.paymentMethod} disabled={readOnly} value={values.paymentMethod} onChange={(event) => update('paymentMethod', event.target.value as FeedReceiptFormValues['paymentMethod'])}>
                     <option value="">Chọn phương thức</option>
                     <option value="CASH">Tiền mặt</option>
                     <option value="BANK_TRANSFER">Chuyển khoản</option>
@@ -655,14 +704,17 @@ function FeedReceiptForm({ record, stockRows, initialSuppliers, initialAttachmen
           </Card>
 
           <Card variant="panel" title="Kiểm tra trước khi lưu">
-            <CheckLine ok={checks.feeds}>Thức ăn đang dùng trong danh mục</CheckLine>
+            <CheckLine ok={checks.supplier}>Đã chọn nhà cung cấp</CheckLine>
+            <CheckLine ok={checks.feeds}>Đã chọn thức ăn đang dùng trong danh mục</CheckLine>
             <CheckLine ok={checks.quantities}>Số lượng &gt; 0, đơn giá ≥ 0</CheckLine>
             <CheckLine ok={checks.expiry}>Hạn dùng sau ngày nhập kho</CheckLine>
             <CheckLine ok={checks.date}>Ngày nhập không ở tương lai</CheckLine>
+            {needsPaymentMethod && <CheckLine ok={checks.paymentMethod}>Đã chọn phương thức thanh toán</CheckLine>}
           </Card>
 
           {!readOnly ? (
             <div className="flex flex-col gap-2.5">
+              {error && <p className="m-0 rounded-xl border border-err-bg bg-white p-2.5 text-xs text-err-fg">{error}</p>}
               <Button variant="primary" block disabled={saving} onClick={() => void submit(true)}>{saving ? 'Đang ghi…' : 'Lưu & cộng kho'}</Button>
               <Button block disabled={saving} onClick={() => void submit(false)}>{saving ? 'Đang lưu…' : 'Lưu nháp phiếu'}</Button>
               {currentRecord?.status === 'DRAFT' && feedReceiptServerBacked

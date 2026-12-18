@@ -105,6 +105,28 @@ describe('FE-05 backend flows', () => {
     expect(writes[1]).toEqual({ method: 'DELETE', version: '8', file: null })
   })
 
+  it('resolves relative photoUrl against VITE_BEEFCARE_API_URL in cross-origin deployments', async () => {
+    vi.stubEnv('VITE_BEEFCARE_API_URL', 'https://api.beefcare.site/')
+    const code = 'BC-CROSS'
+    const profile = { id: 42, displayCode: code, herdStatus: 'ACTIVE', canUpdate: true, version: 7, photoUrl: '/api/farms/9/attachments/77' }
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://backend.test')
+      const path = url.pathname
+      if (path.endsWith('/cattle/resolve')) return response({ cattleId: 42, cattle: profile })
+      if (path.endsWith('/cattle/42')) return response(profile)
+      if (path.endsWith('/pen-history')) return response({ history: [] })
+      if (path.endsWith('/pens') || path.endsWith('/qr-tags') || path.endsWith('/timeline') || path.endsWith('/production-purposes')) return response([])
+      throw new Error(`Unexpected request ${path}`)
+    })
+    const { default: CowProfile } = await import('../../../src/features/cattle/pages/CowProfile')
+    render(<MemoryRouter initialEntries={[`/cattle/${code}`]}>
+      <Routes><Route path="/cattle/:code" element={<CowProfile />} /></Routes>
+    </MemoryRouter>)
+
+    const img = await screen.findByRole('img', { name: `Ảnh bò ${code}` })
+    expect(img).toHaveAttribute('src', 'https://api.beefcare.site/api/farms/9/attachments/77')
+  })
+
   it('TC-05-16: asks MSG-FE05-11 and saves again with the acknowledgement', async () => {
     const bodies: Record<string, unknown>[] = []
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {

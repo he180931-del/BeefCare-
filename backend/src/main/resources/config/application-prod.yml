@@ -20,6 +20,9 @@ logging:
     vn.edu.fpt.beefcare: INFO
 
 beefcare:
+  attachments:
+    storage: ${BEEFCARE_ATTACHMENTS_STORAGE:database}
+    local-root: ${BEEFCARE_ATTACHMENTS_LOCAL_ROOT:/app/.local-storage}
   email:
     provider: ${BEEFCARE_EMAIL_PROVIDER:smtp}
     resend:

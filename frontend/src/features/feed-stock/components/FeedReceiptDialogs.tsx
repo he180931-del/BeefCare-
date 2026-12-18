@@ -8,6 +8,7 @@ import { saveFeedSupplier } from '../api/feedCatalogueApi'
 import { checkFeedReceiptVoid, discardFeedReceiptDraft, feedReceiptServerBacked, recordFeedReceiptPayment, uploadFeedReceiptPaymentAttachment, voidFeedReceipt, voidFeedReceiptPayment } from '../api/feedReceiptApi'
 import { formatDate, formatKg, formatMoney, formatVnd } from '../domain/feedLabels'
 import { feedReceiptError } from '../domain/feedReceiptErrors'
+import { FEED_DOCUMENT_ACCEPT, prepareFeedDocumentFile } from '../domain/feedDocumentFile'
 import type { FeedSupplier } from '../types/feedCatalogue'
 import type { FeedReceipt, FeedReceiptPayment, FeedReceiptPaymentResult } from '../types/feedReceipt'
 import { newFeedCommandKey } from '../api/command'
@@ -193,9 +194,9 @@ export function FeedReceiptPaymentDialog({ record, onClose, onDone, allowAttachm
     const file = files[0]
     if (!file) return
     if (savedPayment.current) { setError('Khoản trả đã ghi; hãy tải lại đúng tệp đã chọn hoặc hoàn tất không kèm tệp.'); return }
-    if (!['application/pdf', 'image/jpeg'].includes(file.type)) { setError('Chỉ chấp nhận tệp PDF hoặc JPG.'); return }
-    if (file.size > 10 * 1024 * 1024) { setError('Tệp đính kèm không được vượt quá 10 MB.'); return }
-    setAttachment(file)
+    const prepared = prepareFeedDocumentFile(file)
+    if (prepared.error !== null) { setError(prepared.error); return }
+    setAttachment(prepared.file)
     attachmentKey.current = ''
     setError('')
   }
@@ -229,7 +230,7 @@ export function FeedReceiptPaymentDialog({ record, onClose, onDone, allowAttachm
       <Field label="Ghi chú" id="feed-payment-note">
         <Textarea id="feed-payment-note" maxLength={500} value={note} onChange={(event) => { setNote(event.target.value); setError(''); commandKey.current = '' }} />
       </Field>
-      {allowAttachments && !savedPayment.current && <FileDropzone label="Chọn chứng từ đính kèm" hint="Biên lai chuyển khoản / phiếu thu · PDF hoặc JPG · tối đa 10 MB" multiple={false} onFiles={chooseAttachment} />}
+      {allowAttachments && !savedPayment.current && <FileDropzone accept={FEED_DOCUMENT_ACCEPT} label="Chọn chứng từ đính kèm" hint="Biên lai chuyển khoản / phiếu thu · PDF hoặc JPG · tối đa 10 MB" multiple={false} onFiles={chooseAttachment} />}
       {attachment && <div className="flex items-center gap-2 text-xs"><Badge>{attachment.type === 'application/pdf' ? 'PDF' : 'JPG'}</Badge><span>{attachment.name} · {(attachment.size / 1024).toFixed(0)} KB</span>{!savedPayment.current && <Button variant="link" size="sm" onClick={() => { setAttachment(null); attachmentKey.current = '' }}>Bỏ tệp</Button>}</div>}
       {error && <div role="alert" className="text-xs text-err-fg">{error}</div>}
       <ModalFooter>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Durable private binary store for attachments (cattle photos, entry/exit/feed PDFs & JPEGs, max 10 MB).
+         Uses PostgreSQL bytea (not OID large objects) and H2 blob so containerized deployments without mounted
+         volumes can store and serve attachments safely across restarts and redeploys. -->
+    <property name="attachmentBlobType" value="bytea" dbms="postgresql"/>
+    <property name="attachmentBlobType" value="binary large object" dbms="h2"/>
+
+    <changeSet id="20261218000100-attachment-binary-storage" author="beefcare">
+        <createTable tableName="attachment_blob">
+            <column name="storage_key" type="varchar(500)">
+                <constraints primaryKey="true" primaryKeyName="pk_attachment_blob" nullable="false"/>
+            </column>
+            <column name="content" type="${attachmentBlobType}">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+</databaseChangeLog>

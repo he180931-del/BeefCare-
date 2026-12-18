@@ -15,6 +15,7 @@ import { useFeedStockAdjustmentForm } from '../hooks/useFeedStockAdjustmentForm'
 import { initialFeedStockAdjustmentForm, localFeedDate, nextFeedAdjustmentCode, previewFeedStockAdjustment } from '../domain/feedStockAdjustmentForm'
 import { toFeedStockAdjustmentDraftInput } from '../api/feedStockAdjustmentPayload'
 import { validateFeedStockAdjustmentForm } from '../validation/feedStockAdjustmentValidation'
+import { FEED_DOCUMENT_ACCEPT, prepareFeedDocumentFile } from '../domain/feedDocumentFile'
 import { formatKg, formatMoney, formatNumber } from '../domain/feedLabels'
 import type { FeedReceiptAttachment } from '../types/feedReceipt'
 import type { FeedStockAdjustment, FeedStockAdjustmentFormValues, FeedStockAdjustmentType } from '../types/feedStockAdjustment'
@@ -154,17 +155,32 @@ function FeedStockAdjustmentForm({ record, stockRows, nextCode, initialAttachmen
     setError('')
   }
 
+  const selectNewFiles = (files: File[]) => {
+    const accepted: File[] = []
+    let firstError = ''
+    for (const file of files) {
+      const prepared = prepareFeedDocumentFile(file)
+      if (prepared.error !== null) {
+        if (!firstError) firstError = prepared.error
+      } else {
+        accepted.push(prepared.file)
+      }
+    }
+    if (accepted.length > 0) setNewFiles((current) => [...current, ...accepted])
+    setError(firstError)
+  }
+
   const uploadPendingFiles = async (adjustmentId: number) => {
     if (!feedStockAdjustmentServerBacked || newFiles.length === 0) return
     for (const file of newFiles) {
-      if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name}: tệp vượt quá 10 MB.`)
-      if (!['application/pdf', 'image/jpeg'].includes(file.type)) throw new Error(`${file.name}: chỉ chấp nhận PDF hoặc JPG.`)
+      const prepared = prepareFeedDocumentFile(file)
+      if (prepared.error !== null) throw new Error(prepared.error)
       let key = uploadKeysRef.current.get(file)
       if (!key) {
         key = commandKey()
         uploadKeysRef.current.set(file, key)
       }
-      const uploaded = await uploadFeedStockAdjustmentAttachment(adjustmentId, file, { key })
+      const uploaded = await uploadFeedStockAdjustmentAttachment(adjustmentId, prepared.file, { key })
       uploadKeysRef.current.delete(file)
       setAttachments((current) => current.some((item) => item.id === uploaded.id) ? current : [...current, uploaded])
       setNewFiles((current) => current.filter((item) => item !== file))
@@ -336,8 +352,8 @@ function FeedStockAdjustmentForm({ record, stockRows, nextCode, initialAttachmen
       </Card>
 
       <Card variant="panel" title="Chứng từ đính kèm">
-        {!readOnly && <FileDropzone label="Chọn chứng từ đính kèm" hint="Biên bản kiểm kê, ảnh chụp · PDF, JPG ≤ 10MB · tải lên khi lưu nháp hoặc ghi sổ" onFiles={(files) => feedStockAdjustmentServerBacked
-          ? setNewFiles((current) => [...current, ...files])
+        {!readOnly && <FileDropzone accept={FEED_DOCUMENT_ACCEPT} label="Chọn chứng từ đính kèm" hint="Biên bản kiểm kê, ảnh chụp · PDF, JPG ≤ 10MB · tải lên khi lưu nháp hoặc ghi sổ" onFiles={(files) => feedStockAdjustmentServerBacked
+          ? selectNewFiles(files)
           : setDocs((current) => [...current, ...files.map((file) => ({ name: file.name, ext: file.name.split('.').pop()?.toUpperCase() ?? 'TỆP' }))])} />}
         <AttachmentList items={displayedDocs.map((doc, index) => ({ key: `${feedStockAdjustmentServerBacked ? 'saved' : 'new'}:${index}`, name: doc.name, extension: doc.ext }))} onView={feedStockAdjustmentServerBacked ? (key) => { const item = attachments[Number(key.split(':')[1])]; if (item) void viewAttachment(item) } : undefined} onRemove={readOnly ? undefined : (key) => { const index = Number(key.split(':')[1]); if (feedStockAdjustmentServerBacked) { const item = attachments[index]; if (item) void removeAttachment(item) } else setDocs((current) => current.filter((_, itemIndex) => itemIndex !== index)) }} />
         {newFiles.map((file, index) => (
