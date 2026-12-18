@@ -1,3 +1,5 @@
+import { clearSharedReadCache } from '../../shared/api/readCache'
+
 /**
  * UC-FE02-02: the farm the user entered on Select Farm (SCR-09), kept for this browser tab only.
  *
@@ -38,6 +40,7 @@ export function requireFarm(farmId: number | null): number {
 
 /** False when the browser refuses to keep it; the caller must not reload into a farm it could not keep. */
 export function writeCurrentFarmId(id: number): boolean {
+  clearSharedReadCache()
   try {
     const storage = tabStorage()
     if (!storage) return false
@@ -49,6 +52,7 @@ export function writeCurrentFarmId(id: number): boolean {
 }
 
 export function clearCurrentFarmId(): void {
+  clearSharedReadCache()
   try {
     tabStorage()?.removeItem(CURRENT_FARM_KEY)
   } catch {

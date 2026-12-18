@@ -1,5 +1,6 @@
 import { backendBaseUrl } from '../config/runtime'
 import { createBackendClient } from './backendClient'
+import { sharedReadCache } from './readCache'
 import { notifySessionExpired } from './sessionExpiry'
 
 export interface BackendTransport {
@@ -13,4 +14,5 @@ export interface BackendTransport {
 export const backendTransport: BackendTransport = createBackendClient({
   baseUrl: backendBaseUrl,
   onUnauthorized: notifySessionExpired,
+  readCache: sharedReadCache,
 })

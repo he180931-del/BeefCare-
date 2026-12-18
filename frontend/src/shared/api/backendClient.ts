@@ -1,3 +1,5 @@
+import { cloneCachedValue, type ReadCache } from './readCache'
+
 /** HTTP transport for the real backend. Existing localStorage prototype adapters stay separate. */
 type ErrorBody = {
   message?: string
@@ -48,11 +50,11 @@ export class NoActiveFarmError extends Error {
  */
 const NO_FARM_PATH = '/api/farms/-'
 
-type ClientOptions = { baseUrl?: string; fetchImpl?: typeof fetch; newKey?: () => string; onUnauthorized?: () => void }
+type ClientOptions = { baseUrl?: string; fetchImpl?: typeof fetch; newKey?: () => string; onUnauthorized?: () => void; readCache?: ReadCache }
 type RequestOptions = { method?: string; body?: unknown; key?: string; signal?: AbortSignal; headers?: Record<string, string> }
 type CsrfBody = { token: string; headerName?: string }
 
-export function createBackendClient({ baseUrl = '', fetchImpl = globalThis.fetch, newKey = () => globalThis.crypto.randomUUID(), onUnauthorized }: ClientOptions = {}) {
+export function createBackendClient({ baseUrl = '', fetchImpl = (input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init), newKey = () => globalThis.crypto.randomUUID(), onUnauthorized, readCache }: ClientOptions = {}) {
   let csrfToken: string | undefined
   let csrfHeader = 'X-XSRF-TOKEN'
   const pathUrl = (path: string): string => {
@@ -78,47 +80,90 @@ export function createBackendClient({ baseUrl = '', fetchImpl = globalThis.fetch
   }
   async function request<T = unknown>(path: string, { method = 'GET', body, key, signal, headers = {} }: RequestOptions = {}, retried = false): Promise<T> {
     if (path.startsWith(NO_FARM_PATH)) throw new NoActiveFarmError()
-    const changing = !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
-    if (changing && !csrfToken) await getCsrf()
-    const multipart = typeof FormData !== 'undefined' && body instanceof FormData
-    // The UI is Vietnamese: ask for Vietnamese server texts (MSG-* `text`) whatever language the browser prefers.
-    const actualHeaders: Record<string, string> = { Accept: 'application/json', 'Accept-Language': 'vi', ...headers }
-    if (body !== undefined && !multipart) actualHeaders['Content-Type'] = 'application/json'
-    if (changing && csrfToken) actualHeaders[csrfHeader] = csrfToken
-    if (key) actualHeaders['Idempotency-Key'] = key
-    const response = await fetchImpl(pathUrl(path), {
-      method, credentials: 'include', headers: actualHeaders,
-      body: body === undefined ? undefined : multipart ? body : JSON.stringify(body), signal,
-    })
-    const result = await responseBody(response)
-    if (response.status === 401) onUnauthorized?.()
-    // A 403 without a domain code is the CSRF filter: the token belongs to an earlier session (another client in the
-    // same tab signed out / in). Refresh it and resend once with the same Idempotency-Key; a domain 403 (MSG-COM-01) stays.
-    if (response.status === 403 && changing && !retried && !new BackendError(403, result).code) {
-      csrfToken = undefined
-      await getCsrf()
-      return request<T>(path, { method, body, key, signal, headers }, true)
+    const upperMethod = method.toUpperCase()
+    const changing = !['GET', 'HEAD', 'OPTIONS'].includes(upperMethod)
+    const invalidatesCache = Boolean(readCache && changing && readCache.shouldInvalidateOnCommand(path))
+    const cacheableGet = Boolean(readCache && upperMethod === 'GET' && body === undefined && !signal && Object.keys(headers).length === 0 && readCache.shouldCache(path))
+    if (cacheableGet && readCache) {
+      const cached = readCache.get<T>(path)
+      if (cached.hit) return cached.value
+      const inFlight = readCache.getInFlight<T>(path)
+      if (inFlight) return inFlight.then((value) => cloneCachedValue(value))
     }
-    if (!response.ok) throw new BackendError(response.status, result)
-    return result as T
+    const startedGeneration = readCache?.generation ?? 0
+    if (invalidatesCache) readCache?.clear()
+
+    const execute = async (): Promise<T> => {
+      if (changing && !csrfToken) await getCsrf()
+      const multipart = typeof FormData !== 'undefined' && body instanceof FormData
+      // The UI is Vietnamese: ask for Vietnamese server texts (MSG-* `text`) whatever language the browser prefers.
+      const actualHeaders: Record<string, string> = { Accept: 'application/json', 'Accept-Language': 'vi', ...headers }
+      if (body !== undefined && !multipart) actualHeaders['Content-Type'] = 'application/json'
+      if (changing && csrfToken) actualHeaders[csrfHeader] = csrfToken
+      if (key) actualHeaders['Idempotency-Key'] = key
+      const response = await fetchImpl(pathUrl(path), {
+        method, credentials: 'include', headers: actualHeaders,
+        body: body === undefined ? undefined : multipart ? body : JSON.stringify(body), signal,
+      })
+      const result = await responseBody(response)
+      if (response.status === 401) {
+        readCache?.clear()
+        onUnauthorized?.()
+      }
+      // A 403 without a domain code is the CSRF filter: the token belongs to an earlier session (another client in the
+      // same tab signed out / in). Refresh it and resend once with the same Idempotency-Key; a domain 403 (MSG-COM-01) stays.
+      if (response.status === 403 && changing && !retried && !new BackendError(403, result).code) {
+        csrfToken = undefined
+        await getCsrf()
+        return request<T>(path, { method, body, key, signal, headers }, true)
+      }
+      if (!response.ok) {
+        if (response.status === 403 || response.status === 409) readCache?.clear()
+        throw new BackendError(response.status, result)
+      }
+      if (invalidatesCache) readCache?.clear()
+      if (cacheableGet && readCache) readCache.setIfCurrent(path, result, startedGeneration)
+      return result as T
+    }
+
+    if (cacheableGet && readCache) {
+      const pending = execute()
+      readCache.setInFlight(path, pending)
+      return pending.then(
+        (value) => {
+          readCache.deleteInFlight(path, pending)
+          return cloneCachedValue(value)
+        },
+        (error) => {
+          readCache.deleteInFlight(path, pending)
+          throw error
+        },
+      )
+    }
+
+    return execute()
   }
   return {
     request,
     getCsrf,
     newCommandKey: newKey,
     async login(username: string, password: string, rememberMe = false) {
+      readCache?.clear()
       await getCsrf()
       await request('/api/authenticate', { method: 'POST', body: { username, password, rememberMe } })
       csrfToken = undefined
+      readCache?.clear()
       await getCsrf()
     },
     async logout() {
+      readCache?.clear()
       try {
         await request('/api/logout', { method: 'POST' })
       } catch (error) {
         if (!(error instanceof BackendError && error.status === 401)) throw error
       } finally {
         csrfToken = undefined
+        readCache?.clear()
       }
     },
     async isAuthenticated() {

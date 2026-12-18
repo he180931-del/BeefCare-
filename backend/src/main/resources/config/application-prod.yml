@@ -128,7 +128,7 @@ jhipster:
     allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
     allowed-headers: Accept,Content-Type,Idempotency-Key,X-XSRF-TOKEN,Accept-Language
     exposed-headers: Location
-    max-age: 1800
+    max-age: 86400
   http:
     cache: # Used by the CachingHttpHeadersFilter
       timeToLiveInDays: 1461
