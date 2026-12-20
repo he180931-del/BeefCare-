@@ -1,7 +1,6 @@
 // Input validation moved out of src/features/vaccination/domain/vaccinationRules.ts (refactor phase 2): field rules only, the
 // business policy stays in the domain file.
 import type { ScheduleCommand, VaccineItem, VaccinationSource, VaccineRoute } from '../types'
-import { fmtDate } from '../domain/vaccinationFormat'
 import { type FieldErrors, ROUTE_OTHER_MAX, REASON_MAX, VACCINATOR_MAX } from '../domain/vaccinationRules'
 
 interface RecordFields {
@@ -15,13 +14,12 @@ interface RecordFields {
 }
 
 /** UC-FE09-05 bước 6 và GBR-42: kiểm tra phần dùng chung cho cả lô. */
-export function validateRecordFields(input: RecordFields, ctx: { now: string; vaccine?: VaccineItem; herdEntryDate?: string }): FieldErrors {
+export function validateRecordFields(input: RecordFields, ctx: { now: string; vaccine?: VaccineItem }): FieldErrors {
   const e: FieldErrors = {}
   if (!input.vaccineId) e.vaccineId = 'Vắc-xin là bắt buộc.'
   else if (ctx.vaccine && !ctx.vaccine.active) e.vaccineId = `${ctx.vaccine.name} đã ngừng sử dụng, không thể chọn cho bản ghi mới.`
   if (!input.administeredAt) e.administeredAt = 'Thời điểm tiêm là bắt buộc.'
   else if (input.administeredAt > ctx.now) e.administeredAt = 'Thời điểm không được ở tương lai.'
-  else if (input.source === 'ON_FARM' && ctx.herdEntryDate && input.administeredAt.slice(0, 10) < ctx.herdEntryDate) e.administeredAt = `Thời điểm không được trước ngày nhập đàn (${fmtDate(ctx.herdEntryDate)}).`
   // D45: chọn "Khác" thì bắt buộc mô tả đường tiêm.
   if (input.route === 'OTHER' && !input.routeOther?.trim()) e.routeOther = 'Nhập đường tiêm khác.'
   else if (input.route === 'OTHER' && input.routeOther!.trim().length > ROUTE_OTHER_MAX) e.routeOther = `Đường tiêm khác tối đa ${ROUTE_OTHER_MAX} ký tự.`

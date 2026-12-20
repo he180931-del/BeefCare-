@@ -214,17 +214,57 @@ describe('quản lý lịch /tiem-phong/quan-ly', () => {
     update.mockRestore()
   })
 
-  it('D48: dropdown "Lịch tiêm" kèm nút "+ Tạo lịch mới"; form mới có tiêu đề "Tạo lịch tiêm" và nút "Lưu lịch"', async () => {
+  it('D48: dropdown "Lịch tiêm" kèm nút "+ Tạo lịch mới"; nút "Lưu thay đổi", "Dừng lịch" và "Lưu lịch" đặt dưới "Các mũi theo lịch"', async () => {
     const user = userEvent.setup()
     app('MANAGER', '/tiem-phong/quan-ly')
     expect(await screen.findByLabelText('Lịch tiêm')).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: '+ Lịch mới' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeInTheDocument()
+    const planTitle = screen.getByText('Các mũi theo lịch')
+    const saveEdit = screen.getByRole('button', { name: 'Lưu thay đổi' })
+    const stopBtn = screen.getByRole('button', { name: 'Dừng lịch' })
+    expect(planTitle.compareDocumentPosition(saveEdit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(planTitle.compareDocumentPosition(stopBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Tạo lịch mới' }))
     expect(await screen.findByRole('heading', { name: 'Tạo lịch tiêm' })).toBeInTheDocument()
     expect(screen.getByLabelText('Lịch tiêm')).toHaveValue('')
     expect(screen.getByRole('option', { name: 'Chọn lịch tiêm' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Lưu lịch' })).toBeInTheDocument()
+    const saveNew = screen.getByRole('button', { name: 'Lưu lịch' })
+    expect(screen.getByText('Các mũi theo lịch').compareDocumentPosition(saveNew) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Dừng lịch' })).not.toBeInTheDocument()
+  })
+
+  it('nút "+ Thêm bò" mở popup chọn bò từ trại, lọc và thêm nhiều con vào nhóm áp dụng', async () => {
+    const user = userEvent.setup()
+    app('MANAGER', '/tiem-phong/quan-ly')
+    expect(await screen.findByText('86 con khớp')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '+ Thêm bò' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Chọn bò thêm vào lịch tiêm' })
+    const checkboxes = within(dialog).getAllByRole('checkbox').filter((el) => !el.hasAttribute('disabled') && el.getAttribute('aria-label')?.startsWith('Chọn BC-'))
+    expect(checkboxes.length).toBeGreaterThanOrEqual(2)
+    await user.click(checkboxes[0])
+    await user.click(checkboxes[1])
+    expect(within(dialog).getByText('Đã chọn 2 con')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Thêm 2 con' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chọn bò thêm vào lịch tiêm' })).not.toBeInTheDocument())
+    expect(await screen.findByText('88 con khớp')).toBeInTheDocument()
+  })
+
+  it('popup chọn bò cho phép chọn lại con vừa "Bỏ ra" và đánh dấu bò đã có trong lịch', async () => {
+    const user = userEvent.setup()
+    app('MANAGER', '/tiem-phong/quan-ly')
+    expect(await screen.findByText('86 con khớp')).toBeInTheDocument()
+    const removeBtn = screen.getAllByRole('button', { name: /^Bỏ BC-\d+ ra$/ })[0]
+    const removedCode = removeBtn.getAttribute('aria-label')!.match(/BC-\d+/)![0]
+    await user.click(removeBtn)
+    expect(await screen.findByText('85 con khớp')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '+ Thêm bò' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Chọn bò thêm vào lịch tiêm' })
+    await user.type(within(dialog).getByLabelText('Tìm mã bò, tên bò'), removedCode)
+    const box = within(dialog).getByRole('checkbox', { name: `Chọn ${removedCode}` })
+    expect(box).not.toBeDisabled()
+    await user.click(box)
+    await user.click(within(dialog).getByRole('button', { name: 'Thêm 1 con' }))
+    expect(await screen.findByText('86 con khớp')).toBeInTheDocument()
   })
 })
 
@@ -288,5 +328,27 @@ describe('tab Tiêm phòng của hồ sơ bò', () => {
     renderAs('TECHNICIAN', <VaccinationTechnicianTab cattleCode="BC-000125" />, '/')
     expect(await screen.findByText('Hạn 15/10/2026')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('mở Ghi nhận tiêm từ hồ sơ bò cho phép lưu thời điểm tiêm trước ngày nhập đàn', async () => {
+    const user = userEvent.setup()
+    const record = vi.spyOn(vaccinationApi, 'recordVaccinations')
+    renderAs(
+      'MANAGER',
+      <Routes>
+        <Route path="/tiem-phong/*" element={<VaccinationRoutes />} />
+        <Route path="/cattle/:code" element={<div>Hồ sơ bò</div>} />
+      </Routes>,
+      '/tiem-phong/ghi-nhan?cattle=BC-000131&back=%2Fcattle%2FBC-000131%3Ftab%3Dvaccine',
+    )
+    await screen.findByRole('heading', { name: /Ghi nhận tiêm/ })
+    const time = screen.getByLabelText('Thời điểm tiêm *')
+    await user.clear(time)
+    await user.type(time, '2020-01-01T08:15')
+    await user.click(screen.getByRole('button', { name: 'Lưu 1 mũi tiêm' }))
+    expect(await screen.findByText('Hồ sơ bò')).toBeInTheDocument()
+    expect(screen.queryByText(/trước ngày nhập đàn/)).not.toBeInTheDocument()
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ administeredAt: '2020-01-01T08:15', source: 'ON_FARM' }))
+    record.mockRestore()
   })
 })

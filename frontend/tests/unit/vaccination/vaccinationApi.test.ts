@@ -57,7 +57,6 @@ describe('ghi nhận tiêm', () => {
 
   it.each([
     ['thời điểm ở tương lai', { ...base, administeredAt: '2026-10-21T08:00' }, 'administeredAt'],
-    ['trước ngày nhập đàn', { ...base, administeredAt: '2020-01-01T08:00' }, 'administeredAt'],
     ['số ngày ngưng ngoài khoảng', { ...base, withdrawalDays: 400 }, 'withdrawalDays'],
     ['chưa chọn vắc-xin', { ...base, vaccineId: undefined }, 'vaccineId'],
   ])('từ chối: %s', async (_n, cmd, field) => {
@@ -66,6 +65,14 @@ describe('ghi nhận tiêm', () => {
     const command: RecordVaccinationsCommand = { ...cmd, animals: [{ cattleCode: 'BC-000131' }] }
     await expect(api.recordVaccinations(command)).rejects.toSatisfy(fieldOf(field))
     expect((await api.getCattleVaccination('BC-000131')).records.length).toBe(before)
+  })
+
+  it('cho phép ghi nhận tiêm ON_FARM trước ngày nhập đàn', async () => {
+    const { api } = make()
+    const result = await api.recordVaccinations({ ...base, administeredAt: '2020-01-01T08:00', animals: [{ cattleCode: 'BC-000131' }] })
+    expect(result.vaccinatedCount).toBe(1)
+    const saved = (await api.getCattleVaccination('BC-000131')).records.find((r) => r.administeredAt === '2020-01-01T08:00')
+    expect(saved).toMatchObject({ source: 'ON_FARM', administeredAt: '2020-01-01T08:00' })
   })
 
   it('nhập lịch sử không đóng mũi và không tính ngưng thịt', async () => {

@@ -822,7 +822,6 @@ public class VaccinationCommandService {
                 continue;
             }
             Cattle cattle = cattleById.get(item.cattleId());
-            assertAfterHerdEntry(farmId, cattle, date);
             ScheduledDose scheduled = item.scheduledDoseId() == null || source.equals("HISTORICAL") ? null : doseForFarm(farmId, item.scheduledDoseId());
             if (scheduled != null) {
                 if (!scheduled.getCattle().getId().equals(cattle.getId()) || !scheduled.getSchedule().getVaccine().getId().equals(vaccine.getId())) throw DomainException.invalid("scheduledDoseId");
@@ -946,11 +945,4 @@ public class VaccinationCommandService {
         return value.trim();
     }
     private String upper(String value) { return value == null ? "" : value.trim().toUpperCase(java.util.Locale.ROOT); }
-    private void assertAfterHerdEntry(Long farmId,Cattle cattle,LocalDate date){
-        // BR-D14: a posted herd-entry line is VALID (EntryLineStatus); there is no POSTED line status.
-        LocalDate entry=em.createQuery("select e.entryDate from HerdEntry e where e.cattle.id=:cattle and e.voucher.farm.id=:farm and e.status=:valid order by e.id",LocalDate.class)
-            .setParameter("cattle",cattle.getId()).setParameter("farm",farmId).setParameter("valid",vn.edu.fpt.beefcare.domain.enumeration.EntryLineStatus.VALID)
-            .setMaxResults(1).getResultStream().findFirst().orElse(null);
-        if(entry!=null&&date.isBefore(entry))throw DomainException.unprocessable(MessageCodes.COM_15,"date",entry); // {date} of the MSG-COM-15 text
-    }
 }

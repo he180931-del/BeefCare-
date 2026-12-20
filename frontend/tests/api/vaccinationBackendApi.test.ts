@@ -366,6 +366,15 @@ test('TC-09-13/14: tiêm tại trại không cần số lô (D44); nhập lịch
   assert.equal((body.animals as Array<Record<string, unknown>>)[0].scheduledDoseId, null)
 })
 
+test('cho phép ghi nhận tiêm ON_FARM với thời điểm trước ngày nhập đàn mà không chặn ở client', async () => {
+  const { api: a, calls } = api({ ...baseRoutes(), '/api/farms/1/vaccinations': { vaccinatedCount: 1, vaccinationIds: [503] } })
+  const result = await a.recordVaccinations({ vaccineId: 1, source: 'ON_FARM', administeredAt: '2025-12-15T08:30', animals: [{ cattleCode: 'BC-102' }] })
+  const body = calls.at(-1)!.body as Record<string, unknown>
+  assert.equal(result.vaccinatedCount, 1)
+  assert.equal(body.vaccinationDate, '2025-12-15')
+  assert.equal(body.administeredAt, '2025-12-15T08:30:00+07:00')
+})
+
 test('TC-09-17: bò đã tiêm mũi đó hoặc đã rời đàn được bỏ qua, các con khác vẫn ghi', async () => {
   const { api: a } = api({ ...baseRoutes(), '/api/farms/1/vaccinations': {
     vaccinatedCount: 1, vaccinationIds: [600],

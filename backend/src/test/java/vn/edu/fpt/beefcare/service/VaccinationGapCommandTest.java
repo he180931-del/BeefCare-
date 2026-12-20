@@ -16,6 +16,7 @@ import vn.edu.fpt.beefcare.domain.AppUser;
 import vn.edu.fpt.beefcare.domain.Cattle;
 import vn.edu.fpt.beefcare.domain.Farm;
 import vn.edu.fpt.beefcare.domain.ScheduledDose;
+import vn.edu.fpt.beefcare.domain.Vaccination;
 import vn.edu.fpt.beefcare.domain.VaccinationSchedule;
 import vn.edu.fpt.beefcare.domain.enumeration.FarmRole;
 import vn.edu.fpt.beefcare.domain.enumeration.LifeStage;
@@ -579,7 +580,7 @@ class VaccinationGapCommandTest extends DomainTestSupport {
     // ------------------------------------------------------------ Found while running against the real backend
 
     @Test
-    void brD14_aVaccinationBeforeTheHerdEntryDateIsRejected() {
+    void aVaccinationBeforeTheHerdEntryDateIsAccepted() {
         Cattle cow = herd.get(0);
         var voucher = entryVoucher(farm, manager, partner(farm, manager, true, false), 0L, 0L, vn.edu.fpt.beefcare.domain.enumeration.EntryVoucherStatus.POSTED);
         var line = new vn.edu.fpt.beefcare.domain.HerdEntry();
@@ -590,15 +591,16 @@ class VaccinationGapCommandTest extends DomainTestSupport {
         save(line);
         reload();
 
-        assertThatThrownBy(() -> vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(vaccine.id(), "ON_FARM", null,
+        var result = vaccination.record(farm.getId(), key(), new CareDtos.RecordVaccinations(vaccine.id(), "ON_FARM", null,
             clock.instant().minusSeconds(5 * 86400L), "LOT-1", "2 ml", "SC", 21, "Manager",
-            List.of(new CareDtos.VaccinationAnimal(cow.getId(), null, null)))))
-            .isInstanceOfSatisfying(DomainException.class, e -> {
-                assertThat(e.getCode()).isEqualTo(MessageCodes.COM_15);
-                assertThat(e.getParams()).containsEntry("date", TODAY.minusDays(3));
-            });
-        assertThat(vaccinations()).isZero();
-        assertThat(recordOnFarm(cow, 21)).isNotNull();
+            List.of(new CareDtos.VaccinationAnimal(cow.getId(), null, null))));
+        reload();
+
+        assertThat(result.vaccinatedCount()).isEqualTo(1);
+        assertThat(vaccinations()).isEqualTo(1);
+        Vaccination saved = em.find(Vaccination.class, result.vaccinationIds().get(0));
+        assertThat(saved.getVaccinationDate()).isEqualTo(TODAY.minusDays(5));
+        assertThat(saved.getWithdrawalEndDate()).isEqualTo(TODAY.minusDays(5).plusDays(21));
     }
 
 }

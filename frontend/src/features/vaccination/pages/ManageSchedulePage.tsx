@@ -1,15 +1,16 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { Badge, Button, Card, DateInput, ErrorBlock, Field, Icon, Info, inputCls, LoadingBlock, Modal, ModalButton, ModalFooter, Note, NoticeDialog, PageHeader, Select, Table, Td, Textarea, Th } from '../../../shared/ui'
 import { useModalParam } from '../../../shared/hooks/useModalParam'
 import { userFacingError } from '../../../shared/api/userFacingError'
+import AddScheduleCattleModal from '../components/AddScheduleCattleModal'
 import MultiSelect from '../components/MultiSelect'
 import { CareWriterOnly, FieldError, parseIntField, ROUTE_LABEL } from '../components/vaccinationParts'
 import { fmtDate } from '../domain/vaccinationFormat'
 import { VaccinationValidationError, type FieldErrors } from '../domain/vaccinationRules'
 import { useVaccinationCommands, useVaccinationOptions, useVaccinationPlan, useVaccinationScheduleDetail, useVaccinationSchedules, useVaccinationTargetPreview } from '../hooks/useVaccinationUseCase'
-import type { ScheduleCard, ScheduleCommand, ScheduleDetail, ScheduleTarget, VaccinationOptions } from '../types'
+import type { ScheduleCard, ScheduleCommand, ScheduleDetail, ScheduleTarget, VaccCattle, VaccinationOptions } from '../types'
 
 const TITLE = 'Quản lý lịch tiêm'
 const EMPTY_TARGET: ScheduleTarget = { penCodes: [], herdGroups: [], lifeStages: [], excluded: [], added: [] }
@@ -53,12 +54,11 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
   const [errors, setErrors] = useState<FieldErrors>({})
   const [saving, setSaving] = useState(false)
   const [showAll, setShowAll] = useState(false)
-  const [adding, setAdding] = useState<string | null>(null)
-  const [addBusy, setAddBusy] = useState(false)
-  const [addError, setAddError] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
 
   const preview = useVaccinationTargetPreview(target)
   const matches = preview.data ?? []
+  const existingCodes = useMemo(() => new Set(matches.map((c) => c.code)), [matches])
   const command: ScheduleCommand = { name, vaccineId: Number(vaccineId), firstDueDate: firstDue, doseCount: parseIntField(doseCount), intervalDays: parseIntField(interval), boosterIntervalMonths: parseIntField(booster), target, expectedVersion: s?.version }
   const plan = useVaccinationPlan(detail, command, matches.length)
   const commands = useVaccinationCommands()
@@ -68,22 +68,20 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
 
   const set = <K extends keyof ScheduleTarget>(key: K, value: ScheduleTarget[K]) => setTarget({ ...target, [key]: value })
   const remove = (code: string) => setTarget({ ...target, excluded: [...target.excluded, code], added: target.added.filter((c) => c !== code) })
-  const add = async () => {
-    if (addBusy) return
-    const code = (adding ?? '').trim().toUpperCase()
-    if (!code) return setAddError('Vui lòng nhập mã bò.')
-    setAddBusy(true)
-    setAddError('')
-    try {
-      const found = (await commands.previewTarget({ ...EMPTY_TARGET, penCodes: ['__none'], added: [code] })).find((c) => c.code === code)
-      if (!found) return setAddError('Không tìm thấy bò đang nuôi có mã này.')
-      setTarget({ ...target, added: target.added.includes(code) ? target.added : [...target.added, code], excluded: target.excluded.filter((c) => c !== code) })
-      setAdding(null)
-    } catch (error) {
-      setAddError(userFacingError(error, 'Không tìm được bò. Vui lòng thử lại.'))
-    } finally {
-      setAddBusy(false)
+  const matchesFilter = (c: VaccCattle) =>
+    (!target.penCodes.length || target.penCodes.includes(c.penCode)) &&
+    (!target.herdGroups.length || target.herdGroups.includes(c.herdGroup)) &&
+    (!target.lifeStages.length || target.lifeStages.includes(c.lifeStage))
+  const addCattle = (picked: VaccCattle[]) => {
+    if (!picked.length) return
+    const pickedCodes = new Set(picked.map((c) => c.code))
+    const nextExcluded = target.excluded.filter((code) => !pickedCodes.has(code))
+    const addedSet = new Set(target.added)
+    for (const c of picked) {
+      if (!matchesFilter(c)) addedSet.add(c.code)
     }
+    setTarget({ ...target, added: [...addedSet], excluded: nextExcluded })
+    setPickerOpen(false)
   }
 
   const save = async () => {
@@ -102,11 +100,8 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
 
   return (
     <div className="flex flex-col gap-5">
-      {/* D48: tiêu đề và nút lưu theo thao tác – tạo mới "Lưu lịch", sửa "Lưu thay đổi", lịch đã hoàn thành chỉ xem. */}
-      <PageHeader title={s ? TITLE : 'Tạo lịch tiêm'} sub={s ? (locked ? 'Đã hoàn thành' : 'Đang chạy') : undefined}>
-        {s && !locked && <Button onClick={() => openModal('stop')}>Dừng lịch</Button>}
-        {!locked && <Button variant="primary" disabled={saving} onClick={() => void save()}>{s ? 'Lưu thay đổi' : 'Lưu lịch'}</Button>}
-      </PageHeader>
+      {/* D48: tiêu đề theo thao tác – tạo mới "Tạo lịch tiêm", sửa "Quản lý lịch tiêm", lịch đã hoàn thành chỉ xem. */}
+      <PageHeader title={s ? TITLE : 'Tạo lịch tiêm'} sub={s ? (locked ? 'Đã hoàn thành' : 'Đang chạy') : undefined} />
       {/* Hai thao tác thường dùng trên cùng một hàng: mở lịch có sẵn và tạo lịch mới. */}
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Lịch tiêm" id="ms-pick">
@@ -175,16 +170,7 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
             <div className="flex flex-wrap items-center gap-3">
               {matches.length > 3 && <Button variant="link" onClick={() => setShowAll(!showAll)}>{showAll ? 'Thu gọn' : `Xem tất cả ${matches.length} con →`}</Button>}
               <div className="flex-1" />
-              {adding === null ? (
-                <Button size="sm" onClick={() => setAdding('')}>+ Thêm bò</Button>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <input aria-label="Mã bò cần thêm" placeholder="VD: BC-000150" className={`${inputCls} !h-9 w-40`} value={adding} onChange={(e) => { setAdding(e.target.value); setAddError('') }} />
-                  <Button size="sm" disabled={addBusy} onClick={() => void add()}>Thêm</Button>
-                  <Button size="sm" variant="link" onClick={() => { setAdding(null); setAddError('') }}>Hủy</Button>
-                  <FieldError>{addError}</FieldError>
-                </div>
-              )}
+              <Button size="sm" onClick={() => setPickerOpen(true)}>+ Thêm bò</Button>
             </div>
           </Card>
         </fieldset>
@@ -203,9 +189,29 @@ function Editor({ detail, options, cards, selectedId, onSelect }: { detail: Sche
             </div>
             <Note tone="info">Thay đổi chỉ áp dụng cho mũi chưa tiêm; bò thêm mới tiêm mũi 1 từ hôm nay.</Note>
           </Card>
+          {!locked && (
+            <div className="flex flex-col gap-2.5">
+              <Button variant="primary" block disabled={saving} onClick={() => void save()}>
+                {s ? 'Lưu thay đổi' : 'Lưu lịch'}
+              </Button>
+              {s && (
+                <Button block disabled={saving} onClick={() => openModal('stop')}>
+                  Dừng lịch
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
       {modal === 'stop' && s && <StopModal scheduleId={s.id} name={s.name} version={s.version} onClose={closeModal} />}
+      {!locked && pickerOpen && (
+        <AddScheduleCattleModal
+          options={options}
+          existingCodes={existingCodes}
+          onAdd={addCattle}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
     </div>
   )
 }

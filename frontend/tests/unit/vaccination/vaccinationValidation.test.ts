@@ -14,6 +14,14 @@ describe('validateRecordFields', () => {
   it('TC-09-13: permits an on-farm vaccination without a lot number after D44', () => {
     expect(validateRecordFields({ vaccineId: 1, source: 'ON_FARM', administeredAt: '2026-10-20T08:15', withdrawalDays: 0 }, { now: '2026-10-20T09:00' })).toEqual({})
   })
+
+  it('permits vaccination time before herd entry while still rejecting empty or future time', () => {
+    expect(validateRecordFields({ vaccineId: 1, source: 'ON_FARM', administeredAt: '2020-01-01T08:15', withdrawalDays: 0 }, { now: '2026-10-20T09:00' })).toEqual({})
+    expect(validateRecordFields({ vaccineId: 1, source: 'ON_FARM', administeredAt: '', withdrawalDays: 0 }, { now: '2026-10-20T09:00' }).administeredAt)
+      .toBe('Thời điểm tiêm là bắt buộc.')
+    expect(validateRecordFields({ vaccineId: 1, source: 'ON_FARM', administeredAt: '2026-10-20T09:01', withdrawalDays: 0 }, { now: '2026-10-20T09:00' }).administeredAt)
+      .toBe('Thời điểm không được ở tương lai.')
+  })
 })
 
 describe('validateSchedule', () => {

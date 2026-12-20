@@ -346,8 +346,7 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
       return run(async () => {
         const [herd, catalogue] = await Promise.all([cattle(), vaccines()])
         const byCode = new Map(herd.map((c) => [c.code, c]))
-        const herdEntryDate = cmd.animals.map((a) => byCode.get(a.cattleCode)?.herdEntryDate ?? '').sort().pop() || undefined
-        const fields = validateRecordFields(cmd, { now: now(), vaccine: catalogue.find((v) => v.id === cmd.vaccineId), herdEntryDate })
+        const fields = validateRecordFields(cmd, { now: now(), vaccine: catalogue.find((v) => v.id === cmd.vaccineId) })
         const rowErrors: FieldErrors = {}
         cmd.animals.forEach((a) => {
           if (!byCode.get(a.cattleCode)) rowErrors[a.cattleCode] = `Không tìm thấy bò ${a.cattleCode}.`

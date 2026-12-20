@@ -245,8 +245,7 @@ export function createVaccinationDemoStore(seed = VACC_DEMO, now: () => string =
     async recordVaccinations(cmd: RecordVaccinationsCommand): Promise<VaccinationBatchResult> {
       if (!cmd.animals.length) throw new VaccinationValidationError({ form: 'Chưa chọn bò nào để ghi nhận.' })
       const vaccine = vaccineOf(cmd.vaccineId)
-      const herdEntryDate = cmd.animals.map((a) => cattleOf(a.cattleCode)?.herdEntryDate ?? '').sort().pop() || undefined
-      const fields = validateRecordFields(cmd, { now: now(), vaccine, herdEntryDate })
+      const fields = validateRecordFields(cmd, { now: now(), vaccine })
       if (hasErrors(fields)) throw new VaccinationValidationError(fields)
 
       const skipped: VaccinationBatchResult['skipped'] = []
@@ -305,8 +304,7 @@ export function createVaccinationDemoStore(seed = VACC_DEMO, now: () => string =
 
     async correctRecord(id: number, cmd: CorrectVaccinationCommand): Promise<VaccinationRecord> {
       const r = liveRecord(id, cmd.expectedVersion)
-      const c = cattleOf(r.cattleCode)
-      const fields = { ...validateRecordFields({ vaccineId: cmd.vaccineId, source: r.source, administeredAt: cmd.administeredAt, route: cmd.route, routeOther: cmd.routeOther, withdrawalDays: cmd.withdrawalDays, vaccinator: cmd.vaccinator }, { now: now(), vaccine: vaccineOf(cmd.vaccineId), herdEntryDate: c?.herdEntryDate }), ...validateNote(cmd.note) }
+      const fields = { ...validateRecordFields({ vaccineId: cmd.vaccineId, source: r.source, administeredAt: cmd.administeredAt, route: cmd.route, routeOther: cmd.routeOther, withdrawalDays: cmd.withdrawalDays, vaccinator: cmd.vaccinator }, { now: now(), vaccine: vaccineOf(cmd.vaccineId) }), ...validateNote(cmd.note) }
       if (hasErrors(fields)) throw new VaccinationValidationError(fields)
       const before = { vaccineId: r.vaccineId ?? 0, administeredAt: r.administeredAt, batchNo: r.batchNo, dose: r.dose, route: r.route, withdrawalDays: r.withdrawalDays, vaccinator: r.vaccinator }
       const vaccine = vaccineOf(cmd.vaccineId)!
