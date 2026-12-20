@@ -1,6 +1,6 @@
 import { businessDate } from '../../../shared/lib/date/farmTime'
-import { useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { Button, FilterSelect, Icon, inputCls, Metric, PageHeader, Segmented, Table, Td, Th } from '../../../shared/ui'
 import { EntryStatusBadge } from '../components/parts'
@@ -27,18 +27,66 @@ function sourceCell(row: HerdEntry): ReactNode {
   return <>{row.source || '—'}{row.quarantine && subLine(`GKD ${row.quarantine}`)}</>
 }
 
+const ENTRY_TYPES = new Set(['Mua ngoài', 'Bê sinh tại trại'])
+const ENTRY_SORT_FIELDS = new Set<EntrySortField>(['code', 'date'])
+
+function initialEntrySort(params: URLSearchParams): EntrySort {
+  const raw = params.get('sort')
+  if (!raw) return DEFAULT_ENTRY_SORT
+  const [field, dir] = raw.split(':')
+  if (!ENTRY_SORT_FIELDS.has(field as EntrySortField)) return DEFAULT_ENTRY_SORT
+  return { field: field as EntrySortField, descending: dir !== 'asc' }
+}
+
+function initialEntryPage(params: URLSearchParams): number {
+  const raw = Number(params.get('page'))
+  return Number.isInteger(raw) && raw >= 2 ? raw : 1
+}
+
 export default function ImportList() {
-  const [tab, setTabValue] = useState('Tất cả')
-  const [type, setTypeValue] = useState('')
-  const [source, setSourceValue] = useState('')
-  const [from, setFrom] = useState(DEFAULT_FROM)
-  const [to, setTo] = useState(DEFAULT_TO)
-  const [sort, setSort] = useState<EntrySort>(DEFAULT_ENTRY_SORT)
-  const [pageNumber, setPageNumber] = useState(1)
+  const [params, setParams] = useSearchParams()
+  const [tab, setTabValue] = useState(() => {
+    const raw = params.get('tab') ?? ''
+    return TABS.includes(raw) ? raw : 'Tất cả'
+  })
+  const [type, setTypeValue] = useState(() => {
+    const raw = params.get('type') ?? ''
+    return ENTRY_TYPES.has(raw) ? raw : ''
+  })
+  const [source, setSourceValue] = useState(() => params.get('source') ?? '')
+  const [from, setFrom] = useState(() => params.get('period') === 'all' ? '' : (params.get('from') ?? DEFAULT_FROM))
+  const [to, setTo] = useState(() => params.get('period') === 'all' ? '' : (params.get('to') ?? DEFAULT_TO))
+  const [sort, setSort] = useState<EntrySort>(() => initialEntrySort(params))
+  const [pageNumber, setPageNumber] = useState(() => initialEntryPage(params))
   // Changing a tab or a filter starts again from page 1.
   const setTab = (value: string) => { setTabValue(value); setPageNumber(1) }
   const setType = (value: string) => { setTypeValue(value); setPageNumber(1) }
   const setSource = (value: string) => { setSourceValue(value); setPageNumber(1) }
+  useEffect(() => {
+    const next = new URLSearchParams(params)
+    const setOrDelete = (key: string, value: string, defaultValue = '') => {
+      if (value && value !== defaultValue) next.set(key, value)
+      else next.delete(key)
+    }
+    setOrDelete('tab', tab, 'Tất cả')
+    setOrDelete('type', type)
+    setOrDelete('source', source)
+    if (!from && !to) {
+      next.set('period', 'all')
+      next.delete('from')
+      next.delete('to')
+    } else {
+      next.delete('period')
+      setOrDelete('from', from, DEFAULT_FROM)
+      setOrDelete('to', to, DEFAULT_TO)
+    }
+    const isDefaultSort = sort.field === DEFAULT_ENTRY_SORT.field && sort.descending === DEFAULT_ENTRY_SORT.descending
+    setOrDelete('sort', isDefaultSort ? '' : `${sort.field}:${sort.descending ? 'desc' : 'asc'}`)
+    setOrDelete('page', pageNumber > 1 ? String(pageNumber) : '')
+    if (next.toString() !== params.toString()) {
+      setParams(next, { replace: true })
+    }
+  }, [tab, type, source, from, to, sort, pageNumber, params, setParams])
   const { rows, loading, error, refetch, summary, pendingCalves: pending, sellers } = useEntryList({ tab, type, source: source ? { id: source, name: '' } : undefined, from, to })
   const tiles = summary.tiles
   const counts = summary.counts

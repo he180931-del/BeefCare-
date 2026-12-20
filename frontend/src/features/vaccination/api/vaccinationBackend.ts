@@ -1,6 +1,5 @@
 import { asRecord, asRows, textValue } from '../../../shared/api/parse'
 import { type BackendTransport } from '../../../shared/api/backendTransport'
-import { cachedRead, DEFAULT_READ_CACHE_TTL_MS, invalidateTransportReadCache } from '../../../shared/api/readCache'
 import { VACCINATION_HERD_GROUPS, VACCINATION_LIFE_STAGES } from '../constants/vaccinationOptions'
 import { addMonths } from '../domain/vaccinationFormat'
 import { CONFLICT_MESSAGE, DEFAULT_LEAD_DAYS, VaccinationValidationError, doseTextOf, dueStateOf, hasErrors, matchesDoseFilters, plannedDoseRows, resolveTarget, selectableOf, type FieldErrors } from '../domain/vaccinationRules'
@@ -58,18 +57,9 @@ const sameTarget = (a: ScheduleTarget, b: ScheduleTarget) =>
 
 export function createVaccinationBackend({ farmId, transport, clock = () => new Date() }: { farmId: string | number | null; transport: BackendTransport; clock?: () => Date }) {
   const path = (suffix: string) => transport.farmPath(farmId, suffix)
-  const cacheKey = (name: string) => `farm:${farmId ?? 'none'}:vacc:${name}`
   const now = () => toFarmTime(clock().toISOString())
   const today = () => now().slice(0, 10)
   const records = new Map<number, VaccinationRecord>()
-
-  async function sendCommand(suffix: string, body: unknown, options?: { method?: string; key?: string; headers?: Record<string, string> }) {
-    try {
-      return await transport.command(path(suffix), body, options)
-    } finally {
-      invalidateTransportReadCache(transport)
-    }
-  }
 
   async function run<T>(action: () => Promise<T>): Promise<T> {
     try {
@@ -79,20 +69,19 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
     }
   }
 
-  const vaccines = () => cachedRead(transport, cacheKey('vaccines'), async () =>
-    asRows(await transport.get(path('/vaccines'))).map(mapVaccine), DEFAULT_READ_CACHE_TTL_MS)
-  const pens = () => cachedRead(transport, cacheKey('pens'), async () => {
+  const vaccines = async () => asRows(await transport.get(path('/vaccines'))).map(mapVaccine)
+  const pens = async () => {
     const response = await transport.get(path('/pens'))
     const rows = Array.isArray(response) ? asRows(response) : asRows(asRecord(response).pens)
     return rows.map((p) => ({ id: num(p.id) ?? 0, code: textValue(p.code), name: textValue(p.name, textValue(p.code)) }))
-  }, DEFAULT_READ_CACHE_TTL_MS)
-  const members = () => cachedRead(transport, cacheKey('members'), async () => {
+  }
+  const members = async () => {
     const response = await transport.get(path('/members'))
     const rows = Array.isArray(response) ? asRows(response) : asRows(asRecord(response).members ?? asRecord(response).items)
     return rows.filter((m) => m.status === undefined || m.status === 'ACTIVE').map((m) => ({ id: num(m.userId) ?? num(m.id) ?? 0, name: textValue(m.fullName, textValue(m.email)) }))
-  }, DEFAULT_READ_CACHE_TTL_MS)
+  }
   /** Mọi bò của trại (kể cả đã rời đàn, để dòng mũi cũ vẫn có tên); đọc theo trang 200 con. */
-  const cattle = (): Promise<CattleRef[]> => cachedRead(transport, cacheKey('cattle'), async () => {
+  const cattle = async (): Promise<CattleRef[]> => {
     const all: CattleRef[] = []
     for (let page = 0; page < 500; page++) {
       const body = asRecord(await transport.get(path(`/cattle${query({ herdStatus: 'ALL', page, size: CATTLE_PAGE })}`)))
@@ -101,22 +90,18 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
       if (items.length < CATTLE_PAGE || all.length >= (num(body.total) ?? 0)) break
     }
     return all
-  }, DEFAULT_READ_CACHE_TTL_MS)
-  const schedules = () => cachedRead(transport, cacheKey('schedules'), async () =>
-    asRows(await transport.get(path('/vaccination-schedules'))).map(mapSchedule), DEFAULT_READ_CACHE_TTL_MS)
+  }
+  const schedules = async () => asRows(await transport.get(path('/vaccination-schedules'))).map(mapSchedule)
   /**
    * Số ngày nhắc tiêm (VACCINATION_LEAD_DAYS) của phiên bản tham số đang có hiệu lực – tab "Đến hạn trong N ngày" (D46).
    * Trại chưa có phiên bản nào thì dùng giá trị mặc định khởi tạo.
    */
-  const leadDays = (): Promise<number> => {
-    const day = today()
-    return cachedRead(transport, cacheKey(`leadDays:${day}`), async () => {
-      const versions = asRows(await transport.get(path('/parameters/versions')))
-      const current = versions
-        .filter((v) => textValue(v.effectiveFrom) <= day)
-        .sort((a, b) => cmp(textValue(b.effectiveFrom), textValue(a.effectiveFrom)) || (num(b.versionNo) ?? 0) - (num(a.versionNo) ?? 0))[0]
-      return num(asRecord(current?.parameters).VACCINATION_LEAD_DAYS) ?? DEFAULT_LEAD_DAYS
-    }, DEFAULT_READ_CACHE_TTL_MS)
+  const leadDays = async (): Promise<number> => {
+    const versions = asRows(await transport.get(path('/parameters/versions')))
+    const current = versions
+      .filter((v) => textValue(v.effectiveFrom) <= today())
+      .sort((a, b) => cmp(textValue(b.effectiveFrom), textValue(a.effectiveFrom)) || (num(b.versionNo) ?? 0) - (num(a.versionNo) ?? 0))[0]
+    return num(asRecord(current?.parameters).VACCINATION_LEAD_DAYS) ?? DEFAULT_LEAD_DAYS
   }
 
   const placeholder = (code: string): VaccCattle => ({ code, breed: '', sex: 'Cái', penCode: '', penName: '', herdGroup: 'OTHER', lifeStage: 'ADULT', herdEntryDate: '', status: 'EXITED' })
@@ -258,7 +243,7 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
           boosterIntervalMonths: cmd.boosterIntervalMonths ?? null,
           ...toVaccinationTargetDto(cmd.target, herd, pensList),
         }
-        const result = asRecord(await sendCommand('/vaccination-schedules', body))
+        const result = asRecord(await transport.command(path('/vaccination-schedules'), body))
         // MSG-FE09-07: backend xác nhận lại đối tượng; số bò lấy theo kết quả lưu.
         const targetCount = num(result.targetCount) ?? 0
         const planned = num(result.plannedDoseCount) ?? 0
@@ -307,7 +292,7 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
           removeBooster: changed.booster && cmd.boosterIntervalMonths === undefined ? true : null,
           target: targetChanged ? toVaccinationTargetDto(cmd.target, herd, pensList) : null,
         }
-        const result = asRecord(await sendCommand(`/vaccination-schedules/${id}`, body, { method: 'PUT' }))
+        const result = asRecord(await transport.command(path(`/vaccination-schedules/${id}`), body, { method: 'PUT' }))
         const targetCount = num(result.targetCount) ?? targetCountOf(view)
         const planned = num(result.plannedDoseCount) ?? 0
         const doseCount = cmd.doseCount ?? s.doseCount
@@ -325,7 +310,7 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
       if (hasErrors(errors)) throw new VaccinationValidationError(errors)
       return run(async () => {
         // A5: phiên bản đi qua If-Match, lý do trong body (R-09-06); backend lưu lý do vào lịch (stopReason).
-        const result = asRecord(await sendCommand(`/vaccination-schedules/${id}/stop`, { reason: cmd.reason.trim() }, { headers: { 'If-Match': String(cmd.expectedVersion) } }))
+        const result = asRecord(await transport.command(path(`/vaccination-schedules/${id}/stop`), { reason: cmd.reason.trim() }, { headers: { 'If-Match': String(cmd.expectedVersion) } }))
         const name = textValue(result.name)
         const schedule: Schedule = {
           id, name, vaccineId: 0, firstDueDate: '', doseCount: 0, status: 'STOPPED', completed: false, version: num(result.version) ?? cmd.expectedVersion + 1,
@@ -369,7 +354,7 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
         })
         if (hasErrors(fields) || hasErrors(rowErrors)) throw new VaccinationValidationError(fields, rowErrors)
         const onFarm = cmd.source === 'ON_FARM'
-        const result = asRecord(await sendCommand('/vaccinations', {
+        const result = asRecord(await transport.command(path('/vaccinations'), {
           vaccineId: cmd.vaccineId,
           source: cmd.source,
           vaccinationDate: cmd.administeredAt.slice(0, 10),
@@ -398,16 +383,9 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
     async listHistory(filters: HistoryFilters = {}): Promise<HistoryPage> {
       const from = filters.from || addMonths(today(), -3)
       const to = filters.to || today()
-      const q = filters.q?.trim() || ''
-      const rows = await cachedRead(
-        transport,
-        cacheKey(`history:${q}|${filters.vaccineId ?? ''}|${filters.source ?? ''}|${from}|${to}`),
-        async () =>
-          asRows(await transport.get(path(`/vaccinations/history${query({ search: q || undefined, vaccineId: filters.vaccineId, source: filters.source, from, to })}`)))
-            .map((r) => mapRecord(r))
-            .sort((a, b) => cmp(b.administeredAt, a.administeredAt) || cmp(a.cattleCode, b.cattleCode)),
-        DEFAULT_READ_CACHE_TTL_MS,
-      )
+      const rows = asRows(await transport.get(path(`/vaccinations/history${query({ search: filters.q?.trim(), vaccineId: filters.vaccineId, source: filters.source, from, to })}`)))
+        .map((r) => mapRecord(r))
+        .sort((a, b) => cmp(b.administeredAt, a.administeredAt) || cmp(a.cattleCode, b.cattleCode))
       rows.forEach((r) => records.set(r.id, r))
       const size = filters.size ?? DOSE_PAGE_SIZE
       const page = Math.min(Math.max(1, filters.page ?? 1), Math.max(1, Math.ceil(rows.length / size)))
@@ -455,7 +433,7 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
       // TC-09-27: bản ghi tại trại sửa được số ngày ngưng; bản ghi lịch sử không có ngưng thịt (R-09-08).
       const onFarm = (before?.source ?? 'ON_FARM') === 'ON_FARM'
       return run(async () => {
-        const r = asRecord(await sendCommand(`/vaccinations/${id}/correction`, {
+        const r = asRecord(await transport.command(path(`/vaccinations/${id}/correction`), {
           expectedVersion: cmd.expectedVersion, vaccineId: cmd.vaccineId ?? null,
           vaccinationDate: cmd.administeredAt.slice(0, 10), administeredAt: toInstant(cmd.administeredAt),
           dose: cmd.dose?.trim() || null, route: routeOut(cmd.route, cmd.routeOther),
@@ -476,7 +454,7 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
 
     async voidRecord(id: number, cmd: VoidRecordCommand): Promise<VaccinationRecord> {
       return run(async () => {
-        const r = asRecord(await sendCommand(`/vaccinations/${id}/void`, { expectedVersion: cmd.expectedVersion }))
+        const r = asRecord(await transport.command(path(`/vaccinations/${id}/void`), { expectedVersion: cmd.expectedVersion }))
         const updated: VaccinationRecord = { ...(records.get(id) ?? emptyRecord(id)), status: 'VOIDED', withdrawalEndDate: text(r.withdrawalEndDate), version: num(r.version) ?? cmd.expectedVersion + 1 }
         records.set(id, updated)
         return updated

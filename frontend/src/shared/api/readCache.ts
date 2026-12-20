@@ -1,113 +1,198 @@
-/**
- * Short-lived in-memory read cache with in-flight request deduplication, scoped per transport instance.
- *
- * Isolation & safety guarantees:
- * - Stored in a WeakMap keyed by the transport object so tests with independent fake transports never share state.
- * - Callers MUST include `farmId` (or explicit global scope) in every cache key.
- * - Any write command (`backendTransport.command`), 401 session expiry, or sign-out bumps the global epoch,
- *   immediately invalidating all cached entries and preventing any older in-flight GET from populating the cache.
- * - Rejected promises are never cached.
- */
+import { onSessionExpired } from './sessionExpiry'
 
-export const DEFAULT_READ_CACHE_TTL_MS = 30_000
-
-type CacheEntry = {
-  value: unknown
-  expiresAt: number
-  globalEpoch: number
-  bucketEpoch: number
+export type ReadCacheOptions = {
+  /** Freshness window for operational GET responses (lists, dashboards, profiles). */
+  defaultTtlMs?: number
+  /** Freshness window for farm reference catalogues (breeds, purposes, vaccines, medicines, members…). */
+  catalogueTtlMs?: number
+  /** Upper bound on stored entries to keep memory bounded in long sessions. */
+  maxEntries?: number
+  /** Injectable clock for deterministic tests. */
+  now?: () => number
 }
 
-type InflightEntry = {
-  promise: Promise<unknown>
-  globalEpoch: number
-  bucketEpoch: number
+export interface ReadCache {
+  readonly generation: number
+  readonly size: number
+  shouldCache(path: string): boolean
+  ttlFor(path: string): number
+  shouldInvalidateOnCommand(path: string): boolean
+  get<T>(key: string): { hit: true; value: T } | { hit: false }
+  setIfCurrent<T>(key: string, value: T, startedGeneration: number, ttlMs?: number): void
+  prime<T>(key: string, value: T, ttlMs?: number): void
+  getInFlight<T>(key: string): Promise<T> | undefined
+  setInFlight<T>(key: string, promise: Promise<T>): void
+  deleteInFlight(key: string, promise: Promise<unknown>): void
+  clear(): void
 }
 
-type TransportBucket = {
-  epoch: number
-  entries: Map<string, CacheEntry>
-  inflight: Map<string, InflightEntry>
-}
-
-let globalEpoch = 0
-const buckets = new WeakMap<object, TransportBucket>()
-
-function bucketFor(transport: object): TransportBucket {
-  let bucket = buckets.get(transport)
-  if (!bucket) {
-    bucket = { epoch: 0, entries: new Map(), inflight: new Map() }
-    buckets.set(transport, bucket)
-  }
-  return bucket
-}
-
-/** Invalidate all cached reads across every transport (e.g. after a write command, 401, or sign-out). */
-export function invalidateReadCache(): void {
-  globalEpoch += 1
-}
-
-/** Invalidate cached reads for a single transport instance (or only keys matching `keyPrefix`). */
-export function invalidateTransportReadCache(transport: object, keyPrefix?: string): void {
-  const bucket = buckets.get(transport)
-  if (!bucket) return
-  if (!keyPrefix) {
-    bucket.epoch += 1
-    bucket.entries.clear()
-    bucket.inflight.clear()
-    return
-  }
-  for (const key of bucket.entries.keys()) {
-    if (key.startsWith(keyPrefix)) bucket.entries.delete(key)
-  }
-  for (const key of bucket.inflight.keys()) {
-    if (key.startsWith(keyPrefix)) bucket.inflight.delete(key)
-  }
-}
+const DEFAULT_TTL_MS = 45_000
+const CATALOGUE_TTL_MS = 180_000
+const MAX_ENTRIES = 120
 
 /**
- * Read a value through the transport-scoped TTL cache with in-flight deduplication.
- * Callers should pass a stable key including farmId and query parameters.
+ * Endpoints that must NEVER be served from client read cache:
+ * - Auth / CSRF / one-time token verification (FE-01)
+ * - Public landing & pricing (R-22-03: never display cached prices)
+ * - Invitation previews & acceptance checks
+ * - Subscription payment polling (SePay 5s live confirmation)
+ * - Pre-void business eligibility checks (must reflect live server state)
+ * - Individual attachment/file downloads (binary blobs & strict no-store)
  */
-export function cachedRead<T>(
-  transport: object,
-  key: string,
-  fetcher: () => Promise<T>,
-  ttlMs = DEFAULT_READ_CACHE_TTL_MS,
-): Promise<T> {
-  const bucket = bucketFor(transport)
-  const now = Date.now()
-  const hit = bucket.entries.get(key)
-  if (hit && hit.globalEpoch === globalEpoch && hit.bucketEpoch === bucket.epoch && hit.expiresAt > now) {
-    return Promise.resolve(hit.value as T)
-  }
-  if (hit) bucket.entries.delete(key)
+const NEVER_CACHE_PATTERNS: readonly RegExp[] = [
+  /^\/api\/csrf$/,
+  /^\/api\/authenticate$/,
+  /^\/api\/activate$/,
+  /^\/api\/account\/reset-password\//,
+  /^\/api\/public\/(?:prices|landing)$/,
+  /^\/api\/invitations\//,
+  /\/subscription\/payments(?:\/|$)/,
+  /\/void-check$/,
+  /\/attachments\/[^/]+$/,
+  /\/import-template$/,
+  /\/(?:export|workbook)$/,
+]
 
-  const pending = bucket.inflight.get(key)
-  if (pending && pending.globalEpoch === globalEpoch && pending.bucketEpoch === bucket.epoch) {
-    return pending.promise as Promise<T>
+/** Farm reference/catalogue GET endpoints reused across many screens; still cleared immediately on any write. */
+const CATALOGUE_PATTERNS: readonly RegExp[] = [
+  /\/catalogues\/breeds$/,
+  /\/catalogues\/production-purposes$/,
+  /\/vaccines$/,
+  /\/medicines$/,
+  /\/feed\/catalogue$/,
+  /\/parameters\/versions$/,
+  /\/trading-partners$/,
+  /\/sellers$/,
+  /\/buyers$/,
+  /\/members$/,
+  /\/context$/,
+  /\/my-permissions$/,
+]
+
+/** Strictly read-only POST endpoints that do not mutate server state and should not wipe read caches. */
+const READ_ONLY_POST_PATTERNS: readonly RegExp[] = [
+  /^\/api\/farms\/\d+\/dashboard\/reports$/,
+  /^\/api\/farms\/\d+\/pen-moves\/check$/,
+]
+
+function pathnameOf(path: string): string {
+  const queryIndex = path.indexOf('?')
+  return queryIndex >= 0 ? path.slice(0, queryIndex) : path
+}
+
+/** Deep-clones JSON payloads so caller mutations cannot corrupt cached snapshots. */
+export function cloneCachedValue<T>(value: T): T {
+  if (value === null || typeof value !== 'object') return value
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(value)
+    } catch {
+      // Fall through to JSON round-trip for non-structured-cloneable mocks.
+    }
+  }
+  try {
+    return JSON.parse(JSON.stringify(value)) as T
+  } catch {
+    return value
+  }
+}
+
+export function createReadCache(options: ReadCacheOptions = {}): ReadCache {
+  const defaultTtlMs = options.defaultTtlMs ?? DEFAULT_TTL_MS
+  const catalogueTtlMs = options.catalogueTtlMs ?? CATALOGUE_TTL_MS
+  const maxEntries = options.maxEntries ?? MAX_ENTRIES
+  const now = options.now ?? Date.now
+
+  const entries = new Map<string, { value: unknown; expiresAt: number }>()
+  const inflight = new Map<string, Promise<unknown>>()
+  let currentGeneration = 0
+
+  const shouldCache = (path: string): boolean => {
+    if (!path.startsWith('/api/')) return false
+    const pathname = pathnameOf(path)
+    return !NEVER_CACHE_PATTERNS.some((pattern) => pattern.test(pathname))
   }
 
-  const startGlobalEpoch = globalEpoch
-  const startBucketEpoch = bucket.epoch
-  const promise = Promise.resolve()
-    .then(fetcher)
-    .then((value) => {
-      if (globalEpoch === startGlobalEpoch && bucket.epoch === startBucketEpoch && ttlMs > 0) {
-        bucket.entries.set(key, {
-          value,
-          expiresAt: Date.now() + ttlMs,
-          globalEpoch: startGlobalEpoch,
-          bucketEpoch: startBucketEpoch,
-        })
+  const ttlFor = (path: string): number => {
+    const pathname = pathnameOf(path)
+    return CATALOGUE_PATTERNS.some((pattern) => pattern.test(pathname)) ? catalogueTtlMs : defaultTtlMs
+  }
+
+  const shouldInvalidateOnCommand = (path: string): boolean => {
+    const pathname = pathnameOf(path)
+    if (pathname === '/api/csrf') return false
+    return !READ_ONLY_POST_PATTERNS.some((pattern) => pattern.test(pathname))
+  }
+
+  const store = (key: string, value: unknown, ttlMs?: number) => {
+    if (value === undefined) return
+    if (typeof Blob !== 'undefined' && value instanceof Blob) return
+    if (!shouldCache(key)) return
+    const effectiveTtl = ttlMs ?? ttlFor(key)
+    if (effectiveTtl <= 0) return
+    // Refresh insertion order so eviction drops oldest-used entries first.
+    if (entries.has(key)) entries.delete(key)
+    entries.set(key, { value: cloneCachedValue(value), expiresAt: now() + effectiveTtl })
+    while (entries.size > maxEntries) {
+      const oldestKey = entries.keys().next().value
+      if (oldestKey === undefined) break
+      entries.delete(oldestKey)
+    }
+  }
+
+  return {
+    get generation() {
+      return currentGeneration
+    },
+    get size() {
+      return entries.size
+    },
+    shouldCache,
+    ttlFor,
+    shouldInvalidateOnCommand,
+    get<T>(key: string): { hit: true; value: T } | { hit: false } {
+      const entry = entries.get(key)
+      if (!entry) return { hit: false }
+      if (now() >= entry.expiresAt) {
+        entries.delete(key)
+        return { hit: false }
       }
-      return value
-    })
-    .finally(() => {
-      const current = bucket.inflight.get(key)
-      if (current?.promise === promise) bucket.inflight.delete(key)
-    })
+      // Touch entry to maintain recency order.
+      entries.delete(key)
+      entries.set(key, entry)
+      return { hit: true, value: cloneCachedValue(entry.value as T) }
+    },
+    setIfCurrent<T>(key: string, value: T, startedGeneration: number, ttlMs?: number) {
+      if (startedGeneration !== currentGeneration) return
+      store(key, value, ttlMs)
+    },
+    prime<T>(key: string, value: T, ttlMs?: number) {
+      store(key, value, ttlMs)
+    },
+    getInFlight<T>(key: string): Promise<T> | undefined {
+      return inflight.get(key) as Promise<T> | undefined
+    },
+    setInFlight<T>(key: string, promise: Promise<T>) {
+      inflight.set(key, promise)
+    },
+    deleteInFlight(key: string, promise: Promise<unknown>) {
+      if (inflight.get(key) === promise) inflight.delete(key)
+    },
+    clear() {
+      currentGeneration += 1
+      entries.clear()
+      inflight.clear()
+    },
+  }
+}
 
-  bucket.inflight.set(key, { promise, globalEpoch: startGlobalEpoch, bucketEpoch: startBucketEpoch })
-  return promise
+/** Shared in-memory read cache for the tab's active backend transport. */
+export const sharedReadCache = createReadCache()
+
+export function clearSharedReadCache(): void {
+  sharedReadCache.clear()
+}
+
+if (typeof window !== 'undefined') {
+  onSessionExpired(clearSharedReadCache)
 }

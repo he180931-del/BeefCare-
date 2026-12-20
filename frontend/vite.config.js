@@ -47,6 +47,29 @@ function demoDoor(withDemo) {
   }
 }
 
+/** Injects preconnect / dns-prefetch hints for a cross-origin API so TLS handshake starts while JS downloads. */
+function apiPreconnect(apiUrl) {
+  let origin = null
+  if (apiUrl) {
+    try {
+      const parsed = new URL(apiUrl)
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') origin = parsed.origin
+    } catch {
+      origin = null
+    }
+  }
+  return {
+    name: 'beefcare-api-preconnect',
+    transformIndexHtml() {
+      if (!origin) return []
+      return [
+        { tag: 'link', attrs: { rel: 'preconnect', href: origin, crossorigin: '' }, injectTo: 'head' },
+        { tag: 'link', attrs: { rel: 'dns-prefetch', href: origin }, injectTo: 'head' },
+      ]
+    },
+  }
+}
+
 export default defineConfig(({ command, mode }) => {
   // `npm run dev:mock`: toàn bộ màn hình chạy bằng dữ liệu mock, không cần backend hay file .env.
   if (mode === 'mock') {
@@ -71,7 +94,7 @@ export default defineConfig(({ command, mode }) => {
   const key = env.BEEFCARE_DEV_HTTPS_KEY
   if (Boolean(cert) !== Boolean(key)) throw new Error('Cần đặt cả BEEFCARE_DEV_HTTPS_CERT và BEEFCARE_DEV_HTTPS_KEY để bật HTTPS.')
   return {
-    plugins: [demoDoor(withDemo), react(), tailwindcss()],
+    plugins: [demoDoor(withDemo), apiPreconnect(runtime.VITE_BEEFCARE_API_URL), react(), tailwindcss()],
     server: {
       // Relative paths in frontend/.env are relative to frontend/, like the file itself.
       https: cert && key ? { cert: readFileSync(path.resolve(FRONTEND_DIR, cert)), key: readFileSync(path.resolve(FRONTEND_DIR, key)) } : undefined,

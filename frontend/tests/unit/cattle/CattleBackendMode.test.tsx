@@ -112,8 +112,16 @@ describe('cattle pages in backend mode', () => {
     })
 
     const status = screen.getByRole('combobox', { name: /Trạng thái đàn/i })
+    await user.selectOptions(status, 'EXIT_PENDING')
+    await waitFor(() => {
+      expect(lastCattleUrl().searchParams.get('herdStatus')).toBe('EXIT_PENDING')
+      expect(lastCattleUrl().searchParams.get('herdGroup')).toBeNull()
+    })
+    // Re-selecting VOIDED reuses the just-loaded read cache instead of firing a duplicate request.
+    const voidedFetchesBefore = cattleUrls().filter((url) => new URL(url).searchParams.get('herdStatus') === 'VOIDED').length
     await user.selectOptions(status, 'VOIDED')
-    await waitFor(() => expect(lastCattleUrl().searchParams.get('herdStatus')).toBe('VOIDED'))
+    expect(status).toHaveValue('VOIDED')
+    expect(cattleUrls().filter((url) => new URL(url).searchParams.get('herdStatus') === 'VOIDED')).toHaveLength(voidedFetchesBefore)
     await user.selectOptions(status, 'ALL')
     await waitFor(() => expect(lastCattleUrl().searchParams.get('herdStatus')).toBe('ALL'))
   })

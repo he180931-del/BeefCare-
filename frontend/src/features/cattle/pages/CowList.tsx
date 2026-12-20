@@ -101,34 +101,73 @@ function CowRow({ c, barnTag, onOpen }: { c: CowSeed; barnTag: string; onOpen: (
   )
 }
 
+const STATUS_VALUES = new Set<string>(STATUS_OPTIONS.map(([value]) => value))
+const HEALTH_VALUES = new Set<string>(HEALTH_OPTIONS.map(([value]) => value))
+const SORT_VALUES = new Set<string>(SORT_OPTIONS.map(([value]) => value))
+
+function initialCowStatus(params: URLSearchParams): string {
+  const raw = params.get('status') ?? ''
+  return STATUS_VALUES.has(raw) ? raw : 'ACTIVE'
+}
+
+function initialCowTab(params: URLSearchParams, status: string): string {
+  if (status === 'EXITED') return EXPORTED
+  const nhom = params.get('nhom') ?? ''
+  return GROUP_TAB[nhom] ?? 'Tất cả'
+}
+
+function initialCowPage(params: URLSearchParams): number {
+  const raw = Number(params.get('page'))
+  return Number.isInteger(raw) && raw >= 2 ? raw - 1 : 0
+}
+
 export default function CowList() {
   const nav = useNavigate()
   const session = useSession()
   const [params, setParams] = useSearchParams()
   const herdGroupParam = params.get('nhom') ?? ''
+  const prevHerdGroupParam = useRef(herdGroupParam)
   const skipGroupUrlSync = useRef(false)
-  const [q, setQ] = useState(params.get('q') ?? '')
+  const [q, setQ] = useState(() => params.get('q') ?? '')
   const [debouncedQ, setDebouncedQ] = useState(q)
-  const [breed, setBreed] = useState('')
-  const [sex, setSex] = useState('')
+  const [breed, setBreed] = useState(() => params.get('breed') ?? '')
+  const [sex, setSex] = useState(() => params.get('sex') ?? '')
   // ?pen= mở từ SCR-17 "Xem tất cả n con" (id chuồng ở backend, mã chuồng ở chế độ demo)
-  const [barn, setBarn] = useState(params.get('pen') ?? '')
-  const [stageSel, setStageSel] = useState('ALL')
-  const [purpose, setPurpose] = useState('')
-  const [health, setHealth] = useState('')
-  const [status, setStatus] = useState('ACTIVE')
-  const [tab, setTab] = useState(() => GROUP_TAB[herdGroupParam] ?? 'Tất cả')
-  const [page, setPage] = useState(0)
-  const [sort, setSort] = useState('displayCode')
-  const [weightFilter, setWeightFilter] = useState('')
+  const [barn, setBarn] = useState(() => params.get('pen') ?? '')
+  const [stageSel, setStageSel] = useState(() => params.get('stage') ?? 'ALL')
+  const [purpose, setPurpose] = useState(() => params.get('purpose') ?? '')
+  const [health, setHealth] = useState(() => {
+    const raw = params.get('health') ?? ''
+    return HEALTH_VALUES.has(raw) ? raw : ''
+  })
+  const [status, setStatus] = useState(() => initialCowStatus(params))
+  const [tab, setTab] = useState(() => initialCowTab(params, initialCowStatus(params)))
+  const [page, setPage] = useState(() => initialCowPage(params))
+  const [sort, setSort] = useState(() => {
+    const raw = params.get('sort') ?? ''
+    return SORT_VALUES.has(raw) ? raw : 'displayCode'
+  })
+  const [weightFilter, setWeightFilter] = useState(() => {
+    const raw = params.get('weight') ?? ''
+    return raw === 'yes' || raw === 'no' ? raw : ''
+  })
   const [moreFilters, setMoreFilters] = useState(false)
   const sortField = sort.replace(/^-/, '') as SortField
   const descending = sort.startsWith('-')
+  const pageFilterReady = useRef(false)
 
   // Ô tìm kiếm trên thanh trên đổi ?q= ngay trên trang này.
   const urlQ = params.get('q') ?? ''
-  useEffect(() => { setQ(urlQ) }, [urlQ])
+  const prevUrlQ = useRef(urlQ)
   useEffect(() => {
+    if (urlQ !== prevUrlQ.current) {
+      prevUrlQ.current = urlQ
+      setQ(urlQ)
+    }
+  }, [urlQ])
+  useEffect(() => {
+    if (herdGroupParam === prevHerdGroupParam.current) return
+    prevHerdGroupParam.current = herdGroupParam
     if (skipGroupUrlSync.current) {
       skipGroupUrlSync.current = false
       return
@@ -140,7 +179,40 @@ export default function CowList() {
     const timer = setTimeout(() => setDebouncedQ(q), backend ? 300 : 0)
     return () => clearTimeout(timer)
   }, [q])
-  useEffect(() => { setPage(0) }, [debouncedQ, breed, sex, barn, stageSel, purpose, health, status, tab])
+  useEffect(() => {
+    if (!pageFilterReady.current) {
+      pageFilterReady.current = true
+      return
+    }
+    setPage(0)
+  }, [debouncedQ, breed, sex, barn, stageSel, purpose, health, status, tab])
+  // Giữ bộ lọc & số trang trên URL (bỏ qua giá trị mặc định) để bấm Quay lại giữ đúng vị trí vừa xem.
+  useEffect(() => {
+    const next = new URLSearchParams(params)
+    const setOrDelete = (key: string, value: string, defaultValue = '') => {
+      if (value && value !== defaultValue) next.set(key, value)
+      else next.delete(key)
+    }
+    setOrDelete('q', debouncedQ)
+    setOrDelete('breed', breed)
+    setOrDelete('sex', sex)
+    setOrDelete('pen', barn)
+    setOrDelete('stage', stageSel, 'ALL')
+    setOrDelete('purpose', purpose)
+    setOrDelete('health', health)
+    setOrDelete('status', status, 'ACTIVE')
+    setOrDelete('sort', sort, 'displayCode')
+    setOrDelete('weight', weightFilter)
+    setOrDelete('page', page > 0 ? String(page + 1) : '')
+    const nextGroup = status === 'ACTIVE' && tab !== EXPORTED ? (TAB_HERD_GROUP[tab] ?? '') : ''
+    setOrDelete('nhom', nextGroup)
+    if (next.toString() !== params.toString()) {
+      prevUrlQ.current = debouncedQ
+      prevHerdGroupParam.current = nextGroup
+      skipGroupUrlSync.current = true
+      setParams(next, { replace: true })
+    }
+  }, [debouncedQ, breed, sex, barn, stageSel, purpose, health, status, tab, sort, weightFilter, page, params, setParams])
 
   const group = status === 'ACTIVE' ? TAB_GROUP[tab] : undefined
   const { backend, local, listQuery, barnsQuery, breedsQuery, purposesQuery } = useCattleListQueries({

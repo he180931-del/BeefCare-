@@ -1,5 +1,4 @@
 import type { BackendTransport } from '../../../shared/api/backendTransport'
-import { cachedRead, DEFAULT_READ_CACHE_TTL_MS, invalidateTransportReadCache } from '../../../shared/api/readCache'
 import type { CattleViewModel as CowSeed } from '../types'
 import type { Pen } from '../../pen-management'
 import type { BackendList, BackendPenHistory, BackendProfile, BackendPurpose, BackendPen, BackendQrTag, PenMoveCheck, PenMoveCheckCommand, PenMoveCommand, ProfileUpdateCommand, QrIssueCommand } from './cattle.dto'
@@ -21,7 +20,6 @@ export type ResolvedCode = { cattle: CowSeed | null; switchFarmRequired: boolean
 
 export function createCattleBackendApi({ transport, farmId }: { transport: BackendTransport; farmId: string | number | null }) {
   const root = transport.farmPath(farmId, '/cattle')
-  const cacheKey = (name: string) => `farm:${farmId ?? 'none'}:cattle:${name}`
   const listPage = async (options: CattleListOptions = {}, signal?: AbortSignal): Promise<CattlePage> => {
     const params = new URLSearchParams()
     params.set('page', String(options.page ?? 0)); params.set('size', String(options.size ?? 25))
@@ -41,16 +39,12 @@ export function createCattleBackendApi({ transport, farmId }: { transport: Backe
     const items = (Array.isArray(record.items) ? record.items as BackendProfile[] : []).map((row) => mapBackendCattle(row))
     return { items, total: number(record.total), page: number(record.page), size: number(record.size, options.size ?? 25), counts: (record.counts || {}) as Record<string, number> }
   }
-  const purposes = (): Promise<PurposeOption[]> => cachedRead(transport, cacheKey('purposes'), async () => {
+  const purposes = async (): Promise<PurposeOption[]> => {
     const body = await transport.get(transport.farmPath(farmId, '/catalogues/production-purposes'))
     return rows<BackendPurpose>(body, 'items').map((p) => ({ id: number(p.id), code: text(p.code), name: text(p.name), purposeType: text(p.purposeType), available: p.available !== false }))
-  }, DEFAULT_READ_CACHE_TTL_MS)
-  const breeds = (): Promise<Array<{ id: number; name: string; code: string }>> => cachedRead(transport, cacheKey('breeds'), async () =>
-    rows<{ id?: number; name?: string; code?: string }>(await transport.get(transport.farmPath(farmId, '/catalogues/breeds')), 'items').map((breed) => ({ id: number(breed.id), name: text(breed.name), code: text(breed.code) })),
-  DEFAULT_READ_CACHE_TTL_MS)
-  const pens = (): Promise<Pen[]> => cachedRead(transport, cacheKey('pens'), async () =>
-    rows<BackendPen>(await transport.get(transport.farmPath(farmId, '/pens')), 'pens').map(mapPen),
-  DEFAULT_READ_CACHE_TTL_MS)
+  }
+  const breeds = async (): Promise<Array<{ id: number; name: string; code: string }>> => rows<{ id?: number; name?: string; code?: string }>(await transport.get(transport.farmPath(farmId, '/catalogues/breeds')), 'items').map((breed) => ({ id: number(breed.id), name: text(breed.name), code: text(breed.code) }))
+  const pens = async (): Promise<Pen[]> => rows<BackendPen>(await transport.get(transport.farmPath(farmId, '/pens')), 'pens').map(mapPen)
   const updateProfile = (cattleId: number, body: ProfileUpdateCommand) => transport.command(transport.farmPath(farmId, `/cattle/${cattleId}/profile`), body, { method: 'PUT' })
   const issueQr = (cattleId: number, body: QrIssueCommand) => transport.command(transport.farmPath(farmId, `/cattle/${cattleId}/qr-tags`), body, { method: 'POST' })
   /** A4: JPG / PNG photo, multipart with the cattle version read when the popup opened. */
@@ -73,16 +67,10 @@ export function createCattleBackendApi({ transport, farmId }: { transport: Backe
     }
   }
   const checkPenMove = ({ cattleId, toPenId, moveDate }: PenMoveCheckCommand): Promise<PenMoveCheck> => transport.command(transport.farmPath(farmId, '/pen-moves/check'), { cattleIds: [cattleId], toPenId, moveDate }, { method: 'POST' }) as Promise<PenMoveCheck>
-  const movePen = async ({ cattleId, toPenId, moveDate, reason, warningReason, cattleVersion }: PenMoveCommand) => {
-    try {
-      return await transport.command(transport.farmPath(farmId, '/pen-moves'), {
-        cattleIds: [cattleId], toPenId, moveDate, reason, warningReasons: warningReason ? { [cattleId]: warningReason } : {},
-        ...(cattleVersion == null ? {} : { cattleVersions: { [cattleId]: cattleVersion } }),
-      }, { method: 'POST' })
-    } finally {
-      invalidateTransportReadCache(transport)
-    }
-  }
+  const movePen = ({ cattleId, toPenId, moveDate, reason, warningReason, cattleVersion }: PenMoveCommand) => transport.command(transport.farmPath(farmId, '/pen-moves'), {
+    cattleIds: [cattleId], toPenId, moveDate, reason, warningReasons: warningReason ? { [cattleId]: warningReason } : {},
+    ...(cattleVersion == null ? {} : { cattleVersions: { [cattleId]: cattleVersion } }),
+  }, { method: 'POST' })
   const timelineRows = async (cattleId: number, showCorrections: boolean) =>
     rows<BackendTimeline>(await transport.get(`${root}/${cattleId}/timeline?showCorrections=${showCorrections}`), 'items')
   const timeline = async (cattleId: number, showCorrections: boolean) =>

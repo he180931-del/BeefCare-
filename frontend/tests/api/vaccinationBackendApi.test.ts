@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BackendError, createBackendClient } from '../../src/shared/api/backendClient'
+import { createReadCache } from '../../src/shared/api/readCache'
 import type { BackendTransport } from '../../src/shared/api/backendTransport'
 import { createVaccinationBackend, mapVaccine, toFarmTime } from '../../src/features/vaccination/api/vaccinationBackend'
 import { CONFLICT_MESSAGE, VaccinationValidationError } from '../../src/features/vaccination/domain/vaccinationRules'
@@ -526,12 +527,25 @@ test('SCR-33 #4 (backend thật): MSG-COM-15 / MSG-COM-07 hiện dưới ô Th�
     (e: unknown) => e instanceof VaccinationValidationError && e.fields.administeredAt === 'Thời điểm tiêm không được ở tương lai.')
 })
 
-test('tối ưu hiệu năng: listSchedules/getSchedule không gọi /cattle; lọc/phân trang dùng cache và tự xóa khi ghi', async () => {
-  const { api: a, calls } = api({
+test('tối ưu hiệu năng: listSchedules/getSchedule không gọi /cattle; lọc/phân trang dùng readCache và tự xóa khi ghi', async () => {
+  const routes: Record<string, unknown> = {
     ...baseRoutes(),
     '/api/farms/1/vaccinations': { vaccinatedCount: 1, vaccinationIds: [901] },
     '/api/farms/1/vaccinations/history': [historyRow(1), historyRow(2), historyRow(3), historyRow(4), historyRow(5), historyRow(6), historyRow(7)],
-  })
+  }
+  const calls: Array<{ method: string; path: string }> = []
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const url = new URL(String(input), 'http://x')
+    const method = init?.method ?? 'GET'
+    calls.push({ method, path: `${url.pathname}${url.search}` })
+    if (url.pathname === '/api/csrf') return Response.json({ token: 'csrf' })
+    const body = routes[`${url.pathname}${url.search}`] ?? routes[url.pathname]
+    if (body === undefined) throw new Error(`Unexpected request: ${url.pathname}${url.search}`)
+    return Response.json(body)
+  }
+  const transport = createBackendClient({ fetchImpl, readCache: createReadCache() })
+  const a = createVaccinationBackend({ farmId: 1, transport, clock })
+
   await a.listSchedules()
   await a.getSchedule(7)
   assert.equal(calls.filter((c) => c.path.includes('/cattle')).length, 0, 'listSchedules và getSchedule không được gọi /cattle')
