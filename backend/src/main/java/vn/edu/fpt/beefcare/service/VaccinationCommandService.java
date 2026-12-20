@@ -82,21 +82,61 @@ public class VaccinationCommandService {
     public List<CareDtos.VaccinationScheduleView> schedules(Long farmId) {
         access.require(farmId, FarmAction.VIEW_HEALTH);
         List<VaccinationSchedule> schedules = em
-            .createQuery("select s from VaccinationSchedule s where s.farm.id=:farm order by s.id desc", VaccinationSchedule.class)
+            .createQuery("select s from VaccinationSchedule s join fetch s.vaccine where s.farm.id=:farm order by s.id desc", VaccinationSchedule.class)
             .setParameter("farm", farmId)
             .getResultList();
-        List<CareDtos.VaccinationScheduleView> views = new ArrayList<>();
+        if (schedules.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> scheduleIds = schedules.stream().map(VaccinationSchedule::getId).toList();
+        Map<Long, List<CareDtos.ScheduledDoseView>> dosesBySchedule = new java.util.HashMap<>();
+        java.util.Set<Long> hasOpenDose = new java.util.HashSet<>();
+        for (Object[] row : em
+            .createQuery(
+                "select d.schedule.id, d.id, d.cattle.id, d.cattle.displayCode, d.doseNo, d.dueDate, d.status, d.version " +
+                "from ScheduledDose d where d.schedule.id in :ids order by d.dueDate, d.cattle.displayCode, d.doseNo",
+                Object[].class
+            )
+            .setParameter("ids", scheduleIds)
+            .getResultList()) {
+            Long scheduleId = (Long) row[0];
+            String status = (String) row[6];
+            if (DOSE_PLANNED.equalsIgnoreCase(status)) {
+                hasOpenDose.add(scheduleId);
+            }
+            dosesBySchedule
+                .computeIfAbsent(scheduleId, ignored -> new ArrayList<>())
+                .add(new CareDtos.ScheduledDoseView(
+                    (Long) row[1], (Long) row[2], (String) row[3], (Integer) row[4], (LocalDate) row[5], status, (Integer) row[7]
+                ));
+        }
+
+        Map<Long, Map<String, Object>> parsedTargets = new java.util.HashMap<>();
+        java.util.Set<Long> allPenIds = new java.util.HashSet<>();
+        java.util.Set<Long> allCattleIds = new java.util.HashSet<>();
         for (VaccinationSchedule s : schedules) {
-            List<ScheduledDose> doses = em
-                .createQuery("select d from ScheduledDose d where d.schedule.id=:id order by d.dueDate,d.cattle.displayCode,d.doseNo", ScheduledDose.class)
-                .setParameter("id", s.getId())
-                .getResultList();
-            List<CareDtos.ScheduledDoseView> doseViews = doses
-                .stream()
-                .map(d -> new CareDtos.ScheduledDoseView(
-                    d.getId(), d.getCattle().getId(), d.getCattle().getDisplayCode(), d.getDoseNo(), d.getDueDate(), d.getStatus(), d.getVersion()))
-                .toList();
-            boolean completed = SCHEDULE_ACTIVE.equalsIgnoreCase(s.getStatus()) && isCompleted(doses);
+            String rawJson = s.getTargetCriteria();
+            if (rawJson == null || rawJson.isBlank()) {
+                continue;
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> raw = JsonSupport.fromJson(rawJson, Map.class);
+            parsedTargets.put(s.getId(), raw);
+            allPenIds.addAll(ids(raw.get("penIds")));
+            allCattleIds.addAll(ids(raw.get("cattleIds")));
+            allCattleIds.addAll(ids(raw.get("excludedCattleIds")));
+        }
+
+        Map<Long, String> penCodesById = codeMap("select p.id, p.code from Pen p where p.farm.id=:farm and p.id in :ids", farmId, allPenIds);
+        Map<Long, String> cattleCodesById = codeMap("select c.id, c.displayCode from Cattle c where c.farm.id=:farm and c.id in :ids", farmId, allCattleIds);
+
+        List<CareDtos.VaccinationScheduleView> views = new ArrayList<>(schedules.size());
+        for (VaccinationSchedule s : schedules) {
+            List<CareDtos.ScheduledDoseView> doseViews = dosesBySchedule.getOrDefault(s.getId(), List.of());
+            boolean completed = SCHEDULE_ACTIVE.equalsIgnoreCase(s.getStatus()) && !hasOpenDose.contains(s.getId());
+            Map<String, Object> rawTarget = parsedTargets.get(s.getId());
+            CareDtos.ScheduleTargetView target = rawTarget == null ? null : targetViewFromMaps(rawTarget, penCodesById, cattleCodesById);
             views.add(new CareDtos.VaccinationScheduleView(
                 s.getId(),
                 s.getScheduleName(),
@@ -112,7 +152,7 @@ public class VaccinationCommandService {
                 s.getVersion(),
                 doseViews,
                 s.getStopReason(),
-                targetView(farmId, s.getTargetCriteria())
+                target
             ));
         }
         return views;
@@ -533,28 +573,31 @@ public class VaccinationCommandService {
     }
 
     /** GAP-FE09-01: the stored target with pen / cattle display codes; null for schedules saved before the target was kept. */
-    @SuppressWarnings("unchecked")
-    private CareDtos.ScheduleTargetView targetView(Long farmId, String json) {
-        if (json == null || json.isBlank()) return null;
-        Map<String, Object> raw = JsonSupport.fromJson(json, Map.class);
+    private CareDtos.ScheduleTargetView targetViewFromMaps(Map<String, Object> raw, Map<Long, String> penCodesById, Map<Long, String> cattleCodesById) {
         List<Long> penIds = ids(raw.get("penIds")), cattleIds = ids(raw.get("cattleIds")), excluded = ids(raw.get("excludedCattleIds"));
-        return new CareDtos.ScheduleTargetView(penIds, codes("select p.id, p.code from Pen p where p.farm.id=:farm and p.id in :ids", farmId, penIds),
-            strings(raw.get("herdGroups")), strings(raw.get("lifeStages")),
-            cattleIds, codes("select c.id, c.displayCode from Cattle c where c.farm.id=:farm and c.id in :ids", farmId, cattleIds),
-            excluded, codes("select c.id, c.displayCode from Cattle c where c.farm.id=:farm and c.id in :ids", farmId, excluded));
+        return new CareDtos.ScheduleTargetView(
+            penIds,
+            penIds.stream().map(penCodesById::get).filter(java.util.Objects::nonNull).toList(),
+            strings(raw.get("herdGroups")),
+            strings(raw.get("lifeStages")),
+            cattleIds,
+            cattleIds.stream().map(cattleCodesById::get).filter(java.util.Objects::nonNull).toList(),
+            excluded,
+            excluded.stream().map(cattleCodesById::get).filter(java.util.Objects::nonNull).toList()
+        );
     }
+
     private List<Long> ids(Object value) {
         return value instanceof List<?> list ? list.stream().filter(java.util.Objects::nonNull).map(v -> ((Number) v).longValue()).toList() : List.of();
     }
     private List<String> strings(Object value) {
         return value instanceof List<?> list ? list.stream().filter(java.util.Objects::nonNull).map(Object::toString).toList() : List.of();
     }
-    /** Codes in the order of the ids; an id no longer in the farm is left out. */
-    private List<String> codes(String query, Long farmId, List<Long> ids) {
-        if (ids.isEmpty()) return List.of();
+    private Map<Long, String> codeMap(String query, Long farmId, java.util.Collection<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
         Map<Long, String> byId = new java.util.HashMap<>();
         em.createQuery(query, Object[].class).setParameter("farm", farmId).setParameter("ids", ids).getResultList().forEach(r -> byId.put((Long) r[0], (String) r[1]));
-        return ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList();
+        return byId;
     }
 
     private List<String> normalizeFilters(List<String> values, java.util.Set<String> allowed, String field) {

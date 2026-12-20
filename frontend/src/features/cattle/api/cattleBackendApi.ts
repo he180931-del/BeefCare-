@@ -20,7 +20,7 @@ export type ResolvedCode = { cattle: CowSeed | null; switchFarmRequired: boolean
 
 export function createCattleBackendApi({ transport, farmId }: { transport: BackendTransport; farmId: string | number | null }) {
   const root = transport.farmPath(farmId, '/cattle')
-  const listPage = async (options: CattleListOptions = {}): Promise<CattlePage> => {
+  const listPage = async (options: CattleListOptions = {}, signal?: AbortSignal): Promise<CattlePage> => {
     const params = new URLSearchParams()
     params.set('page', String(options.page ?? 0)); params.set('size', String(options.size ?? 25))
     if (options.q?.trim()) params.set('q', options.q.trim())
@@ -34,7 +34,7 @@ export function createCattleBackendApi({ transport, farmId }: { transport: Backe
     if (options.herdGroup) params.set('herdGroup', options.herdGroup)
     if (options.sort) params.set('sort', options.sort)
     if (options.hasWeight !== undefined) params.set('hasWeight', String(options.hasWeight))
-    const body = await transport.get(`${root}?${params.toString()}`) as BackendList
+    const body = await transport.get(`${root}?${params.toString()}`, signal ? { signal } : undefined) as BackendList
     const record = asRecord(body)
     const items = (Array.isArray(record.items) ? record.items as BackendProfile[] : []).map((row) => mapBackendCattle(row))
     return { items, total: number(record.total), page: number(record.page), size: number(record.size, options.size ?? 25), counts: (record.counts || {}) as Record<string, number> }

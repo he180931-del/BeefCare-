@@ -9,9 +9,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.fpt.beefcare.domain.Cattle;
@@ -98,6 +102,281 @@ public class CattleStateService {
         }
         result.put("failedBreedingConditions", failures);
         return result;
+    }
+
+    /**
+     * Batch version of {@link #state(Cattle)} for list projections: computes the exact same derived fields
+     * using a fixed number of set-based queries instead of per-cattle queries.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, Map<String, Object>> states(Long farmId, Collection<Cattle> cattle) {
+        if (cattle == null || cattle.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> ids = cattle.stream().map(Cattle::getId).collect(Collectors.toSet());
+        ZoneId farmZone = clock.zone();
+        Instant now = clock.now();
+        LocalDate today = now.atZone(farmZone).toLocalDate();
+
+        Map<Long, Long> validCasesByCattle = new HashMap<>();
+        Map<Long, Long> openCasesByCattle = new HashMap<>();
+        Map<Long, Long> contagiousByCattle = new HashMap<>();
+        for (Object[] row : em
+            .createQuery(
+                "select h.cattle.id, count(h), " +
+                "sum(case when upper(h.status)='OPEN' then 1L else 0L end), " +
+                "sum(case when h.isSuspectedContagious=true then 1L else 0L end) " +
+                "from HealthCase h where h.cattle.id in :ids and upper(h.status) in ('OPEN','CHRONIC') group by h.cattle.id",
+                Object[].class
+            )
+            .setParameter("ids", ids)
+            .getResultList()) {
+            Long id = (Long) row[0];
+            validCasesByCattle.put(id, ((Number) row[1]).longValue());
+            openCasesByCattle.put(id, row[2] == null ? 0L : ((Number) row[2]).longValue());
+            contagiousByCattle.put(id, row[3] == null ? 0L : ((Number) row[3]).longValue());
+        }
+
+        Map<Long, Long> treatedCasesByCattle = new HashMap<>();
+        for (Object[] row : em
+            .createQuery(
+                "select h.cattle.id, count(distinct h.id) from HealthCase h join Treatment t on t.healthCase.id=h.id " +
+                "where h.cattle.id in :ids and upper(h.status)='OPEN' and (t.status is null or upper(t.status)='VALID') group by h.cattle.id",
+                Object[].class
+            )
+            .setParameter("ids", ids)
+            .getResultList()) {
+            treatedCasesByCattle.put((Long) row[0], ((Number) row[1]).longValue());
+        }
+
+        Map<Long, LocalDate> withdrawalByCattle = new HashMap<>();
+        for (Object[] row : em
+            .createQuery(
+                "select t.healthCase.cattle.id, max(t.withdrawalEndDate) from Treatment t " +
+                "where t.healthCase.cattle.id in :ids and (t.status is null or upper(t.status)='VALID') group by t.healthCase.cattle.id",
+                Object[].class
+            )
+            .setParameter("ids", ids)
+            .getResultList()) {
+            if (row[1] != null) {
+                withdrawalByCattle.put((Long) row[0], (LocalDate) row[1]);
+            }
+        }
+        for (Object[] row : em
+            .createQuery(
+                "select v.cattle.id, max(v.withdrawalEndDate) from Vaccination v " +
+                "where v.cattle.id in :ids and (v.source is null or upper(v.source)<>'HISTORICAL') and upper(v.status)='VALID' group by v.cattle.id",
+                Object[].class
+            )
+            .setParameter("ids", ids)
+            .getResultList()) {
+            if (row[1] != null) {
+                withdrawalByCattle.merge((Long) row[0], (LocalDate) row[1], (a, b) -> a.isAfter(b) ? a : b);
+            }
+        }
+
+        Map<Long, Integer> overdueDosesByCattle = new HashMap<>();
+        for (Object[] row : em
+            .createQuery(
+                "select d.cattle.id, count(d) from ScheduledDose d where d.cattle.id in :ids and upper(d.status)='PLANNED' " +
+                "and upper(d.schedule.status)='ACTIVE' and d.dueDate<:today group by d.cattle.id",
+                Object[].class
+            )
+            .setParameter("ids", ids)
+            .setParameter("today", today)
+            .getResultList()) {
+            overdueDosesByCattle.put((Long) row[0], ((Number) row[1]).intValue());
+        }
+
+        Map<Long, Object[]> openPregnancyByCattle = new HashMap<>();
+        for (Object[] row : em
+            .createQuery(
+                "select p.cattle.id, p.expectedCalvingDate, p.expectedBasis from PregnancyEpisode p " +
+                "where p.cattle.id in :ids and upper(p.status)='OPEN' order by p.cattle.id, p.id desc",
+                Object[].class
+            )
+            .setParameter("ids", ids)
+            .getResultList()) {
+            openPregnancyByCattle.putIfAbsent((Long) row[0], row);
+        }
+
+        Set<Long> nonPregnantIds = ids.stream().filter(id -> !openPregnancyByCattle.containsKey(id)).collect(Collectors.toSet());
+        Map<Long, Object[]> latestEventByCattle = new HashMap<>();
+        Map<Long, Instant> lastCalvingByCattle = new HashMap<>();
+        Map<Long, Instant> lastLossByCattle = new HashMap<>();
+        if (!nonPregnantIds.isEmpty()) {
+            for (Object[] row : em
+                .createQuery(
+                    "select e.cattle.id, e.type, e.result, e.eventTime, e.tentativeExpectedCalvingDate, le.type, le.tentativeExpectedCalvingDate " +
+                    "from ReproductionEvent e left join e.linkedEvent le where e.cattle.id in :ids and upper(e.status)='VALID' " +
+                    "order by e.cattle.id, e.eventTime desc, e.id desc",
+                    Object[].class
+                )
+                .setParameter("ids", nonPregnantIds)
+                .getResultList()) {
+                latestEventByCattle.putIfAbsent((Long) row[0], row);
+            }
+            for (Object[] row : em
+                .createQuery(
+                    "select c.dam.id, max(c.birthTime) from CalvingEvent c where c.dam.id in :ids and upper(c.status)='VALID' group by c.dam.id",
+                    Object[].class
+                )
+                .setParameter("ids", nonPregnantIds)
+                .getResultList()) {
+                if (row[1] != null) {
+                    lastCalvingByCattle.put((Long) row[0], (Instant) row[1]);
+                }
+            }
+            for (Object[] row : em
+                .createQuery(
+                    "select u.episode.cattle.id, max(u.occurredTime) from PregnancyUpdate u " +
+                    "where u.episode.cattle.id in :ids and upper(u.status)='VALID' and upper(u.type)='LOSS' group by u.episode.cattle.id",
+                    Object[].class
+                )
+                .setParameter("ids", nonPregnantIds)
+                .getResultList()) {
+                if (row[1] != null) {
+                    lastLossByCattle.put((Long) row[0], (Instant) row[1]);
+                }
+            }
+        }
+
+        Map<String, Object> params = effectiveParameters(farmId, today);
+        Integer minAge = integer(params, "MIN_BREEDING_AGE_MONTHS", "minimumBreedingAgeMonths", "minimum_breeding_age_months", "breedingMinimumAgeMonths");
+        BigDecimal minWeight = decimal(params, "MIN_BREEDING_WEIGHT_KG", "minimumBreedingWeightKg", "minimum_breeding_weight_kg", "breedingMinimumWeightKg");
+        Integer postpartumParam = integer(params, "POST_CALVING_DAYS", "postpartumIntervalDays", "postpartum_interval_days");
+        int postpartumDays = postpartumParam == null ? 45 : postpartumParam;
+
+        Map<Long, String> reproStatusByCattle = new HashMap<>(cattle.size());
+        Set<Long> eligibilityCheckIds = new java.util.HashSet<>();
+        Instant estrusCutoff = now.minusSeconds(86400);
+        Instant postpartumCutoff = today.minusDays(postpartumDays).atStartOfDay(farmZone).toInstant();
+
+        for (Cattle animal : cattle) {
+            Long id = animal.getId();
+            String status = batchReproductiveStatus(
+                animal,
+                openPregnancyByCattle.containsKey(id),
+                latestEventByCattle.get(id),
+                lastCalvingByCattle.get(id),
+                lastLossByCattle.get(id),
+                estrusCutoff,
+                postpartumCutoff
+            );
+            reproStatusByCattle.put(id, status);
+            if ("AWAITING_BREEDING".equals(status) || "IN_ESTRUS".equals(status) || "POST_CALVING".equals(status)) {
+                eligibilityCheckIds.add(id);
+            }
+        }
+
+        Map<Long, BigDecimal> latestValidWeightByCattle = new HashMap<>();
+        if (!eligibilityCheckIds.isEmpty()) {
+            for (Object[] row : em
+                .createQuery(
+                    "select g.cattle.id, g.weightKg from Growth g where g.cattle.id in :ids and upper(g.status)='VALID' " +
+                    "and g.weightKg is not null order by g.cattle.id, g.checkDate desc, g.id desc",
+                    Object[].class
+                )
+                .setParameter("ids", eligibilityCheckIds)
+                .getResultList()) {
+                latestValidWeightByCattle.putIfAbsent((Long) row[0], (BigDecimal) row[1]);
+            }
+        }
+
+        Map<Long, Map<String, Object>> results = new HashMap<>(cattle.size());
+        for (Cattle animal : cattle) {
+            Long id = animal.getId();
+            Map<String, Object> row = new LinkedHashMap<>();
+            long validCases = validCasesByCattle.getOrDefault(id, 0L);
+            long treatedCases = treatedCasesByCattle.getOrDefault(id, 0L);
+            row.put("healthState", treatedCases > 0 ? "UNDER_TREATMENT" : validCases > 0 ? "MONITORING" : "HEALTHY");
+            LocalDate withdrawal = withdrawalByCattle.get(id);
+            row.put("withdrawalEndDate", withdrawal != null && withdrawal.isBefore(today) ? null : withdrawal);
+            row.put("suspectedContagious", contagiousByCattle.getOrDefault(id, 0L) > 0L);
+            row.put("vaccinationOverdue", overdueDosesByCattle.getOrDefault(id, 0));
+
+            Object[] openPreg = openPregnancyByCattle.get(id);
+            LocalDate expectedCalvingDate = openPreg == null ? null : (LocalDate) openPreg[1];
+            String expectedBasis = openPreg == null ? null : (String) openPreg[2];
+            if (openPreg == null) {
+                Object[] latestEvent = latestEventByCattle.get(id);
+                if (latestEvent != null) {
+                    String eventType = (String) latestEvent[1];
+                    String eventResult = (String) latestEvent[2];
+                    Instant eventTime = (Instant) latestEvent[3];
+                    LocalDate tentative = null;
+                    if ("BREEDING".equalsIgnoreCase(eventType)) {
+                        tentative = (LocalDate) latestEvent[4];
+                    } else if ("PREGNANCY_CHECK".equalsIgnoreCase(eventType)
+                        && "INCONCLUSIVE".equalsIgnoreCase(eventResult)
+                        && "BREEDING".equalsIgnoreCase((String) latestEvent[5])) {
+                        tentative = (LocalDate) latestEvent[6];
+                    }
+                    Instant lastCalvingAt = lastCalvingByCattle.get(id);
+                    Instant lastLossAt = lastLossByCattle.get(id);
+                    boolean superseded = (lastCalvingAt != null && !eventTime.isAfter(lastCalvingAt))
+                        || (lastLossAt != null && !eventTime.isAfter(lastLossAt));
+                    if (tentative != null && !superseded) {
+                        expectedCalvingDate = tentative;
+                        expectedBasis = "TENTATIVE";
+                    }
+                }
+            }
+            String reproductiveStatus = reproStatusByCattle.get(id);
+            row.put("reproductiveStatus", reproductiveStatus);
+            row.put("expectedCalvingDate", expectedCalvingDate);
+            row.put("expectedBasis", expectedBasis);
+
+            List<String> failures = new ArrayList<>();
+            if (eligibilityCheckIds.contains(id)) {
+                boolean ageMet = minAge == null || (animal.getBirthDate() != null && !animal.getBirthDate().plusMonths(minAge).isAfter(today));
+                if (!ageMet) failures.add("MINIMUM_AGE");
+                BigDecimal weight = latestValidWeightByCattle.get(id);
+                boolean weightMet = weight != null && (minWeight == null || weight.compareTo(minWeight) >= 0);
+                if (!weightMet) failures.add("MINIMUM_WEIGHT");
+                if (openCasesByCattle.getOrDefault(id, 0L) > 0L) failures.add("OPEN_HEALTH_CASE");
+                Instant lastCalving = lastCalvingByCattle.get(id);
+                if (lastCalving != null) {
+                    long days = java.time.temporal.ChronoUnit.DAYS.between(clock.toFarmDate(lastCalving), today);
+                    if (days < postpartumDays) failures.add("POSTPARTUM_INTERVAL");
+                }
+                row.put("breedingEligible", failures.isEmpty());
+            } else {
+                row.put("breedingEligible", null);
+            }
+            row.put("failedBreedingConditions", failures);
+            results.put(id, row);
+        }
+        return results;
+    }
+
+    private String batchReproductiveStatus(
+        Cattle cattle,
+        boolean hasOpenPregnancy,
+        Object[] latestEvent,
+        Instant calvingAt,
+        Instant lastLossAt,
+        Instant estrusCutoff,
+        Instant postpartumCutoff
+    ) {
+        if (hasOpenPregnancy) return "PREGNANT";
+        if (cattle.getSex() == null || !"FEMALE".equalsIgnoreCase(cattle.getSex().name())) return "NOT_APPLICABLE";
+        if (cattle.getLifeStage() == null || !("YOUNG_STOCK".equals(cattle.getLifeStage().name()) || "ADULT".equals(cattle.getLifeStage().name()))) return "NOT_APPLICABLE";
+        if (cattle.getPurpose() == null || cattle.getPurpose().getPurposeType() == null || !("BREEDING".equals(cattle.getPurpose().getPurposeType().name()) || "UNDECIDED".equals(cattle.getPurpose().getPurposeType().name()))) return "NOT_APPLICABLE";
+        Instant eventAt = latestEvent == null ? null : (Instant) latestEvent[3];
+        Instant last = latest(eventAt, calvingAt, lastLossAt);
+        if (last == null) return "AWAITING_BREEDING";
+        if (lastLossAt != null && last.equals(lastLossAt)) return "AWAITING_BREEDING";
+        if (calvingAt != null && last.equals(calvingAt)) {
+            return !calvingAt.isBefore(postpartumCutoff) ? "POST_CALVING" : "AWAITING_BREEDING";
+        }
+        if (latestEvent != null && last.equals(eventAt)) {
+            String type = latestEvent[1] == null ? "" : ((String) latestEvent[1]).toUpperCase();
+            if ("ESTRUS".equals(type) && eventAt.isAfter(estrusCutoff)) return "IN_ESTRUS";
+            if ("BREEDING".equals(type)) return "BRED";
+            if ("PREGNANCY_CHECK".equals(type) && "INCONCLUSIVE".equalsIgnoreCase((String) latestEvent[2])) return "BRED";
+        }
+        return "AWAITING_BREEDING";
     }
 
     /**

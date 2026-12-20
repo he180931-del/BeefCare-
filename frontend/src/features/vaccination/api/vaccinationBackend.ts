@@ -105,6 +105,9 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
   }
 
   const placeholder = (code: string): VaccCattle => ({ code, breed: '', sex: 'Cái', penCode: '', penName: '', herdGroup: 'OTHER', lifeStage: 'ADULT', herdEntryDate: '', status: 'EXITED' })
+  const vaccineOf = (catalogue: VaccineItem[], view: ScheduleView): VaccineItem =>
+    catalogue.find((v) => v.id === view.schedule.vaccineId)
+    ?? { id: view.schedule.vaccineId, name: view.vaccineName, shortName: view.vaccineName, disease: '', referenceDose: 0, doseUnit: 'ml', route: 'OTHER', withdrawalDays: 0, active: false }
 
   /** Ngữ cảnh đọc: lịch, mũi, bò và vắc-xin cần cho các màn suy ra. */
   async function snapshot() {
@@ -125,11 +128,8 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
         rawStatus: d.status, version: d.version,
       }
     }
-    const vaccineOf = (view: ScheduleView): VaccineItem =>
-      catalogue.find((v) => v.id === view.schedule.vaccineId)
-      ?? { id: view.schedule.vaccineId, name: view.vaccineName, shortName: view.vaccineName, disease: '', referenceDose: 0, doseUnit: 'ml', route: 'OTHER', withdrawalDays: 0, active: false }
     const open = (d: ScheduledDose) => d.status === 'PLANNED' && scheduleOf(d.scheduleId)?.schedule.status === 'ACTIVE'
-    return { views, herd, byCode, catalogue, scheduleOf, allDoses, rowOf, vaccineOf, open, lead }
+    return { views, herd, byCode, catalogue, scheduleOf, allDoses, rowOf, vaccineOf: (view: ScheduleView) => vaccineOf(catalogue, view), open, lead }
   }
 
   /** Mỗi (lịch, bò) một dòng: mũi đang cần tiêm, hoặc mũi cuối đã tiêm; mũi nhắc lại chỉ chen vào khi đã đến hạn. */
@@ -151,12 +151,13 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
   const targetCountOf = (view: ScheduleView) => new Set(view.doses.filter((d) => d.status !== 'CANCELLED').map((d) => d.cattleCode)).size
 
   const api = {
-    async options(opts?: { includeMembers?: boolean }): Promise<VaccinationOptions> {
+    async options(opts?: { includeMembers?: boolean; includePens?: boolean }): Promise<VaccinationOptions> {
       const includeMembers = opts?.includeMembers ?? true
+      const includePens = opts?.includePens ?? true
       const [catalogue, people, pensList] = await Promise.all([
         vaccines(),
         includeMembers ? members() : Promise.resolve([]),
-        pens(),
+        includePens ? pens() : Promise.resolve([]),
       ])
       return {
         vaccines: catalogue.filter((v) => v.active),
@@ -169,15 +170,15 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
     },
 
     async listSchedules(): Promise<ScheduleCard[]> {
-      const snap = await snapshot()
-      return snap.views.filter((v) => v.schedule.status === 'ACTIVE').map((v) => {
+      const [views, catalogue, lead] = await Promise.all([schedules(), vaccines(), leadDays()])
+      return views.filter((v) => v.schedule.status === 'ACTIVE').map((v) => {
         const live = v.doses.filter((d) => d.status !== 'CANCELLED')
         const byCattle = new Map<string, ScheduledDose[]>()
         live.filter((d) => d.kind === 'DOSE').forEach((d) => byCattle.set(d.cattleCode, [...(byCattle.get(d.cattleCode) ?? []), d]))
         return {
-          schedule: v.schedule, vaccine: snap.vaccineOf(v), targetCount: byCattle.size,
+          schedule: v.schedule, vaccine: vaccineOf(catalogue, v), targetCount: byCattle.size,
           doneCount: [...byCattle.values()].filter((list) => list.find((d) => d.doseNo === v.schedule.doseCount)?.status === 'DONE').length,
-          overdueCount: live.filter((d) => dueStateOf(d, today(), snap.lead) === 'OVERDUE').length,
+          overdueCount: live.filter((d) => dueStateOf(d, today(), lead) === 'OVERDUE').length,
         }
       })
     },
@@ -210,12 +211,12 @@ export function createVaccinationBackend({ farmId, transport, clock = () => new 
     },
 
     async getSchedule(id: number): Promise<ScheduleDetail> {
-      const snap = await snapshot()
-      const view = snap.scheduleOf(id)
+      const [views, catalogue] = await Promise.all([schedules(), vaccines()])
+      const view = views.find((v) => v.schedule.id === id)
       if (!view) throw new Error('Không tìm thấy lịch tiêm.')
       const targetCount = targetCountOf(view)
       return {
-        schedule: view.schedule, vaccine: snap.vaccineOf(view), targetCount, plannedRows: plannedDoseRows(view.schedule, view.doses, targetCount, today()),
+        schedule: view.schedule, vaccine: vaccineOf(catalogue, view), targetCount, plannedRows: plannedDoseRows(view.schedule, view.doses, targetCount, today()),
         hasDoneDoses: view.doses.some((d) => d.status === 'DONE'),
       }
     },

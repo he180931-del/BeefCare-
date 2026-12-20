@@ -1,6 +1,8 @@
 package vn.edu.fpt.beefcare.service;
 
+import java.util.Collection;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -97,6 +99,14 @@ public class CattleGuardService {
     @Transactional(readOnly = true)
     public boolean isExitPending(Long cattleId) {
         return pendingExitLine(cattleId).isPresent();
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> pendingExitCattleIds(Collection<Long> cattleIds) {
+        if (cattleIds == null || cattleIds.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(exitRepository.findCattleIdsByStatus(cattleIds, ExitLineStatus.PENDING));
     }
 
     /** The cattle's line on a PENDING exit voucher (death / missing proposed from a health case), if any. */

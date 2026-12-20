@@ -144,8 +144,39 @@ class CattleProfileServiceUnitTest {
         }
         caller(FarmRole.OWNER);
         when(exits.findFirstByCattleIdAndStatus(anyLong(), eq(ExitLineStatus.PENDING))).thenReturn(Optional.empty());
+        when(exits.findCattleIdsByStatus(any(), eq(ExitLineStatus.PENDING))).thenAnswer(inv -> {
+            java.util.Collection<Long> ids = inv.getArgument(0);
+            List<Long> found = new ArrayList<>();
+            for (Long cattleId : ids) {
+                if (exits.findFirstByCattleIdAndStatus(cattleId, ExitLineStatus.PENDING).isPresent()) found.add(cattleId);
+            }
+            return found;
+        });
         when(placements.findOpen(anyLong())).thenReturn(Optional.empty());
+        when(placements.findOpenByCattleIds(any())).thenAnswer(inv -> {
+            java.util.Collection<Long> ids = inv.getArgument(0);
+            Map<Long, PenAssignment> map = new HashMap<>();
+            for (Long cattleId : ids) {
+                placements.findOpen(cattleId).ifPresent(a -> map.put(cattleId, a));
+            }
+            return map;
+        });
         when(growth.summary(any(Cattle.class), eq(90))).thenAnswer(inv -> summary(weights.get(inv.<Cattle>getArgument(0).getId())));
+        when(growth.listSummaries(any(), eq(90))).thenAnswer(inv -> {
+            java.util.Collection<Long> ids = inv.getArgument(0);
+            Map<Long, GrowthDtos.Summary> map = new HashMap<>();
+            for (Long cattleId : ids) map.put(cattleId, summary(weights.get(cattleId)));
+            return map;
+        });
+        when(state.states(anyLong(), any())).thenAnswer(inv -> {
+            java.util.Collection<Cattle> list = inv.getArgument(1);
+            Map<Long, Map<String, Object>> map = new HashMap<>();
+            for (Cattle c : list) {
+                Map<String, Object> s = state.state(c);
+                if (s != null) map.put(c.getId(), s);
+            }
+            return map;
+        });
         when(em.createQuery(contains("from HerdEntry h"), eq(HerdEntry.class))).thenAnswer(inv -> rows(List.of()));
         when(em.createQuery(contains("from PregnancyEpisode p"), eq(Long.class))).thenAnswer(inv -> count(0));
         when(em.createQuery(contains("lower(c.earTagNumber)=:tag"), eq(Long.class))).thenAnswer(inv -> count(0));

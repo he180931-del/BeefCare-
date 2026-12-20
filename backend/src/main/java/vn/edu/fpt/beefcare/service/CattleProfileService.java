@@ -32,16 +32,36 @@ public class CattleProfileService {
         List<Cattle> cattle=em.createQuery("select c from Cattle c join fetch c.breed join fetch c.purpose where c.farm.id=:farm order by c.displayCode",Cattle.class).setParameter("farm",farmId).getResultList();
         Map<String,Long> counts=new LinkedHashMap<>();counts.put("ACTIVE",0L);counts.put("EXITED",0L);counts.put("VOIDED",0L);
         for(String group:List.of("CALVES","FATTENING","BREEDING_BULLS","BREEDING_FEMALES","YOUNG_STOCK","OTHER"))counts.put(group,0L);
-        List<Map<String,Object>> rows=new ArrayList<>();
-        for(Cattle c:cattle){counts.merge(c.getHerdStatus().name(),1L,Long::sum);if(c.getHerdStatus()==HerdStatus.ACTIVE)counts.merge(herdGroup(c),1L,Long::sum);
-            if(q!=null && !q.isBlank() && !(c.getDisplayCode()+" "+Objects.toString(c.getEarTagNumber(),"")+" "+Objects.toString(c.getName(),"")).toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT)))continue;
+        String wanted=herdStatus==null?"ACTIVE":herdStatus;
+        String needle=q==null||q.isBlank()?null:q.toLowerCase(Locale.ROOT);
+        List<Cattle> candidates=new ArrayList<>();
+        for(Cattle c:cattle){
+            String group=herdGroup(c);
+            counts.merge(c.getHerdStatus().name(),1L,Long::sum);
+            if(c.getHerdStatus()==HerdStatus.ACTIVE)counts.merge(group,1L,Long::sum);
+            if(needle!=null && !(c.getDisplayCode()+" "+Objects.toString(c.getEarTagNumber(),"")+" "+Objects.toString(c.getName(),"")).toLowerCase(Locale.ROOT).contains(needle))continue;
             if(breedId!=null&&!breedId.equals(c.getBreed().getId()) || sex!=null&&sex!=c.getSex() || purposeId!=null&&!purposeId.equals(c.getPurpose().getId()) || lifeStage!=null&&lifeStage!=c.getLifeStage())continue;
-            Map<String,Object> row=projection(c,ctx,false);
-            String wanted=herdStatus==null?"ACTIVE":herdStatus;
-            if("EXIT_PENDING".equals(wanted)){if(!Boolean.TRUE.equals(row.get("exitPending")))continue;}
+            if(herdGroup!=null&&!herdGroup.equals(group))continue;
+            if("EXIT_PENDING".equals(wanted)){if(ctx.role()==FarmRole.TECHNICIAN)continue;}
             else if(!"ALL".equals(wanted)&&!wanted.equals(c.getHerdStatus().name()))continue;
+            candidates.add(c);
+        }
+        Set<String> sortable=Set.of("displayCode","name","latestWeightKg","birthDate","breedName","penCode","purposeName");String key=sort==null?"displayCode":sort.replaceFirst("^-","");
+        if(!sortable.contains(key))throw DomainException.invalid("sort");
+        if(candidates.isEmpty()){
+            return new CattleDtos.Page(List.of(),0,page,size,counts);
+        }
+        List<Long> candidateIds=candidates.stream().map(Cattle::getId).toList();
+        Map<Long,PenAssignment> openPens=assignments.findOpenByCattleIds(candidateIds);
+        Set<Long> pendingExitIds=ctx.role()==FarmRole.TECHNICIAN?Set.of():guard.pendingExitCattleIds(candidateIds);
+        Map<Long,vn.edu.fpt.beefcare.service.dto.GrowthDtos.Summary> growthSummaries=growth.listSummaries(candidateIds,90);
+        List<Cattle> activeCandidates=candidates.stream().filter(c->c.getHerdStatus()==HerdStatus.ACTIVE).toList();
+        Map<Long,Map<String,Object>> activeStates=activeCandidates.isEmpty()?Map.of():state.states(farmId,activeCandidates);
+        List<Map<String,Object>> rows=new ArrayList<>();
+        for(Cattle c:candidates){
+            Map<String,Object> row=batchProjection(c,ctx,openPens.get(c.getId()),pendingExitIds.contains(c.getId()),growthSummaries.get(c.getId()),activeStates.get(c.getId()));
+            if("EXIT_PENDING".equals(wanted)&&!Boolean.TRUE.equals(row.get("exitPending")))continue;
             if(penId!=null&&!penId.equals(row.get("penId")))continue;
-            if(herdGroup!=null&&!herdGroup.equals(row.get("herdGroup")))continue;
             if(hasWeight!=null && hasWeight!=(row.get("latestWeightKg")!=null))continue;
             if(health!=null&&!health.isBlank()){
                 if("MEAT_WITHDRAWAL".equals(health)){if(!Boolean.TRUE.equals(row.get("withdrawalActive")))continue;}
@@ -49,8 +69,6 @@ public class CattleProfileService {
             }
             rows.add(row);
         }
-        Set<String> sortable=Set.of("displayCode","name","latestWeightKg","birthDate","breedName","penCode","purposeName");String key=sort==null?"displayCode":sort.replaceFirst("^-","");
-        if(!sortable.contains(key))throw DomainException.invalid("sort");
         boolean descending = sort != null && sort.startsWith("-");
         Comparator<Map<String,Object>> comparator = Comparator.comparing(
             row -> row.get(key), Comparator.nullsLast(descending ? (a,b) -> compare(b,a) : this::compare)
@@ -133,6 +151,22 @@ public class CattleProfileService {
     private Cattle find(Long farmId,Long id){Cattle c=em.find(Cattle.class,id);if(c==null||!farmId.equals(c.getFarm().getId()))throw DomainException.notFound(MessageCodes.COM_08);return c;}
     private CattleDtos.Profile dto(Map<String,Object> projection){return mapper.convertValue(projection,CattleDtos.Profile.class);}
     private void touch(Cattle c){Instant now=clock.now();c.setUpdatedAt(c.getUpdatedAt()!=null&&!now.isAfter(c.getUpdatedAt())?c.getUpdatedAt().plusNanos(1000):now);}
+    private Map<String,Object> batchProjection(
+        Cattle c,
+        FarmContext ctx,
+        PenAssignment openPen,
+        boolean pending,
+        vn.edu.fpt.beefcare.service.dto.GrowthDtos.Summary growthSummary,
+        Map<String,Object> activeState
+    ){
+        Map<String,Object> p=new LinkedHashMap<>();p.put("id",c.getId());p.put("displayCode",c.getDisplayCode());p.put("earTagNumber",c.getEarTagNumber());p.put("name",c.getName());p.put("sex",c.getSex());p.put("birthDate",c.getBirthDate());p.put("birthDateAccuracy",c.getBirthDateAccuracy());p.put("breedId",c.getBreed().getId());p.put("breedName",c.getBreed().getName());p.put("purposeId",c.getPurpose().getId());p.put("purposeName",c.getPurpose().getName());p.put("purposeType",c.getPurpose().getPurposeType());p.put("lifeStage",c.getLifeStage());p.put("herdStatus",c.getHerdStatus());p.put("exitType",c.getExitType());p.put("exitDate",c.getExitDate());p.put("herdGroup",herdGroup(c));p.put("version",c.getVersion());p.put("photoUrl",c.getPhotoAttachment()==null?c.getPhotoUrl():"/api/farms/"+ctx.farmId()+"/attachments/"+c.getPhotoAttachment().getId());
+        if(openPen!=null){p.put("penId",openPen.getPen().getId());p.put("penCode",openPen.getPen().getCode());p.put("penName",openPen.getPen().getName());p.put("penSince",openPen.getFromDate());}
+        p.put("exitPending",ctx.role()!=FarmRole.TECHNICIAN&&pending);
+        if(growthSummary!=null)growthProjection(p,growthSummary);
+        if(c.getHerdStatus()==HerdStatus.ACTIVE&&activeState!=null)p.putAll(activeState);
+        Object withdrawal=p.get("withdrawalEndDate");p.put("withdrawalActive",withdrawal instanceof LocalDate date&&!date.isBefore(clock.today()));
+        return p;
+    }
     private Map<String,Object> projection(Cattle c,FarmContext ctx,boolean detail){
         Map<String,Object> p=new LinkedHashMap<>();p.put("id",c.getId());p.put("displayCode",c.getDisplayCode());p.put("earTagNumber",c.getEarTagNumber());p.put("name",c.getName());p.put("sex",c.getSex());p.put("birthDate",c.getBirthDate());p.put("birthDateAccuracy",c.getBirthDateAccuracy());p.put("breedId",c.getBreed().getId());p.put("breedName",c.getBreed().getName());p.put("purposeId",c.getPurpose().getId());p.put("purposeName",c.getPurpose().getName());p.put("purposeType",c.getPurpose().getPurposeType());p.put("lifeStage",c.getLifeStage());p.put("herdStatus",c.getHerdStatus());p.put("exitType",c.getExitType());p.put("exitDate",c.getExitDate());p.put("herdGroup",herdGroup(c));p.put("version",c.getVersion());p.put("photoUrl",c.getPhotoAttachment()==null?c.getPhotoUrl():"/api/farms/"+ctx.farmId()+"/attachments/"+c.getPhotoAttachment().getId());
         assignments.findOpen(c.getId()).ifPresent(a->{p.put("penId",a.getPen().getId());p.put("penCode",a.getPen().getCode());p.put("penName",a.getPen().getName());p.put("penSince",a.getFromDate());});

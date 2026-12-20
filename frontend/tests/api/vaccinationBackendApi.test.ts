@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BackendError, createBackendClient } from '../../src/shared/api/backendClient'
+import { createReadCache } from '../../src/shared/api/readCache'
 import type { BackendTransport } from '../../src/shared/api/backendTransport'
 import { createVaccinationBackend, mapVaccine, toFarmTime } from '../../src/features/vaccination/api/vaccinationBackend'
 import { CONFLICT_MESSAGE, VaccinationValidationError } from '../../src/features/vaccination/domain/vaccinationRules'
@@ -524,4 +525,47 @@ test('SCR-33 #4 (backend thật): MSG-COM-15 / MSG-COM-07 hiện dưới ô Th�
     (e: unknown) => e instanceof VaccinationValidationError && e.fields.administeredAt === 'Thời điểm không được trước ngày nhập đàn (01/08/2026).')
   await assert.rejects(failWith({ code: 'MSG-COM-07', params: {}, message: 'The time cannot be in the future.' }).recordVaccinations(cmd),
     (e: unknown) => e instanceof VaccinationValidationError && e.fields.administeredAt === 'Thời điểm tiêm không được ở tương lai.')
+})
+
+test('tối ưu hiệu năng: listSchedules/getSchedule không gọi /cattle; lọc/phân trang dùng readCache và tự xóa khi ghi', async () => {
+  const routes: Record<string, unknown> = {
+    ...baseRoutes(),
+    '/api/farms/1/vaccinations': { vaccinatedCount: 1, vaccinationIds: [901] },
+    '/api/farms/1/vaccinations/history': [historyRow(1), historyRow(2), historyRow(3), historyRow(4), historyRow(5), historyRow(6), historyRow(7)],
+  }
+  const calls: Array<{ method: string; path: string }> = []
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const url = new URL(String(input), 'http://x')
+    const method = init?.method ?? 'GET'
+    calls.push({ method, path: `${url.pathname}${url.search}` })
+    if (url.pathname === '/api/csrf') return Response.json({ token: 'csrf' })
+    const body = routes[`${url.pathname}${url.search}`] ?? routes[url.pathname]
+    if (body === undefined) throw new Error(`Unexpected request: ${url.pathname}${url.search}`)
+    return Response.json(body)
+  }
+  const transport = createBackendClient({ fetchImpl, readCache: createReadCache() })
+  const a = createVaccinationBackend({ farmId: 1, transport, clock })
+
+  await a.listSchedules()
+  await a.getSchedule(7)
+  assert.equal(calls.filter((c) => c.path.includes('/cattle')).length, 0, 'listSchedules và getSchedule không được gọi /cattle')
+
+  await a.options({ includeMembers: false, includePens: false })
+  assert.equal(calls.filter((c) => c.path.includes('/members')).length, 0)
+  assert.equal(calls.filter((c) => c.path.includes('/pens')).length, 0)
+
+  await a.listDoses({ tab: 'all' })
+  await a.listDoses({ tab: 'overdue' })
+  await a.listDoses({ tab: 'due', q: 'BC-103' })
+  await a.listDoses({ scheduleId: 7, page: 2, dir: 'desc' })
+  assert.equal(calls.filter((c) => c.path.includes('/cattle')).length, 1, 'đổi tab/lọc/trang chỉ đọc /cattle 1 lần')
+  assert.equal(calls.filter((c) => c.path.includes('/vaccination-schedules')).length, 1)
+
+  await a.listHistory({ page: 1 })
+  await a.listHistory({ page: 2 })
+  assert.equal(calls.filter((c) => c.path.includes('/vaccinations/history')).length, 1, 'đổi trang lịch sử dùng lại dữ liệu đã tải')
+
+  await a.recordVaccinations({ vaccineId: 1, source: 'ON_FARM', administeredAt: '2026-11-05T08:30', animals: [{ cattleCode: 'BC-102', scheduledDoseId: 3, expectedDoseVersion: 0 }] })
+  await a.listDoses({ tab: 'all' })
+  assert.equal(calls.filter((c) => c.path.includes('/vaccination-schedules')).length, 2, 'sau khi ghi tiêm phải làm mới lịch từ máy chủ')
 })

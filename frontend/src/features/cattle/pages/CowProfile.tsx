@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { Button, ErrorBlock, Icon, LoadingBlock, Note } from '../../../shared/ui'
@@ -19,10 +19,11 @@ import type { ReactNode } from 'react'
 import type { CattleViewModel as CowSeed } from '../types'
 import type { CattleReminder } from '../api/cattleReminders'
 import { localCattleList } from '../api/cattleApi'
-import { ReproductionProfileTab } from '../../reproduction'
-import { GrowthProfileTab } from '../../growth'
-import { VaccinationProfileTab } from '../../vaccination'
-import { HealthProfileTab } from '../../health'
+
+const ReproductionProfileTab = lazy(() => import('../../reproduction').then((m) => ({ default: m.ReproductionProfileTab })))
+const GrowthProfileTab = lazy(() => import('../../growth').then((m) => ({ default: m.GrowthProfileTab })))
+const VaccinationProfileTab = lazy(() => import('../../vaccination').then((m) => ({ default: m.VaccinationProfileTab })))
+const HealthProfileTab = lazy(() => import('../../health').then((m) => ({ default: m.HealthProfileTab })))
 
 export default function CowProfile() {
   const { code } = useParams()
@@ -87,7 +88,9 @@ export default function CowProfile() {
       <>
         <CowHeader cow={cow} tab={tab} canWrite={canWrite} onTab={onTab} onOpenModal={openModal} />
         <ReadOnlyBanner cow={cow} technician={session?.role === 'TECHNICIAN'} />
-        {tabViews[tab] ?? <ComingSoon label={tabLabel} />}
+        <Suspense fallback={<LoadingBlock />}>
+          {tabViews[tab] ?? <ComingSoon label={tabLabel} />}
+        </Suspense>
         {canWrite && (modal === 'update' || modal === 'photo') && (
           <UpdateModal key={modal} cow={cow} owner={session?.role === 'OWNER'} initialTab={modal === 'photo' ? 'identity' : 'stage'} suggestion={modal === 'update' ? suggestion : undefined} onClose={closeUpdate} onSaved={saved} />
         )}

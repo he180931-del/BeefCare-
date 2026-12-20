@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../../../app/layouts/FarmPlatformLayout'
 import { useSession } from '../../../app/session/sessionContext'
@@ -17,13 +17,22 @@ export default function HistoryPage() {
   const isMobile = useIsMobileViewport()
   const isMobileTechnician = session?.role === 'TECHNICIAN' && isMobile
   const [q, setQ] = useState('')
+  const [debouncedQ, setDebouncedQ] = useState('')
   const [vaccineId, setVaccine] = useState('')
   const [source, setSource] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
-  const options = useVaccinationOptions()
-  const { data, loading, error, refetch } = useVaccinationHistory({ q, vaccineId: vaccineId ? Number(vaccineId) : undefined, source: (source || undefined) as VaccinationSource | undefined, from: from || undefined, to: to || undefined, page })
+  useEffect(() => {
+    if (!q) {
+      setDebouncedQ('')
+      return
+    }
+    const timer = setTimeout(() => setDebouncedQ(q), 250)
+    return () => clearTimeout(timer)
+  }, [q])
+  const options = useVaccinationOptions({ includeMembers: false, includePens: false })
+  const { data, loading, error, refetch } = useVaccinationHistory({ q: debouncedQ, vaccineId: vaccineId ? Number(vaccineId) : undefined, source: (source || undefined) as VaccinationSource | undefined, from: from || undefined, to: to || undefined, page })
   const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1) }
 
   if (loading && !data) return <Layout title={TITLE}><LoadingBlock /></Layout>

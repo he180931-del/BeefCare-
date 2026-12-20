@@ -10645,6 +10645,14 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "name" : "cattleId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
         } ],
         "responses" : {
           "200" : {

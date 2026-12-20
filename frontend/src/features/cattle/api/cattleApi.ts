@@ -53,8 +53,8 @@ const getActiveCow = async (code: string): Promise<CowSeed> => {
 export const listCows = async (): Promise<CowSeed[]> => backendMode === 'backend'
   ? (await backendApi.listPage()).items
   : (await demo.cattleLocal.cattle.list()).filter(isCowSeed)
-export const listCowsPage = (options: CattleListOptions = {}): Promise<CattlePage> => backendMode === 'backend'
-  ? backendApi.listPage(options)
+export const listCowsPage = (options: CattleListOptions = {}, signal?: AbortSignal): Promise<CattlePage> => backendMode === 'backend'
+  ? backendApi.listPage(options, signal)
   : listCows().then(all => {
     // Only the legacy demo needs label fallbacks. Backend groups are computed by the server.
     const demoGroup = (cow: CowSeed) => cow.herdGroup || (cow.stage.startsWith('Bê') ? 'CALVES'

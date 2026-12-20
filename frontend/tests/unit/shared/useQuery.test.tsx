@@ -13,4 +13,33 @@ describe('useQuery', () => {
     await act(async () => { await expect(result.current.refetch()).resolves.toBe('ok') })
     expect(result.current).toMatchObject({ data: 'ok', error: null, loading: false })
   })
+
+  it('aborts the previous request AbortSignal when deps change or on unmount, and ignores stale resolutions', async () => {
+    const signals: AbortSignal[] = []
+    const resolvers: Array<(value: string) => void> = []
+    const { result, rerender, unmount } = renderHook(
+      ({ key }: { key: string }) => useQuery((signal) => new Promise<string>((resolve) => {
+        signals.push(signal)
+        resolvers.push(resolve)
+      }), [key]),
+      { initialProps: { key: 'a' } },
+    )
+    expect(signals).toHaveLength(1)
+    expect(signals[0].aborted).toBe(false)
+
+    rerender({ key: 'b' })
+    expect(signals).toHaveLength(2)
+    expect(signals[0].aborted).toBe(true)
+    expect(signals[1].aborted).toBe(false)
+
+    // Resolving the older aborted request must not overwrite state.
+    await act(async () => { resolvers[0]('stale') })
+    expect(result.current.data).toBeNull()
+
+    await act(async () => { resolvers[1]('fresh') })
+    expect(result.current).toMatchObject({ data: 'fresh', loading: false, error: null })
+
+    unmount()
+    expect(signals[1].aborted).toBe(true)
+  })
 })

@@ -15,6 +15,12 @@ public interface HerdExitRepository extends JpaRepository<HerdExit, Long> {
 
     Optional<HerdExit> findFirstByCattleIdAndStatus(Long cattleId, ExitLineStatus status);
 
+    @Query("select distinct l.cattle.id from HerdExit l where l.cattle.id in :cattleIds and l.status = :status")
+    List<Long> findCattleIdsByStatus(
+        @org.springframework.data.repository.query.Param("cattleIds") Collection<Long> cattleIds,
+        @org.springframework.data.repository.query.Param("status") ExitLineStatus status
+    );
+
     Optional<HerdExit> findFirstByCattleIdAndStatusIn(Long cattleId, Collection<ExitLineStatus> statuses);
 
     List<HerdExit> findAllByCattleIdAndStatusIn(Long cattleId, Collection<ExitLineStatus> statuses);

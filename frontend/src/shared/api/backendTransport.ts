@@ -4,8 +4,8 @@ import { sharedReadCache } from './readCache'
 import { notifySessionExpired } from './sessionExpiry'
 
 export interface BackendTransport {
-  get(path: string, options?: { headers?: Record<string, string> }): Promise<unknown>
-  command(path: string, body: unknown, options?: { method?: string; key?: string; headers?: Record<string, string> }): Promise<unknown>
+  get(path: string, options?: { headers?: Record<string, string>; signal?: AbortSignal }): Promise<unknown>
+  command(path: string, body: unknown, options?: { method?: string; key?: string; headers?: Record<string, string>; signal?: AbortSignal }): Promise<unknown>
   /** Null (no farm entered in this tab) builds a path the client refuses to send. */
   farmPath(farmId: string | number | null, suffix?: string): string
 }

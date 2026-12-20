@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Composite read indexes for hot Cattle list/profile and Vaccination schedule/history queries. -->
+    <changeSet id="20261220000100-cattle-vaccination-read-indexes" author="beefcare">
+        <createIndex tableName="cattle" indexName="ix_cattle_farm_status_code">
+            <column name="farm_id"/>
+            <column name="herd_status"/>
+            <column name="display_code"/>
+        </createIndex>
+
+        <createIndex tableName="pen_assignment" indexName="ix_pen_assignment_cattle_to_date">
+            <column name="cattle_id"/>
+            <column name="to_date"/>
+        </createIndex>
+
+        <createIndex tableName="pen_assignment" indexName="ix_pen_assignment_farm_to_date">
+            <column name="farm_id"/>
+            <column name="to_date"/>
+        </createIndex>
+
+        <createIndex tableName="herd_exit" indexName="ix_herd_exit_cattle_status">
+            <column name="cattle_id"/>
+            <column name="status"/>
+        </createIndex>
+
+        <createIndex tableName="health_case" indexName="ix_health_case_cattle_status">
+            <column name="cattle_id"/>
+            <column name="status"/>
+        </createIndex>
+
+        <createIndex tableName="treatment" indexName="ix_treatment_case_status">
+            <column name="health_case_id"/>
+            <column name="status"/>
+        </createIndex>
+
+        <createIndex tableName="vaccination" indexName="ix_vaccination_cattle_date">
+            <column name="cattle_id"/>
+            <column name="vaccination_date"/>
+            <column name="id"/>
+        </createIndex>
+
+        <createIndex tableName="vaccination_schedule" indexName="ix_vacc_schedule_farm_status">
+            <column name="farm_id"/>
+            <column name="status"/>
+        </createIndex>
+
+        <createIndex tableName="scheduled_dose" indexName="ix_scheduled_dose_schedule_due">
+            <column name="schedule_id"/>
+            <column name="due_date"/>
+            <column name="id"/>
+        </createIndex>
+
+        <createIndex tableName="scheduled_dose" indexName="ix_scheduled_dose_cattle_status_due">
+            <column name="cattle_id"/>
+            <column name="status"/>
+            <column name="due_date"/>
+        </createIndex>
+
+        <createIndex tableName="health_observation" indexName="ix_health_obs_vacc_status_time">
+            <column name="vaccination_id"/>
+            <column name="status"/>
+            <column name="observed_time"/>
+        </createIndex>
+
+        <createIndex tableName="pregnancy_episode" indexName="ix_preg_episode_cattle_status">
+            <column name="cattle_id"/>
+            <column name="status"/>
+        </createIndex>
+
+        <createIndex tableName="pregnancy_update" indexName="ix_preg_update_episode_status">
+            <column name="episode_id"/>
+            <column name="status"/>
+            <column name="occurred_time"/>
+        </createIndex>
+
+        <createIndex tableName="calving_event" indexName="ix_calving_event_dam_status_time">
+            <column name="dam_id"/>
+            <column name="status"/>
+            <column name="birth_time"/>
+        </createIndex>
+
+        <createIndex tableName="reminder" indexName="ix_reminder_farm_cattle_due">
+            <column name="farm_id"/>
+            <column name="cattle_id"/>
+            <column name="due_time"/>
+            <column name="id"/>
+        </createIndex>
+
+        <createIndex tableName="farm_parameter_version" indexName="ix_farm_param_ver_farm_eff">
+            <column name="farm_id"/>
+            <column name="effective_from"/>
+            <column name="version_no"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

@@ -1,7 +1,10 @@
 package vn.edu.fpt.beefcare.service;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -49,6 +52,18 @@ public class PenAssignmentService {
     @Transactional(readOnly = true)
     public Optional<PenAssignment> findOpen(Long cattleId) {
         return repository.findFirstByCattleIdAndToDateIsNull(cattleId);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, PenAssignment> findOpenByCattleIds(Collection<Long> cattleIds) {
+        if (cattleIds == null || cattleIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, PenAssignment> byCattle = new HashMap<>();
+        for (PenAssignment assignment : repository.findAllOpenByCattleIdIn(cattleIds)) {
+            byCattle.putIfAbsent(assignment.getCattle().getId(), assignment);
+        }
+        return byCattle;
     }
 
     @Transactional(readOnly = true)

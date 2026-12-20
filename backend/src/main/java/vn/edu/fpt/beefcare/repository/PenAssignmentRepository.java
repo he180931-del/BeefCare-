@@ -14,6 +14,9 @@ public interface PenAssignmentRepository extends JpaRepository<PenAssignment, Lo
 
     Optional<PenAssignment> findFirstByCattleIdAndToDateIsNull(Long cattleId);
 
+    @Query("select a from PenAssignment a join fetch a.pen where a.cattle.id in :cattleIds and a.toDate is null order by a.id asc")
+    List<PenAssignment> findAllOpenByCattleIdIn(@Param("cattleIds") Collection<Long> cattleIds);
+
     long countByPenIdAndToDateIsNull(Long penId);
 
     @Query("select count(a) from PenAssignment a where a.pen.id=:penId and a.fromDate<=:day and (a.toDate is null or a.toDate>=:day)")

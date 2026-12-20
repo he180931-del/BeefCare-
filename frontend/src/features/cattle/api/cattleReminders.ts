@@ -65,7 +65,8 @@ export function mapCattleReminders(body: unknown, cattleId: number): CattleRemin
 
 export function createCattleReminderApi({ transport, farmId }: { transport: BackendTransport; farmId: string | number | null }) {
   return {
-    /** GET /api/farms/{farmId}/reminders filtered to one cattle. */
-    forCattle: async (cattleId: number): Promise<CattleReminder[]> => mapCattleReminders(await transport.get(transport.farmPath(farmId, '/reminders')), cattleId),
+    /** GET /api/farms/{farmId}/reminders?cattleId={id} filtered to one cattle. */
+    forCattle: async (cattleId: number): Promise<CattleReminder[]> =>
+      mapCattleReminders(await transport.get(transport.farmPath(farmId, `/reminders?cattleId=${encodeURIComponent(String(cattleId))}`)), cattleId),
   }
 }

@@ -51,7 +51,7 @@ export default function SchedulePage() {
   const [reload] = useState(0)
   const [hint, setHint] = useState<string | null>(null)
   const cards = useVaccinationSchedules(reload, demo)
-  const options = useVaccinationOptions()
+  const options = useVaccinationOptions({ includeMembers: false })
 
   if (cards.loading && !cards.data) return <Layout title={TITLE}><LoadingBlock /></Layout>
   if (cards.error || !cards.data) return <Layout title={TITLE}><ErrorBlock message={userFacingError(cards.error, 'Không tải được lịch tiêm phòng.')} onRetry={cards.refetch} /></Layout>
