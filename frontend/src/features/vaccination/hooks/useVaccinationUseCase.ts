@@ -18,9 +18,11 @@ import type {
  * Pages and dialogs keep route/form/presentation state; API orchestration
  * stays here so they do not couple themselves to the adapter implementation.
  */
-export function useVaccinationOptions() {
+export function useVaccinationOptions(opts?: { includeMembers?: boolean; includePens?: boolean }) {
   const canRecord = useCanRecordCare()
-  return useQuery(() => vaccinationApi.options({ includeMembers: canRecord }), [canRecord])
+  const includeMembers = opts?.includeMembers ?? canRecord
+  const includePens = opts?.includePens ?? true
+  return useQuery(() => vaccinationApi.options({ includeMembers, includePens }), [includeMembers, includePens])
 }
 
 export function useVaccinationSchedules(reload = 0, demoMode?: string | null) {

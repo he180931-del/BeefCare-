@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createCattleBackendApi, mapBackendCattle } from '../../../src/features/cattle/api/cattleBackendApi'
+import { createCattleReminderApi } from '../../../src/features/cattle/api/cattleReminders'
 
 describe('backend cattle round 2 contract', () => {
   it('sends every server-side cattle filter and preserves backend pagination/counts', async () => {
@@ -34,5 +35,28 @@ describe('backend cattle round 2 contract', () => {
     expect(cow.qrHistory[0]).toMatchObject({ code: 'QR-REAL', status: 'ACTIVE' })
     expect(cow.events).toHaveLength(1)
     expect(cow.events[0]).toMatchObject({ cat: 'qr', title: 'Cấp thẻ QR QR-REAL' })
+  })
+
+  it('queries reminders scoped by cattleId, caches catalogues per transport, and forwards AbortSignal on listPage', async () => {
+    const get = vi.fn(async (path: string) => {
+      if (path.includes('/reminders')) return [{ id: 1, ruleType: 'REM-06', cattleId: 7, dueTime: '2026-11-05T01:00:00Z', lifecycleStatus: 'ACTIVE', urgency: 'TODAY', sourceSummary: 'LMLM' }]
+      if (path.includes('/pens')) return { pens: [{ id: 1, code: 'A1', name: 'Chuồng A1', capacity: 10, count: 2 }] }
+      return { items: [], total: 0, page: 0, size: 25, counts: {} }
+    })
+    const transport = { get, command: vi.fn(), farmPath: (farmId: string | number | null, suffix = '') => `/api/farms/${farmId}${suffix}` }
+    const reminders = createCattleReminderApi({ farmId: 9, transport })
+    const cattle = createCattleBackendApi({ farmId: 9, transport })
+
+    const list = await reminders.forCattle(7)
+    expect(list).toHaveLength(1)
+    expect(get).toHaveBeenCalledWith('/api/farms/9/reminders?cattleId=7')
+
+    await Promise.all([cattle.pens(), cattle.pens()])
+    await cattle.pens()
+    expect(get.mock.calls.filter(([path]) => path === '/api/farms/9/pens')).toHaveLength(1)
+
+    const controller = new AbortController()
+    await cattle.listPage({ page: 0, size: 10 }, controller.signal)
+    expect(get).toHaveBeenCalledWith('/api/farms/9/cattle?page=0&size=10', { signal: controller.signal })
   })
 })

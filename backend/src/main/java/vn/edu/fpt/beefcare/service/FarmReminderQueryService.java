@@ -82,6 +82,19 @@ public class FarmReminderQueryService {
 
     @Transactional(readOnly = true)
     public List<ReminderView> mine(Long farmId) {
+        return mine(farmId, null);
+    }
+
+    /** Tenant-scoped active reminders for a single cattle (avoids scanning the whole herd and feed alerts). */
+    @Transactional(readOnly = true)
+    public List<ReminderView> forCattle(Long farmId, Long cattleId) {
+        if (cattleId == null) {
+            return mine(farmId, null);
+        }
+        return mine(farmId, cattleId);
+    }
+
+    private List<ReminderView> mine(Long farmId, Long cattleId) {
         FarmContext context = access.require(farmId, FarmAction.VIEW_CATTLE);
         FarmRole role = context.role();
         Instant now = clock.now();
@@ -89,7 +102,10 @@ public class FarmReminderQueryService {
         LocalDate today = now.atZone(zone).toLocalDate();
         List<ReminderView> result = new ArrayList<>();
 
-        for (Reminder reminder : reminders.findAllByFarm_IdOrderByDueTimeAscIdAsc(farmId)) {
+        List<Reminder> storedReminders = cattleId == null
+            ? reminders.findAllByFarm_IdOrderByDueTimeAscIdAsc(farmId)
+            : reminders.findAllByFarm_IdAndCattle_IdOrderByDueTimeAscIdAsc(farmId, cattleId);
+        for (Reminder reminder : storedReminders) {
             if (!isActive(reminder.getStatus()) || !allowed(reminder.getRuleType(), role)) {
                 continue;
             }
@@ -129,41 +145,43 @@ public class FarmReminderQueryService {
             );
         }
 
-        // Feed reminders are derived from current stock and ration state, so their read projection cannot go stale.
-        feedManagement.feedReminders(farmId).forEach(feed -> {
-            if (!allowed(feed.ruleType(), role)) {
-                return;
-            }
-            boolean alreadyStored = result.stream().anyMatch(saved -> isSameFeedSource(saved, feed));
-            String urgency = urgency(feed.ruleType(), feed.dueTime(), Snapshot.NONE, zone, today);
-            if (!alreadyStored && urgency != null) {
-                result.add(
-                    view(
-                        farmId,
-                        role,
-                        null,
-                        feed.ruleType(),
-                        "FEED:" + feed.sourceId(),
-                        "REM-10".equals(feed.ruleType()) ? "FEED_ITEM" : "FEED_RATION",
-                        "REM-10".equals(feed.ruleType()) ? "FEED_ITEM:" + feed.sourceId() : "RATION:" + feed.sourceId(),
-                        null,
-                        feed.dueTime(),
-                        feed.status(),
-                        urgency,
-                        false,
-                        null,
-                        Snapshot.NONE,
-                        zone,
-                        today,
-                        feed
-                    )
-                );
-            }
-        });
+        // Feed reminders are derived from current stock and ration state (farm/pen level, never tied to a cattle).
+        if (cattleId == null) {
+            feedManagement.feedReminders(farmId).forEach(feed -> {
+                if (!allowed(feed.ruleType(), role)) {
+                    return;
+                }
+                boolean alreadyStored = result.stream().anyMatch(saved -> isSameFeedSource(saved, feed));
+                String urgency = urgency(feed.ruleType(), feed.dueTime(), Snapshot.NONE, zone, today);
+                if (!alreadyStored && urgency != null) {
+                    result.add(
+                        view(
+                            farmId,
+                            role,
+                            null,
+                            feed.ruleType(),
+                            "FEED:" + feed.sourceId(),
+                            "REM-10".equals(feed.ruleType()) ? "FEED_ITEM" : "FEED_RATION",
+                            "REM-10".equals(feed.ruleType()) ? "FEED_ITEM:" + feed.sourceId() : "RATION:" + feed.sourceId(),
+                            null,
+                            feed.dueTime(),
+                            feed.status(),
+                            urgency,
+                            false,
+                            null,
+                            Snapshot.NONE,
+                            zone,
+                            today,
+                            feed
+                        )
+                    );
+                }
+            });
+        }
 
         Snapshot currentParameters = parameters(farmId, today);
-        addWeighingDue(farmId, zone, today, currentParameters, role, result);
-        addFinishingWeight(farmId, zone, today, currentParameters, role, result);
+        addWeighingDue(farmId, zone, today, currentParameters, role, cattleId, result);
+        addFinishingWeight(farmId, zone, today, currentParameters, role, cattleId, result);
         return result.stream().sorted(Comparator.comparing(ReminderView::dueTime).thenComparing(ReminderView::ruleType)).toList();
     }
 
@@ -574,13 +592,18 @@ public class FarmReminderQueryService {
         return !"REM-08".equals(rule) || role == FarmRole.OWNER || role == FarmRole.MANAGER;
     }
 
-    private void addWeighingDue(Long farmId, ZoneId zone, LocalDate today, Snapshot basis, FarmRole role, List<ReminderView> result) {
+    private void addWeighingDue(Long farmId, ZoneId zone, LocalDate today, Snapshot basis, FarmRole role, Long cattleId, List<ReminderView> result) {
         Integer interval = basis.value("WEIGHING_INTERVAL_DAYS");
         if (interval == null) return;
-        List<Cattle> cattle = em.createQuery(
-            "select c from Cattle c where c.farm.id=:farm and c.herdStatus=vn.edu.fpt.beefcare.domain.enumeration.HerdStatus.ACTIVE order by c.id",
-            Cattle.class
-        ).setParameter("farm", farmId).getResultList();
+        List<Cattle> cattle = cattleId == null
+            ? em.createQuery(
+                "select c from Cattle c where c.farm.id=:farm and c.herdStatus=vn.edu.fpt.beefcare.domain.enumeration.HerdStatus.ACTIVE order by c.id",
+                Cattle.class
+            ).setParameter("farm", farmId).getResultList()
+            : em.createQuery(
+                "select c from Cattle c where c.farm.id=:farm and c.id=:cattleId and c.herdStatus=vn.edu.fpt.beefcare.domain.enumeration.HerdStatus.ACTIVE",
+                Cattle.class
+            ).setParameter("farm", farmId).setParameter("cattleId", cattleId).getResultList();
         for (Cattle animal : cattle) {
             if (hasStored(farmId, "REM-01", animal.getId())) continue;
             LocalDate latest = em.createQuery(
@@ -613,15 +636,20 @@ public class FarmReminderQueryService {
         }
     }
 
-    private void addFinishingWeight(Long farmId, ZoneId zone, LocalDate today, Snapshot basis, FarmRole role, List<ReminderView> result) {
+    private void addFinishingWeight(Long farmId, ZoneId zone, LocalDate today, Snapshot basis, FarmRole role, Long cattleId, List<ReminderView> result) {
         if (role != FarmRole.OWNER && role != FarmRole.MANAGER) return;
         Object targetValue = basis.values().get("TARGET_FINISHING_WEIGHT_KG");
         if (!(targetValue instanceof Number n)) return;
         BigDecimal target = new BigDecimal(n.toString());
-        List<Cattle> cattle = em.createQuery(
-            "select c from Cattle c where c.farm.id=:farm and c.herdStatus=vn.edu.fpt.beefcare.domain.enumeration.HerdStatus.ACTIVE and c.purpose.purposeType=vn.edu.fpt.beefcare.domain.enumeration.PurposeType.FATTENING",
-            Cattle.class
-        ).setParameter("farm", farmId).getResultList();
+        List<Cattle> cattle = cattleId == null
+            ? em.createQuery(
+                "select c from Cattle c where c.farm.id=:farm and c.herdStatus=vn.edu.fpt.beefcare.domain.enumeration.HerdStatus.ACTIVE and c.purpose.purposeType=vn.edu.fpt.beefcare.domain.enumeration.PurposeType.FATTENING",
+                Cattle.class
+            ).setParameter("farm", farmId).getResultList()
+            : em.createQuery(
+                "select c from Cattle c where c.farm.id=:farm and c.id=:cattleId and c.herdStatus=vn.edu.fpt.beefcare.domain.enumeration.HerdStatus.ACTIVE and c.purpose.purposeType=vn.edu.fpt.beefcare.domain.enumeration.PurposeType.FATTENING",
+                Cattle.class
+            ).setParameter("farm", farmId).setParameter("cattleId", cattleId).getResultList();
         for (Cattle animal : cattle) {
             if (hasStored(farmId, "REM-13", animal.getId())) continue;
             List<Object[]> latest = em.createQuery(

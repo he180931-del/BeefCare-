@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -373,6 +374,127 @@ public class GrowthAssessmentService {
     /** Chỉ số tăng trưởng không kèm lịch sử sửa — dùng cho danh sách cả đàn và hồ sơ bò. */
     public GrowthDtos.Summary summary(Cattle cattle, int window) {
         return summary(cattle, window, false);
+    }
+
+    /**
+     * Batch-loads lightweight growth summaries (current weight, latest BCS, period ADG) for cattle lists in one query.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, GrowthDtos.Summary> listSummaries(Collection<Long> cattleIds, int window) {
+        if (!ADG_WINDOWS.contains(window)) {
+            throw DomainException.invalid("windowDays");
+        }
+        if (cattleIds == null || cattleIds.isEmpty()) {
+            return Map.of();
+        }
+        LocalDate today = clock.today();
+        LocalDate from = today.minusDays(window);
+        List<Object[]> rows = em
+            .createQuery(
+                "select g.id, g.cattle.id, g.observedAt, g.checkDate, g.entryTime, g.method, g.weightKg, g.weightType, " +
+                "g.bcsScore, g.status, g.corrected, g.version, g.source, g.bcs " +
+                "from Growth g where g.cattle.id in :ids and g.status in :usable " +
+                "order by g.cattle.id, g.checkDate, g.entryTime, g.id",
+                Object[].class
+            )
+            .setParameter("ids", cattleIds)
+            .setParameter("usable", USABLE_STATUSES)
+            .getResultList();
+
+        Map<Long, List<Object[]>> byCattle = new HashMap<>();
+        for (Object[] row : rows) {
+            byCattle.computeIfAbsent((Long) row[1], ignored -> new ArrayList<>()).add(row);
+        }
+
+        Map<Long, GrowthDtos.Summary> result = new HashMap<>(cattleIds.size());
+        GrowthDtos.Summary empty = new GrowthDtos.Summary(null, null, null, window, null, null, null, 0, List.of(), null, null, null, null);
+        for (Long cattleId : cattleIds) {
+            List<Object[]> list = byCattle.get(cattleId);
+            if (list == null || list.isEmpty()) {
+                result.put(cattleId, empty);
+                continue;
+            }
+            Object[] latestMeasured = null;
+            Object[] latestAnyWeight = null;
+            BigDecimal latestBcs = null;
+            LocalDate firstWindowDate = null;
+            BigDecimal firstWindowWeight = null;
+            LocalDate lastWindowDate = null;
+            BigDecimal lastWindowWeight = null;
+            int windowCount = 0;
+
+            for (Object[] row : list) {
+                LocalDate checkDate = (LocalDate) row[3];
+                BigDecimal weightKg = (BigDecimal) row[6];
+                String weightType = (String) row[7];
+                BigDecimal bcs = scalarBcsScore(row);
+                if (bcs != null) {
+                    latestBcs = bcs;
+                }
+                if (weightKg != null) {
+                    latestAnyWeight = row;
+                    if (WEIGHT_MEASURED.equals(weightType)) {
+                        latestMeasured = row;
+                    }
+                    if (!checkDate.isBefore(from) && !checkDate.isAfter(today)) {
+                        if (windowCount == 0) {
+                            firstWindowDate = checkDate;
+                            firstWindowWeight = weightKg;
+                        }
+                        lastWindowDate = checkDate;
+                        lastWindowWeight = weightKg;
+                        windowCount++;
+                    }
+                }
+            }
+
+            Object[] current = latestMeasured != null ? latestMeasured : latestAnyWeight;
+            GrowthDtos.Record currentDto = current == null ? null : scalarToRecord(current);
+            BigDecimal periodAdg = null;
+            if (windowCount >= 2 && firstWindowDate != null && lastWindowDate != null) {
+                long days = ChronoUnit.DAYS.between(firstWindowDate, lastWindowDate);
+                if (days >= MIN_ADG_GAP_DAYS) {
+                    periodAdg = lastWindowWeight.subtract(firstWindowWeight).divide(BigDecimal.valueOf(days), 3, RoundingMode.HALF_UP);
+                }
+            }
+            result.put(
+                cattleId,
+                new GrowthDtos.Summary(currentDto, latestBcs, periodAdg, window, null, null, null, list.size(), List.of(), null, null, null, null)
+            );
+        }
+        return result;
+    }
+
+    private static BigDecimal scalarBcsScore(Object[] row) {
+        if (row[8] != null) {
+            return (BigDecimal) row[8];
+        }
+        return row[13] != null ? BigDecimal.valueOf((Integer) row[13]) : null;
+    }
+
+    private GrowthDtos.Record scalarToRecord(Object[] row) {
+        Instant observedAt = (Instant) row[2];
+        LocalDate checkDate = (LocalDate) row[3];
+        Instant measuredAt = observedAt != null ? observedAt : checkDate.atStartOfDay(clock.zone()).toInstant();
+        return new GrowthDtos.Record(
+            (Long) row[0],
+            (Long) row[1],
+            measuredAt,
+            (Instant) row[4],
+            null,
+            null,
+            (String) row[5],
+            (BigDecimal) row[6],
+            (String) row[7],
+            null,
+            null,
+            scalarBcsScore(row),
+            null,
+            (String) row[9],
+            Boolean.TRUE.equals(row[10]),
+            (Integer) row[11],
+            (String) row[12]
+        );
     }
 
     /**

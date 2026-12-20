@@ -21,7 +21,7 @@ export default function ManageSchedulePage() {
 function Loader() {
   const [params, setParams] = useSearchParams()
   const cards = useVaccinationSchedules()
-  const options = useVaccinationOptions()
+  const options = useVaccinationOptions({ includeMembers: false })
   const idParam = params.get('id')
   const id: number | 'new' | undefined = idParam === 'new' ? 'new' : Number(idParam) || cards.data?.find((c) => !c.schedule.completed)?.schedule.id || (cards.data ? 'new' : undefined)
   const detail = useVaccinationScheduleDetail(id)

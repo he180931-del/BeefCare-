@@ -181,4 +181,5 @@
     <include file="config/liquibase/changelog/20261213000100_drop_unused_phase1_tables.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261213000200_consolidate_phase2_tables.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261218000100_attachment_binary_storage.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261220000100_cattle_vaccination_read_indexes.xml" relativeToChangelogFile="false"/>
 </databaseChangeLog>

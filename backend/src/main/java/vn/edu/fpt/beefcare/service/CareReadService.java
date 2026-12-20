@@ -186,22 +186,44 @@ public class CareReadService {
         LocalDate today=clock.today();LocalDate start=from==null?today.minusMonths(3):from;LocalDate end=to==null?today:to;
         if(start.isAfter(end))throw DomainException.invalid("period");
         String src=source==null||source.isBlank()?null:upper(source);if(src!=null&&!List.of("ON_FARM","HISTORICAL").contains(src))throw DomainException.invalid("source");
-        List<Vaccination> vaccinations=em.createQuery("select v from Vaccination v join fetch v.cattle c join fetch c.breed left join fetch v.vaccine where c.farm.id=:farm and v.vaccinationDate between :from and :to and upper(v.status)<>'VOIDED' order by v.administeredAt desc,v.vaccinationDate desc,v.id desc",Vaccination.class)
-            .setParameter("farm",farmId).setParameter("from",start).setParameter("to",end).getResultList();
-        Map<Long,PenAssignment> pens=currentPens(farmId,today);String query=search==null?"":search.trim().toLowerCase(Locale.ROOT);
+        StringBuilder jpql=new StringBuilder("select v from Vaccination v join fetch v.cattle c join fetch c.breed left join fetch v.vaccine where c.farm.id=:farm and v.vaccinationDate between :from and :to and upper(v.status)<>'VOIDED'");
+        if(cattleId!=null)jpql.append(" and c.id=:cattleId");
+        if(vaccineId!=null)jpql.append(" and v.vaccine.id=:vaccineId");
+        if(src!=null)jpql.append(" and upper(v.source)=:source");
+        jpql.append(" order by v.administeredAt desc,v.vaccinationDate desc,v.id desc");
+        var typed=em.createQuery(jpql.toString(),Vaccination.class)
+            .setParameter("farm",farmId).setParameter("from",start).setParameter("to",end);
+        if(cattleId!=null)typed.setParameter("cattleId",cattleId);
+        if(vaccineId!=null)typed.setParameter("vaccineId",vaccineId);
+        if(src!=null)typed.setParameter("source",src);
+        List<Vaccination> vaccinations=typed.getResultList();
+        String query=search==null?"":search.trim().toLowerCase(Locale.ROOT);
         List<Vaccination> selected=new ArrayList<>();
-        for(Vaccination v:vaccinations){Cattle c=v.getCattle();if(cattleId!=null&&!cattleId.equals(c.getId()))continue;if(vaccineId!=null&&(v.getVaccine()==null||!vaccineId.equals(v.getVaccine().getId())))continue;if(src!=null&&!src.equals(upper(v.getSource())))continue;
+        for(Vaccination v:vaccinations){Cattle c=v.getCattle();
             if(!query.isEmpty()&&!contains(c.getDisplayCode(),query)&&!contains(c.getEarTagNumber(),query))continue;selected.add(v);}
-        Map<Long,List<CareDtos.VaccinationRevision>> revisions=vaccinationRevisions(farmId,selected.stream().map(Vaccination::getId).toList());
-        List<CareDtos.VaccinationHistoryRow> result=new ArrayList<>();
+        if(selected.isEmpty())return List.of();
+        Map<Long,PenAssignment> pens=currentPens(farmId,today);
+        List<Long> selectedIds=selected.stream().map(Vaccination::getId).toList();
+        Map<Long,List<CareDtos.VaccinationRevision>> revisions=vaccinationRevisions(farmId,selectedIds);
+        Map<Long,HealthCase> reactionCases=vaccinationReactionCases(selectedIds);
+        List<CareDtos.VaccinationHistoryRow> result=new ArrayList<>(selected.size());
         for(Vaccination v:selected){Cattle c=v.getCattle();
             // D82: mũi "Nhập lịch sử" tên tự do không có vắc-xin danh mục, chỉ có tên lưu kèm.
             String name=v.getVaccineNameSnapshot()==null&&v.getVaccine()!=null?v.getVaccine().getName():v.getVaccineNameSnapshot();
-            PenAssignment pa=pens.get(c.getId());HealthObservation reaction=em.createQuery("select o from HealthObservation o where o.vaccination.id=:id and upper(o.status)='VALID' order by o.observedTime desc",HealthObservation.class).setParameter("id",v.getId()).setMaxResults(1).getResultStream().findFirst().orElse(null);
-            HealthCase hc=reaction==null?null:reaction.getHealthCase();
+            PenAssignment pa=pens.get(c.getId());
+            HealthCase hc=reactionCases.get(v.getId());
             result.add(new CareDtos.VaccinationHistoryRow(v.getId(),v.getAdministeredAt(),v.getVaccinationDate(),c.getId(),c.getDisplayCode(),pa==null?null:pa.getPen().getId(),pa==null?null:pa.getPen().getCode(),pa==null?null:pa.getPen().getName(),v.getVaccine()==null?null:v.getVaccine().getId(),name,v.getDose(),v.getBatchNo(),v.getSource(),v.getVaccinator(),v.getWithdrawalEndDate(),hc==null?null:hc.getId(),hc==null?null:hc.getCaseCode(),v.getStatus(),v.getCorrected(),v.getVersion(),
                 v.getRoute(),"ON_FARM".equalsIgnoreCase(v.getSource())?v.getWithdrawalDays():null,revisions.getOrDefault(v.getId(),List.of())));
         }
+        return result;
+    }
+
+    /** Batch-loads the latest valid post-vaccination reaction case per vaccination id (replaces N+1 observation query). */
+    private Map<Long,HealthCase> vaccinationReactionCases(List<Long> ids){
+        Map<Long,HealthCase> result=new HashMap<>();if(ids.isEmpty())return result;
+        em.createQuery("select o.vaccination.id, hc from HealthObservation o join o.healthCase hc where o.vaccination.id in :ids and upper(o.status)='VALID' order by o.observedTime desc, o.id desc",Object[].class)
+            .setParameter("ids",ids).getResultList()
+            .forEach(r->result.putIfAbsent((Long)r[0],(HealthCase)r[1]));
         return result;
     }
 

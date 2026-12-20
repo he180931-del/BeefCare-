@@ -21,8 +21,8 @@ export function useCattleListQueries(options: CattleListOptions & { weightFilter
   const { weightFilter, ...listOptions } = options
   const backend = localCattleList === null
   const listQuery = useQuery(
-    () => backend
-      ? listCowsPage({ ...listOptions, hasWeight: weightFilter ? weightFilter === 'yes' : undefined })
+    (signal) => backend
+      ? listCowsPage({ ...listOptions, hasWeight: weightFilter ? weightFilter === 'yes' : undefined }, signal)
       : listCows().then((items): CattlePage => ({ items, total: items.length, page: 0, size: items.length, counts: {} })),
     [backend, listOptions.q, listOptions.breedId, listOptions.sex, listOptions.penId, listOptions.purposeId, listOptions.lifeStage, listOptions.health, listOptions.herdStatus, listOptions.herdGroup, listOptions.page, listOptions.sort, weightFilter],
   )
