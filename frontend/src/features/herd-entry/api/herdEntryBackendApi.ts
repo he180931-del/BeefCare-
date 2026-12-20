@@ -223,13 +223,18 @@ export function createHerdEntryBackendApi({ transport, farmId }: { transport: Ba
       transport.get(transport.farmPath(farmId, '/trading-partners?role=SELLER')),
     ])
     const penRows = asRows(asRecord(pensBody).pens ?? pensBody)
-    const sourceName = textValue(detail.sourceName ?? record.source).split(' · ')[0]
-    const sellerId = entryType(record.type) === 'PURCHASE' ? findNamedId(partnersBody, sourceName) : null
+    const sourceName = textValue(detail.sourceName ?? record.source).split(' · ')[0].trim()
+    const draftSellerId = /^\d+$/.test(textValue(draft.sourceId)) ? Number(draft.sourceId) : null
+    const sellerId = entryType(record.type) === 'PURCHASE'
+      ? (draftSellerId && asRows(partnersBody).some((partner) => nullableNumber(partner.id) === draftSellerId)
+        ? draftSellerId
+        : sourceName ? findNamedId(partnersBody, sourceName) : null)
+      : null
     const farmBorn = entryType(record.type) === 'FARM_BORN'
     const body = {
       entryType: entryType(record.type), entryDate: textValue(record.date ?? draft.date), sellerId: farmBorn ? null : sellerId,
       note: textValue(draft.note ?? detail.note) || null,
-      ...(farmBorn ? {} : { newSeller: !sellerId ? { name: sourceName, phone: textValue(detail.phone), area: '' } : null }),
+      ...(farmBorn ? {} : { newSeller: !sellerId && sourceName ? { name: sourceName, phone: textValue(detail.phone), area: '' } : null }),
       // GBR-92: one basis belongs to the voucher, including empty drafts and Excel rows.
       ...(farmBorn ? {} : { quarantineCertNo: textValue(draft.quarantine ?? detail.quarantine ?? record.quarantine) || null, vehiclePlate: textValue(draft.plate ?? detail.plate) || null, pricingBasis: (draft.pricing ?? record.pricing) === 'con' ? 'PER_HEAD' : 'PER_KG', transportFee: numberValue(draft.freight ?? detail.freight), amountPaid: numberValue(draft.paid ?? record.paid), paymentMethod: enumPaymentMethod(draft.method ?? detail.method), paymentDueDate: textValue(draft.due ?? detail.due) || null }),
       lines: lineRows.map((cow) => {

@@ -135,7 +135,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
   // the editor behind an explicit CTA so the payment action is discoverable.
   const [paymentModalOpen, setPaymentModalOpen] = useState(false)
   // One idempotency scope per opened form (DEF-ST-17): retries reuse it, a new form never replays a voided voucher.
-  const [formAttempt] = useState(() => globalThis.crypto.randomUUID())
+  const [formAttempt, setFormAttempt] = useState(() => globalThis.crypto.randomUUID())
   const [persistedRecordId, setPersistedRecordId] = useState<string | null>(draftRow?.id ?? null)
   const [snapshotRecord, setSnapshotRecord] = useState(draftRow)
   const [commandError, setCommandError] = useState<unknown>(null)
@@ -313,6 +313,7 @@ function ImportForm({ loadedDraftId, onReload, imports, canonicalPens, pendingCa
       setPersistedRecordId(null)
       setSnapshotRecord(undefined)
       setTemporaryExcelDraftId(null)
+      setFormAttempt(globalThis.crypto.randomUUID())
     }
     closeModal()
   }

@@ -884,3 +884,32 @@ test('entry backend scopes the create key to the form attempt', async () => {
   assert.equal(keys[0], keys[1])
   assert.notEqual(keys[1], keys[2])
 })
+
+test('entry backend sends null sellerId and null newSeller for an unselected purchase draft before Excel import', async () => {
+  const bodies: any[] = []
+  const transport: BackendTransport = {
+    farmPath: (farmId, suffix = '') => `/api/farms/${farmId}${suffix}`,
+    get: async (path) => {
+      if (path.endsWith('/pens')) return { pens: [] }
+      if (path.endsWith('/catalogues/breeds') || path.endsWith('/catalogues/production-purposes')) return []
+      if (path.includes('/trading-partners')) return [{ id: 12, name: 'HTX A · Khu 1' }]
+      throw new Error(`Unexpected GET ${path}`)
+    },
+    command: async (_path, body) => { bodies.push(body); return voucher('DRAFT') },
+  }
+  const api = createHerdEntryBackendApi({ transport, farmId: 9 })
+
+  await api.save({
+    record: { date: '2026-12-20', type: 'Mua ngoài', status: 'Nháp', source: '', draft: { sourceId: '', pricing: 'kg' } },
+    cattleRows: [],
+  })
+  assert.equal(bodies[0].sellerId, null)
+  assert.equal(bodies[0].newSeller, null)
+
+  await api.save({
+    record: { date: '2026-12-20', type: 'Mua ngoài', status: 'Nháp', source: 'HTX A · Khu 1 · KD-01', draft: { sourceId: '12', pricing: 'kg' } },
+    cattleRows: [],
+  })
+  assert.equal(bodies[1].sellerId, 12)
+  assert.equal(bodies[1].newSeller, null)
+})
